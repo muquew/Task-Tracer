@@ -11,8 +11,23 @@
  * integrity.json with per-file SHA-256 — mirroring the v5.3.0 story.
  * The ZIP is a GitHub Release asset only; it is never committed.
  *
- * Deterministic: entries sorted, fixed 2025-01-01 timestamps, deflate
- * level 9, pure Node (node:zlib) — no new dependencies. Run after
+ * ZIP copies are made self-contained: README image/link targets that
+ * point into the repo (docs/, public/) are rewritten to absolute
+ * raw.githubusercontent.com URLs, third-party-notices links are
+ * rebased to the ZIP root, and any remaining relative link that does
+ * not resolve inside the ZIP fails the build. Hosted-only files are
+ * excluded: robots.txt / sitemap.xml (they name todo.muquew.com) and
+ * screenshots/ (PWA install screenshots, ~300 KiB; the ZIP manifest
+ * copy drops its screenshots array to match). scripts/build-sw.mjs
+ * likewise keeps robots/sitemap out of the precache, so the shipped
+ * service worker never expects files the ZIP does not contain.
+ * Missing required files are a build error, never silently skipped.
+ *
+ * Entry order and timestamps are fixed (sorted, 2025-01-01) and
+ * compression is deflate level 9 via node:zlib, but the archive is
+ * NOT byte-for-byte deterministic across builds: integrity.json
+ * records the git commit and dirty flag, and deflate output can vary
+ * with the zlib version. Run after
  * `vite build && node scripts/build-sw.mjs`.
  *
  * Usage: node scripts/build-zip.mjs [--version 6.0.0]
@@ -37,7 +52,11 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 }
 
 const distSw = join(dist, 'sw.js');
-if (!existsSync(join(dist, 'index.html')) || !existsSync(distSw)) {
+if (
+  !existsSync(join(dist, 'index.html')) ||
+  !existsSync(join(dist, 'manifest.json')) ||
+  !existsSync(distSw)
+) {
   console.error('build-zip: dist/ incomplete — run "vite build && node scripts/build-sw.mjs" first.');
   process.exit(1);
 }
@@ -58,18 +77,87 @@ function walk(dir) {
 
 /** @type {Map<string, Buffer>} archive path -> bytes */
 const payload = new Map();
+// Hosted-only files: robots/sitemap name the production origin, and
+// screenshots/ only feeds the hosted PWA install UI.
+const EXCLUDED_FILES = new Set(['integrity.json', 'vercel.json', 'robots.txt', 'sitemap.xml']);
 for (const full of walk(dist)) {
   const rel = relative(dist, full).split(sep).join('/');
-  if (rel === 'integrity.json' || rel === 'vercel.json') continue; // regenerated below
+  if (EXCLUDED_FILES.has(rel) || rel.startsWith('screenshots/')) continue;
   payload.set(rel, readFileSync(full));
 }
-for (const name of ['LICENSE', 'README.md', 'README_zh_cn.md']) {
-  const full = join(root, name);
-  if (existsSync(full)) payload.set(name, readFileSync(full));
+
+function required(rel) {
+  const full = join(root, rel);
+  if (!existsSync(full)) {
+    console.error(`build-zip: required file missing: ${rel}`);
+    process.exit(1);
+  }
+  return readFileSync(full, 'utf8');
 }
+
+const RAW_BASE = 'https://raw.githubusercontent.com/muquew/Task-Tracer/main/';
+
+/**
+ * README copies: repo-relative targets (docs/assets/…, public/fav/…)
+ * do not exist inside the ZIP, so point them at the repo. Targets
+ * that ship in the ZIP (LICENSE, the other README) stay relative.
+ * A referenced repo file that does not exist is a build error.
+ */
+function zipReadme(rel) {
+  return required(rel).replace(
+    /((?:src|href)="|\]\()((?:docs|public)\/[^")\s]+)/g,
+    (match, prefix, target) => {
+      if (!existsSync(join(root, target))) {
+        console.error(`build-zip: ${rel} references missing repo file: ${target}`);
+        process.exit(1);
+      }
+      return `${prefix}${RAW_BASE}${target}`;
+    },
+  );
+}
+payload.set('README.md', Buffer.from(zipReadme('README.md')));
+payload.set('README_zh_cn.md', Buffer.from(zipReadme('README_zh_cn.md')));
+payload.set('LICENSE', Buffer.from(required('LICENSE')));
+
+/**
+ * third-party-notices.md ships at the ZIP root, one level up from
+ * docs/: rebase its links so none escape the archive
+ * (../LICENSE → LICENSE, ../public/fonts/… → fonts/…, since dist/
+ * mirrors public/ at the root).
+ */
+payload.set(
+  'third-party-notices.md',
+  Buffer.from(
+    required('docs/third-party-notices.md')
+      .replaceAll('](../public/', '](')
+      .replaceAll('](../LICENSE)', '](LICENSE)'),
+  ),
+);
+
+// The ZIP excludes screenshots/, so its manifest must not advertise
+// install screenshots that are not in the archive.
 {
-  const notices = join(root, 'docs', 'third-party-notices.md');
-  if (existsSync(notices)) payload.set('third-party-notices.md', readFileSync(notices));
+  const manifest = JSON.parse(payload.get('manifest.json').toString('utf8'));
+  delete manifest.screenshots;
+  payload.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
+}
+
+// Every relative link left in the shipped markdown must resolve to a
+// file inside the ZIP; a dangling link is a build error.
+for (const name of ['README.md', 'README_zh_cn.md', 'third-party-notices.md']) {
+  const text = payload.get(name).toString('utf8');
+  const targets = [
+    ...text.matchAll(/(?:src|href)="([^"]+)"/g),
+    ...text.matchAll(/\]\(([^)\s]+)\)/g),
+  ].map((match) => match[1]);
+  for (const target of targets) {
+    if (/^(?:https?:|mailto:|#)/.test(target)) continue;
+    const path = target.split('#')[0];
+    if (path && !payload.has(path)) {
+      console.error(`build-zip: ${name} links to ${target}, which is not in the ZIP`);
+      process.exit(1);
+    }
+  }
 }
 
 // Standalone deployment config: serve the extracted app directly, with
