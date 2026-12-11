@@ -1,0 +1,132 @@
+import { useStrings } from '../i18n/ui';
+import { isActive, isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import styles from './Rail.module.css';
+
+export function CompletionRing({ done, total, size = 76 }: { done: number; total: number; size?: number }) {
+  const r = (size - 12) / 2;
+  const c = 2 * Math.PI * r;
+  const frac = total === 0 ? 0 : done / total;
+  return (
+    <div className={styles.ring} style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#57b98f" />
+            <stop offset="1" stopColor="#1f5c4d" />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--fill2)" strokeWidth="6" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="url(#ringGrad)"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - frac)}
+        />
+      </svg>
+      <div className={styles.ringVal}>
+        <div>
+          <b>
+            {done}/{total}
+          </b>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Rail() {
+  const s = useStrings();
+  const tasks = useTaskStore((st) => st.tasks);
+  const now = new Date();
+  const todayKey = localDateKey(now);
+
+  const planned = tasks.filter((t) => !t.archived && t.focusDate === todayKey);
+  const doneToday = planned.filter((t) => t.completed).length;
+  const activePlanned = planned.filter(isActive);
+  const overdue = tasks.filter((t) => isOverdue(t, now));
+
+  const upcoming = tasks
+    .filter((t) => isActive(t) && t.dueAt !== null && new Date(t.dueAt).getTime() >= now.getTime())
+    .sort((a, b) => (a.dueAt ?? '').localeCompare(b.dueAt ?? ''));
+  const next = upcoming[0];
+
+  // completions per day, last 7 days ending today
+  const days: { key: string; label: string; count: number; isToday: boolean }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const key = localDateKey(d);
+    days.push({
+      key,
+      label: i === 0 ? s.today : (s.weekShort[d.getDay()] ?? ''),
+      count: tasks.filter(
+        (t) => t.completedAt !== null && localDateKey(new Date(t.completedAt)) === key,
+      ).length,
+      isToday: i === 0,
+    });
+  }
+  const weekDone = days.reduce((sum, d) => sum + d.count, 0);
+  const maxBar = Math.max(1, ...days.map((d) => d.count));
+
+  return (
+    <aside className={styles.rail} aria-label={s.todayBrief}>
+      {next && (
+        <div className={`${styles.block} ${styles.nextBlock}`}>
+          <div className={styles.label}>{s.nextUp}</div>
+          <div className={styles.nextTime}>
+            {next.dueLocalDate === todayKey ? next.dueLocalTime : next.dueLocalDate}
+            {next.dueLocalDate === todayKey && next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}
+          </div>
+          <div className={styles.nextTitle}>{next.name}</div>
+          {next.project && <p className={styles.nextMeta}>{next.project}</p>}
+        </div>
+      )}
+
+      <div className={styles.block}>
+        <div className={styles.label}>{s.todayBrief}</div>
+        <div className={styles.briefFlex}>
+          <CompletionRing done={doneToday} total={planned.length} />
+          <div className={styles.briefStats}>
+            {s.inProgress} <b>{activePlanned.length} {s.tasksUnit}</b>
+            <br />
+            {s.overdue} <span className={styles.over}>{overdue.length} {s.tasksUnit}</span>
+            <br />
+            {s.weekCompleted} <b>{weekDone} {s.tasksUnit}</b>
+          </div>
+        </div>
+        <div className={styles.week} aria-hidden>
+          {days.map((d) => (
+            <div key={d.key} className={`${styles.day} ${d.isToday ? styles.dayToday : ''}`}>
+              <div className={styles.bar} style={{ height: 6 + (d.count / maxBar) * 36 }} />
+              <div className={styles.dayLabel}>{d.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {overdue.length > 0 && (
+        <div className={styles.block}>
+          <div className={styles.label}>{s.needsAttention}</div>
+          <div className={styles.attn}>
+            {overdue.slice(0, 4).map((t) => (
+              <div key={t.id}>
+                <div className={styles.attnTitle}>{t.name}</div>
+                <div className={styles.attnSub}>
+                  <span className={styles.over}>
+                    {t.dueLocalDate} {t.dueLocalTime ?? ''}
+                  </span>
+                  {t.project ? ` · ${t.project}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -1,0 +1,98 @@
+/* Design tokens extracted from the approved v3 mockup
+   (task-tracer-audit/mockup/v3.html). Apple-direction: warm paper,
+   ink/gray system, one pine accent, glass materials, fine grain. */
+
+:root {
+  --ink: #211d19;
+  --ink2: #6f6a61;
+  --ink3: #a79f94;
+  --hair: rgba(88, 74, 58, 0.15);
+  --hair2: rgba(88, 74, 58, 0.09);
+  --accent: #1f5c4d;
+  --accent2: #2a7a63;
+  --red: #d70015;
+  --amber: #b25000;
+  --glass: rgba(248, 246, 241, 0.62);
+  --glass2: rgba(255, 254, 250, 0.72);
+  --fill: rgba(128, 116, 100, 0.1);
+  --fill2: rgba(128, 116, 100, 0.17);
+  --shadow: 0 24px 56px rgba(74, 60, 42, 0.18), 0 4px 14px rgba(74, 60, 42, 0.09),
+    0 1px 3px rgba(74, 60, 42, 0.07);
+  --spec: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --accent-grad: linear-gradient(180deg, #276c58 0%, #1c5243 100%);
+  --edge: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.16) 42%,
+    rgba(88, 74, 58, 0.09)
+  );
+  --bg:
+    radial-gradient(880px 560px at 6% -8%, rgba(255, 246, 226, 0.85), transparent 62%),
+    radial-gradient(760px 620px at 102% 108%, rgba(95, 138, 102, 0.13), transparent 64%),
+    radial-gradient(640px 480px at 78% -12%, rgba(190, 214, 196, 0.2), transparent 60%),
+    radial-gradient(560px 440px at -12% 96%, rgba(214, 178, 150, 0.14), transparent 62%),
+    linear-gradient(178deg, #fcfaf6 0%, #f6f3ec 55%, #f2eee5 100%);
+  --grain-opacity: 0.032;
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 250, 0.78));
+  --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 3px rgba(84, 70, 50, 0.1), 0 4px 12px rgba(84, 70, 50, 0.06);
+  --row-hover: rgba(255, 255, 255, 0.42);
+  --kbd-bg: linear-gradient(180deg, #fffdf9, #f1ece2);
+  --kbd-border: rgba(88, 74, 58, 0.16);
+  --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1.5px 0 rgba(88, 74, 58, 0.2);
+  --selection: rgba(42, 122, 99, 0.22);
+
+  /* project palette (muted; assigned deterministically by name) */
+  --proj-0: #c0563b;
+  --proj-1: #4a6b8a;
+  --proj-2: #a8741a;
+  --proj-3: #5f8a66;
+  --proj-4: #7a5c7e;
+  --proj-5: #8a5a44;
+  --proj-6: #4f7d7a;
+  --proj-7: #96606e;
+
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Geist', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --sidebar-w: 264px;
+  --rail-w: 308px;
+}
+
+:root[data-theme='dark'] {
+  --ink: #f6f3ec;
+  --ink2: #a8a198;
+  --ink3: #6e6860;
+  --hair: rgba(240, 234, 222, 0.15);
+  --hair2: rgba(240, 234, 222, 0.08);
+  --accent: #6fcea6;
+  --accent2: #63c49c;
+  --red: #ff6961;
+  --amber: #ffb340;
+  --glass: rgba(32, 31, 28, 0.58);
+  --glass2: rgba(46, 45, 41, 0.64);
+  --fill: rgba(240, 234, 222, 0.08);
+  --fill2: rgba(240, 234, 222, 0.15);
+  --shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(0, 0, 0, 0.42),
+    0 1px 4px rgba(0, 0, 0, 0.4);
+  --spec: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --accent-grad: linear-gradient(180deg, #7fd8b2 0%, #57b98f 100%);
+  --edge: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.06) 42%,
+    rgba(0, 0, 0, 0.35)
+  );
+  --bg:
+    radial-gradient(920px 620px at 96% -14%, rgba(42, 122, 99, 0.24), transparent 62%),
+    radial-gradient(700px 520px at -10% 108%, rgba(122, 92, 126, 0.13), transparent 62%),
+    radial-gradient(600px 420px at 30% -16%, rgba(120, 110, 90, 0.1), transparent 60%),
+    linear-gradient(178deg, #1a1917 0%, #131211 58%, #100f0e 100%);
+  --grain-opacity: 0.05;
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.08));
+  --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --row-hover: rgba(255, 255, 255, 0.045);
+  --kbd-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
+  --kbd-border: rgba(240, 234, 222, 0.14);
+  --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1.5px 0 rgba(0, 0, 0, 0.5);
+  --selection: rgba(99, 196, 156, 0.32);
+}

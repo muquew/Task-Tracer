@@ -1,0 +1,95 @@
+/**
+ * Canonical data shapes shared with Task Tracer v5.3.0.
+ * Contract: task-tracer-audit/data-compat.md. The rewrite reads and
+ * writes the same IndexedDB database (TaskTrackerDB v2) and the same
+ * backup format (2.4), so these types are a compatibility surface —
+ * do not rename fields.
+ */
+
+export type RepeatType =
+  | 'none'
+  | 'daily'
+  | 'weekly'
+  | 'weekly-days'
+  | 'monthly'
+  | 'monthly-last'
+  | 'custom';
+
+export interface Subtask {
+  id: number;
+  text: string;
+  completed: boolean;
+  /** Unknown fields from other builds round-trip untouched. */
+  [key: string]: unknown;
+}
+
+/** The 29-field task record, always fully present on v5.3.0 records. */
+export interface Task {
+  id: number;
+  name: string;
+  description: string;
+  /** Plain name string; '' = unassigned / Inbox. No project entity. */
+  project: string;
+  tags: string[];
+  /** Legacy mirror of dueAt (identical string when set). Indexed in IDB. */
+  dueDate: string | null;
+  dueAt: string | null;
+  dueLocalDate: string | null; // YYYY-MM-DD in dueTimeZone
+  dueLocalTime: string | null; // HH:MM 24h in dueTimeZone
+  dueTimeZone: string | null; // IANA zone
+  /** Minutes before due instant; -1 = off. */
+  reminderOffset: number;
+  /** Re-remind interval in minutes; <= 0 = once. */
+  reminderRepeat: number;
+  repeatType: RepeatType;
+  /** 1–365, only meaningful for repeatType 'custom'. */
+  repeatInterval: number;
+  /** 0 = Sunday … 6 = Saturday; only for 'weekly-days'. */
+  repeatWeekdays: number[];
+  repeatPaused: boolean;
+  repeatSourceId: number | null;
+  repeatCreatedFrom: number | null;
+  nextRepeatTaskId: number | null;
+  snoozedUntil: string | null;
+  lastReminderAt: string | null;
+  subtasks: Subtask[];
+  completed: boolean;
+  completedAt: string | null;
+  archived: boolean;
+  archivedAt: string | null;
+  /** Today-plan date, device-local YYYY-MM-DD. */
+  focusDate: string | null;
+  createdAt: string;
+  /** Manual-sort position; new tasks get max + 10000. */
+  order: number;
+  /** Unknown fields from other builds round-trip untouched. */
+  [key: string]: unknown;
+}
+
+export type SavedViewFilter =
+  | 'all'
+  | 'active'
+  | 'completed'
+  | 'archived'
+  | 'overdue'
+  | 'no-deadline';
+
+export type SavedViewSort = 'smart' | 'created-desc' | 'due-asc' | 'alpha-asc' | 'manual';
+
+export type SavedViewMode = 'list' | 'calendar' | 'timeline' | 'stats';
+
+export type ProjectFilter =
+  | { kind: 'all' }
+  | { kind: 'unassigned' }
+  | { kind: 'project'; name: string };
+
+export interface SavedView {
+  id: string;
+  name: string;
+  searchQuery: string;
+  filter: SavedViewFilter;
+  /** Object form; legacy builds stored a bare string — readers accept both. */
+  projectFilter: ProjectFilter | string;
+  sort: SavedViewSort;
+  viewMode: SavedViewMode;
+}
