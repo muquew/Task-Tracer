@@ -1,8 +1,8 @@
-<p align="center"><img src="public/fav/task-tracer.svg" alt="Task Tracer" width="96" height="96"></p>
+<p align="center"><img src="public/fav/task-tracer.svg" alt="Task Tracer" width="88" height="88"></p>
 
 <h1 align="center">Task Tracer</h1>
 
-<p align="center">计划今天，其余放下。</p>
+<h3 align="center">计划今天，其余放下。</h3>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-zh.svg" alt="打开应用" height="44"></a>
@@ -11,42 +11,63 @@
 
 <p align="center"><sub><a href="README.md">English</a></sub></p>
 
-<img src="docs/assets/hero.webp" alt="Task Tracer 今日视图，明暗双版" width="100%">
+<br>
 
-<img align="left" src="docs/assets/palette.webp" alt="快速记录与命令面板" width="56%">
+<img src="docs/assets/hero.webp" alt="Task Tracer — 计划好的今天" width="100%">
 
-<h3>07:00 · 记录</h3>
+<br>
+<br>
 
-一天里冒出来的事，一行就够——
-`明天 10:00 开会 #工作 /实验室` 即成为带时间与标签的任务。
+<img align="left" src="docs/assets/palette.webp" alt="快速记录与命令面板" width="58%">
 
-<br clear="all">
+## 07:00 · 记录
 
-<img align="right" src="docs/assets/library.webp" alt="任务库：搜索与筛选" width="56%">
+一天里冒出来的事，一行就够。
 
-<h3>09:00 · 计划今天</h3>
-
-今天只放你明确计划给今天的事。
-其余的安静地待在任务库里。
+`明天 10:00 开会 #工作 /实验室` 即成为带时间与标签的任务——放进它该去的地方，不占今天的桌面。
 
 <br clear="all">
+<br>
 
-<img align="left" src="docs/assets/focus.webp" alt="专注视图：单个任务" width="56%">
+<img align="right" src="docs/assets/library.webp" alt="任务库" width="58%">
 
-<h3>15:00 · 专注</h3>
+## 09:00 · 计划今天
+
+今天只放你亲手放上去的事。
+
+其余的安静地待在任务库里——那是仓库，不是第二个收件箱。
+
+<br clear="all">
+<br>
+
+<img align="left" src="docs/assets/focus.webp" alt="专注视图：单个任务" width="58%">
+
+## 15:00 · 专注
 
 一次只看一件事，全屏。
+
 一天的弧线，一次走一个点。
 
 <br clear="all">
+<br>
 
-<img align="right" src="docs/assets/calendar.webp" alt="日历月视图" width="56%">
+<img align="right" src="docs/assets/calendar.webp" alt="日历月视图" width="58%">
 
-<h3>21:00 · 回顾</h3>
+## 21:00 · 回顾
 
 一个月一眼看清：什么落地了，什么在重复，什么挪到明天。
 
+没做完的计划夜里自动回库。明天从干净开始。
+
 <br clear="all">
+<br>
+<br>
+
+<p align="center">
+<a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-zh.svg" alt="打开应用" height="44"></a>
+</p>
+
+<br>
 
 ---
 
