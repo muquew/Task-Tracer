@@ -15,7 +15,7 @@ import type { SettingsState } from './useSettingsState';
 export function HelpPanel({ ctx }: { ctx: SettingsState }) {
   const {
     s, unavailable, setPaletteOpen, updateStatus, setUpdateStatus,
-    canInstall, promptInstall,
+    canInstall, promptInstall, diagnostics, tasks, store,
   } = ctx;
   const helpAnchor = useUiStore((st) => st.helpAnchor);
   const setOnboardingOpen = useUiStore((st) => st.setOnboardingOpen);
@@ -110,7 +110,12 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
           </button>
         </div>
       </section>
+      <h2 className={styles.sectionTitle}>{s.about}</h2>
       <div className={styles.group}>
+        <div className={styles.row}>
+          <span>{s.diagnosticsVersion}</span>
+          <span className={styles.value}>{diagnostics?.appVersion ?? '—'}</span>
+        </div>
         <button
           type="button"
           className={styles.actionRow}
@@ -144,6 +149,15 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
             onClick={() => void promptInstall()}
           >
             {s.installApp}
+          </button>
+        )}
+        {tasks.length === 0 && !unavailable && (
+          <button
+            type="button"
+            className={styles.actionRow}
+            onClick={() => void store.getState().addExampleTasks()}
+          >
+            {s.addExampleTasks}
           </button>
         )}
       </div>

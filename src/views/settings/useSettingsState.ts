@@ -62,12 +62,12 @@ export function useSettingsState(tab: SettingsTab) {
 
   const tabLabel = (value: SettingsTab) =>
     value === 'appearance'
-      ? s.appearance
+      ? s.general
       : value === 'reminders'
         ? s.reminders
         : value === 'data'
           ? s.data
-          : s.help;
+          : s.helpAbout;
 
   const refreshRecovery = useCallback(async () => {
     if (unavailable) return;

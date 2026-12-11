@@ -37,6 +37,9 @@ export function AppearancePanel({ ctx }: { ctx: SettingsState }) {
         onChange={(next) => void store.getState().setLanguage(next as Language)}
       />
     </div>
+    </div>
+    <h2 className={styles.sectionTitle}>{s.appearance}</h2>
+    <div className={styles.group}>
     <div className={styles.row}>
       <span>{s.theme}</span>
       <SelectField

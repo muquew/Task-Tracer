@@ -50,7 +50,7 @@ for (const task of TASKS) {
   await input.fill(task);
   await input.press('Enter');
   await page.waitForFunction(
-    (sel) => document.querySelector(sel)?.value === '',
+    (sel) => document.querySelector(sel)?.['value'] === '',
     'input[placeholder^="Add a task"]',
   );
 }

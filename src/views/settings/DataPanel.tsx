@@ -40,6 +40,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
         </div>
       </div>
     )}
+    <h2 className={styles.sectionTitle}>{s.backup}</h2>
     <div className={styles.group}>
       <div className={styles.row}>
         <span>

@@ -11,7 +11,7 @@ test.describe('settings', () => {
   test('dark theme persists after reload', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    await page.getByRole('tab', { name: '外观' }).click();
+    await page.getByRole('tab', { name: '通用' }).click();
 
     await page.getByRole('button', { name: /^主题 / }).click();
     await page.getByRole('option', { name: '深色' }).click();
@@ -25,7 +25,7 @@ test.describe('settings', () => {
   test('theme variant + accent persist after reload', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    await page.getByRole('tab', { name: '外观' }).click();
+    await page.getByRole('tab', { name: '通用' }).click();
 
     await page.getByRole('button', { name: /^主题 / }).click();
     await page.getByRole('option', { name: '夜蓝' }).click();
@@ -46,7 +46,7 @@ test.describe('settings', () => {
     await gotoApp(page);
     await expect(page.getByRole('button', { name: /^任务库/ }).first()).toBeVisible();
     await goSettings(page);
-    await page.getByRole('tab', { name: '外观' }).click();
+    await page.getByRole('tab', { name: '通用' }).click();
 
     await page.getByRole('button', { name: /^语言 / }).click();
     await page.getByRole('option', { name: 'English' }).click();
@@ -88,20 +88,20 @@ test.describe('settings', () => {
   test('help explains the quiet desk and reminder defaults', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    await page.getByRole('tab', { name: '帮助' }).click();
+    await page.getByRole('tab', { name: /帮助/ }).click();
     await expect(page.getByText(/提前 15 分钟提醒/)).toBeVisible();
     await expect(page.getByText(/推迟提醒同时推迟计划/)).toBeVisible();
-    await expect(page.getByText(/回顾简报/)).toBeVisible();
+    await expect(page.getByText(/今天是桌面/)).toBeVisible();
     await expect(page.getByText(/子任务只是这件任务的清单/)).toBeVisible();
   });
 
-  // Settings is four pages: 外观 / 提醒 / 数据 / 帮助. Cleanup lives
+  // Settings is four pages: 通用 / 提醒 / 数据 / 帮助与关于. Cleanup lives
   // in 数据; recovery points and diagnostics fold at its bottom;
   // no CSV or saved-views entries anywhere.
   test('four tabs; cleanup in data, recovery + diagnostics folded', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    for (const name of ['外观', '提醒', '数据', '帮助']) {
+    for (const name of ['通用', '提醒', '数据', '帮助与关于']) {
       await expect(page.getByRole('tab', { name })).toBeVisible();
     }
     await expect(page.getByRole('tab', { name: '体验' })).toHaveCount(0);

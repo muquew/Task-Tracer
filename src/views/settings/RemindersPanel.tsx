@@ -7,7 +7,7 @@ import type { SettingsState } from './useSettingsState';
 export function RemindersPanel({ ctx }: { ctx: SettingsState }) {
   const {
     s, notificationsEnabled, unavailable, toggleNotifications, reminderSound,
-    store, reminderVibration, tasks,
+    store, reminderVibration,
   } = ctx;
   // One ring switch for sound + vibration (stored as the two
   // legacy flags; either flag on reads as ring on, toggling sets
@@ -40,17 +40,6 @@ export function RemindersPanel({ ctx }: { ctx: SettingsState }) {
         />
       </div>
     </div>
-    {tasks.length === 0 && !unavailable && (
-      <div className={styles.group}>
-        <button
-          type="button"
-          className={styles.actionRow}
-          onClick={() => void store.getState().addExampleTasks()}
-        >
-          {s.addExampleTasks}
-        </button>
-      </div>
-    )}
   </>
   );
 }

@@ -83,6 +83,7 @@ export function ReviewBrief() {
     });
   }
   const weekDone = days.reduce((sum, d) => sum + d.count, 0);
+  const activeDays = days.filter((d) => d.count > 0).length;
   // Cap the scale so one busy day does not flatten the rest.
   const maxBar = Math.max(3, ...days.map((d) => d.count));
 
@@ -135,6 +136,9 @@ export function ReviewBrief() {
                 <div className={styles.dayLabel}>{d.label}</div>
               </div>
             ))}
+          </div>
+          <div className={styles.label}>
+            {s.weekRhythm} · {s.weekActiveDays.replace('{days}', formatNumber(language, activeDays))}
           </div>
         </section>
       </div>
