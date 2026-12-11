@@ -18,7 +18,7 @@ import { dates } from '../domain/dates';
 import { useLanguageStore, type Language } from '../i18n/ui';
 import { showToast } from './toast';
 import { createTransferActions } from './task-transfer';
-import { currentStrings as s, ensureRepository, session } from './task-session';
+import { currentStrings as s, ensureRepository, queuedWrite, session } from './task-session';
 import { localDateKey } from './selectors';
 import {
   diffTasks,
@@ -133,153 +133,8 @@ interface TaskState {
   seedDevFixture: () => Promise<void>;
 }
 
-export const useTaskStore = create<TaskState>((set, get) => ({
-  status: 'loading',
-  tasks: [],
-  savedViews: [],
-  revision: 0,
-  lastBackupAt: null,
-  backupCoverage: null,
-  accent: readLocal('accent') ?? 'iris',
-  notificationsEnabled: false,
-  reminderSound: readLocal('reminderSound') !== 'false',
-  reminderVibration: readLocal('reminderVibration') !== 'false',
-  canUndo: false,
-  quotaWarning: false,
-  dismissQuotaWarning: () => set({ quotaWarning: false }),
-
-  load: async () => {
-    try {
-      const repo = await ensureRepository();
-      await repo.probeWrite();
-      const snapshot = await repo.readTaskSnapshot();
-      session.observedRevision = snapshot.taskRevision;
-      const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
-      if (changed) {
-        const receipt = await repo.updateTasks(tasks, session.observedRevision);
-        session.observedRevision = receipt.taskRevision;
-      }
-      const [savedViews, backupStatus, storedLanguage, storedNotifications] =
-        await Promise.all([
-          repo.getSavedViews(),
-          repo.getTaskBackupStatus(),
-          repo.getConfig<unknown>('language'),
-          repo.getConfig<unknown>('notifications_enabled'),
-        ]);
-      const language: Language =
-        storedLanguage === 'zh-CN' || storedLanguage === 'en'
-          ? storedLanguage
-          : navigator.language.toLowerCase().startsWith('zh')
-            ? 'zh-CN'
-            : 'en';
-      useLanguageStore.setState({ language });
-      if (storedLanguage !== language) {
-        void repo.setConfig('language', language).catch(() => undefined);
-      }
-      const permission =
-        typeof Notification !== 'undefined' ? Notification.permission : 'denied';
-      const notificationsEnabled = storedNotifications === true && permission === 'granted';
-      if (storedNotifications === true && !notificationsEnabled) {
-        void repo.setConfig('notifications_enabled', false).catch(() => undefined);
-      }
-      set({
-        status: 'ready',
-        tasks,
-        savedViews,
-        revision: session.observedRevision,
-        lastBackupAt: backupStatus.lastBackupAt
-          ? new Date(backupStatus.lastBackupAt).getTime()
-          : null,
-        backupCoverage: backupStatus.lastTaskBackup,
-        notificationsEnabled,
-      });
-    } catch {
-      set({ status: 'unavailable' });
-    }
-  },
-
-  retryStorage: async () => {
-    session.repository = null;
-    await get().load();
-    if (get().status !== 'ready') {
-      showToast(s().storageUnavailable, { tone: 'error' });
-    }
-  },
-
-  refreshFromStorage: async () => {
-    if (get().status !== 'ready') return;
-    try {
-      const repo = await ensureRepository();
-      const snapshot = await repo.readTaskSnapshot();
-      const [savedViews, backupStatus] = await Promise.all([
-        repo.getSavedViews(),
-        repo.getTaskBackupStatus(),
-      ]);
-      if (
-        snapshot.taskRevision === session.observedRevision &&
-        JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
-      ) {
-        return;
-      }
-      session.observedRevision = snapshot.taskRevision;
-      set({
-        tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
-        savedViews,
-        revision: session.observedRevision,
-        lastBackupAt: backupStatus.lastBackupAt
-          ? new Date(backupStatus.lastBackupAt).getTime()
-          : null,
-        backupCoverage: backupStatus.lastTaskBackup,
-      });
-    } catch {
-      set({ status: 'unavailable' });
-    }
-  },
-
-  setLanguage: async (language) => {
-    const previous = useLanguageStore.getState().language;
-    useLanguageStore.setState({ language });
-    try {
-      const repo = await ensureRepository();
-      await repo.setConfig('language', language);
-      return true;
-    } catch {
-      useLanguageStore.setState({ language: previous });
-      showToast(s().storageUnavailable, { tone: 'error' });
-      return false;
-    }
-  },
-
-  setAccent: (accent) => {
-    writeLocal('accent', accent);
-    document.documentElement.dataset.accent = accent;
-    set({ accent });
-  },
-
-  setNotificationsEnabled: async (enabled) => {
-    const granted =
-      typeof Notification !== 'undefined' && Notification.permission === 'granted';
-    const next = enabled && granted;
-    set({ notificationsEnabled: next });
-    try {
-      const repo = await ensureRepository();
-      await repo.setConfig('notifications_enabled', next);
-    } catch {
-      set({ notificationsEnabled: false });
-    }
-  },
-
-  setReminderSound: (enabled) => {
-    writeLocal('reminderSound', String(enabled));
-    set({ reminderSound: enabled });
-  },
-
-  setReminderVibration: (enabled) => {
-    writeLocal('reminderVibration', String(enabled));
-    set({ reminderVibration: enabled });
-  },
-
-  commit: async (nextTasks, options) => {
+export const useTaskStore = create<TaskState>((set, get) => {
+  const commitImpl = async (nextTasks: Task[], options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean }) => {
     const before = get().tasks;
     // Deletions splice repeat lineage of survivors in memory too (the
     // repository does the same persisted-side); otherwise a dangling
@@ -351,60 +206,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       }
       return false;
     }
-  },
-
-  undo: async () => {
-    const entry = session.undoEntry;
-    if (!entry) return;
-    if (session.observedRevision !== entry.afterRevision) {
-      session.undoEntry = null;
-      set({ canUndo: false });
-      showToast(s().undoConflict, { tone: 'error' });
-      await get().load();
-      return;
-    }
-    session.undoEntry = null;
-    set({ canUndo: false, tasks: entry.beforeTasks });
-    try {
-      const repo = await ensureRepository();
-      const receipt = await repo.replaceAll(entry.beforeTasks, session.observedRevision);
-      session.observedRevision = receipt.taskRevision;
-      set({ revision: session.observedRevision });
-      if (entry.beforeViews) {
-        const views = await repo.updateSavedViews(() => entry.beforeViews as SavedView[]);
-        set({ savedViews: views });
-      }
-      showToast(s().undone);
-    } catch {
-      await get().load();
-      showToast(s().undoConflict, { tone: 'error' });
-    }
-  },
-
-  addFromCapture: async (raw, focusToday, description) => {
-    const now = new Date();
-    const parsed = parseQuickAddInput(raw, {
-      names: taskInputNames(get().tasks),
-      now,
-      dates,
-    });
-    if (!parsed.name.trim()) {
-      showToast(s().nameRequired, { tone: 'error' });
-      return null;
-    }
-    const task = await get().createTask({
-      name: parsed.name,
-      ...(description ? { description } : {}),
-      project: parsed.project,
-      tags: parsed.tags,
-      dueLocalDate: parsed.date || null,
-      dueLocalTime: parsed.time || null,
-      focusDate: focusToday ? localDateKey(now) : null,
-    });
-    return task ? parsed : null;
-  },
-
-  createTask: async (fields) => {
+  }
+  const createTaskImpl = async (fields: NewTaskFields) => {
     const tasks = get().tasks;
     const now = new Date();
     const due =
@@ -447,40 +250,18 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       createdAt: now.toISOString(),
       order: tasks.reduce((m, t) => Math.max(m, t.order), 0) + ORDER_STEP,
     };
-    const ok = await get().commit([...tasks, task], { toast: s().taskAdded });
+    const ok = await commitImpl([...tasks, task], { toast: s().taskAdded });
     return ok ? task : null;
-  },
-
-  updateTask: async (id, patch, toast) => {
+  }
+  const updateTaskImpl = async (id: number, patch: Partial<Task>, toast?: string) => {
     const tasks = get().tasks;
     if (!tasks.some((t) => t.id === id)) return false;
-    return get().commit(
+    return commitImpl(
       tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
       { toast },
     );
-  },
-
-  saveEditorTask: async (id, patch, baselineRevision, toast) => {
-    if (baselineRevision === null || baselineRevision !== session.observedRevision) return 'stale';
-    const tasks = get().tasks;
-    if (!tasks.some((t) => t.id === id)) return 'stale';
-    const ok = await get().commit(
-      tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
-      { toast, silent: true },
-    );
-    if (ok) return 'ok';
-    // A write race lost to another tab reloads latest in commit(); that is
-    // a stale edit too, not a storage failure.
-    return session.observedRevision !== baselineRevision ? 'stale' : 'failed';
-  },
-
-  toggleComplete: async (id) => {
-    const task = get().tasks.find((t) => t.id === id);
-    if (!task) return;
-    await get().completeMany([id], !task.completed);
-  },
-
-  completeMany: async (ids, completed) => {
+  }
+  const completeManyImpl = async (ids: number[], completed: boolean) => {
     const { tasks: next, successors } = setCompleted(
       get().tasks,
       ids,
@@ -495,31 +276,22 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     } else if (completed) {
       toast = s().completedToast;
     }
-    await get().commit(next, { toast });
-  },
-
-  planToggle: async (id) => {
-    const task = get().tasks.find((t) => t.id === id);
-    if (!task) return;
-    const planned = task.focusDate === localDateKey(new Date());
-    await get().planMany([id], !planned);
-  },
-
-  planMany: async (ids, planned) => {
+    await commitImpl(next, { toast });
+  }
+  const planManyImpl = async (ids: number[], planned: boolean) => {
     const todayKey = localDateKey(new Date());
     const idSet = new Set(ids);
-    await get().commit(
+    await commitImpl(
       get().tasks.map((t) =>
         idSet.has(t.id) ? { ...t, focusDate: planned ? todayKey : null } : t,
       ),
       { toast: planned ? s().plannedToast : s().unplannedToast },
     );
-  },
-
-  archiveMany: async (ids, archived) => {
+  }
+  const archiveManyImpl = async (ids: number[], archived: boolean) => {
     const idSet = new Set(ids);
     const now = new Date().toISOString();
-    await get().commit(
+    await commitImpl(
       get().tasks.map((t) =>
         idSet.has(t.id)
           ? { ...t, archived, archivedAt: archived ? now : null }
@@ -527,39 +299,269 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       ),
       { toast: archived ? s().archivedToast : s().restoredToast },
     );
-  },
-
-  deleteMany: async (ids) => {
+  }
+  const deleteManyImpl = async (ids: number[]) => {
     const idSet = new Set(ids);
-    await get().commit(
+    await commitImpl(
       get().tasks.filter((t) => !idSet.has(t.id)),
       { toast: s().deletedToast },
     );
+  }
+
+  return {
+  status: 'loading',
+  tasks: [],
+  savedViews: [],
+  revision: 0,
+  lastBackupAt: null,
+  backupCoverage: null,
+  accent: readLocal('accent') ?? 'iris',
+  notificationsEnabled: false,
+  reminderSound: readLocal('reminderSound') !== 'false',
+  reminderVibration: readLocal('reminderVibration') !== 'false',
+  canUndo: false,
+  quotaWarning: false,
+  dismissQuotaWarning: () => set({ quotaWarning: false }),
+
+  load: async () => {
+    try {
+      const repo = await ensureRepository();
+      await repo.probeWrite();
+      const snapshot = await repo.readTaskSnapshot();
+      session.observedRevision = snapshot.taskRevision;
+      const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
+      if (changed) {
+        const receipt = await repo.updateTasks(tasks, session.observedRevision);
+        session.observedRevision = receipt.taskRevision;
+      }
+      const [savedViews, backupStatus, storedLanguage, storedNotifications] =
+        await Promise.all([
+          repo.getSavedViews(),
+          repo.getTaskBackupStatus(),
+          repo.getConfig<unknown>('language'),
+          repo.getConfig<unknown>('notifications_enabled'),
+        ]);
+      const language: Language =
+        storedLanguage === 'zh-CN' || storedLanguage === 'en'
+          ? storedLanguage
+          : navigator.language.toLowerCase().startsWith('zh')
+            ? 'zh-CN'
+            : 'en';
+      useLanguageStore.setState({ language });
+      if (storedLanguage !== language) {
+        void repo.setConfig('language', language).catch(() => undefined);
+      }
+      const permission =
+        typeof Notification !== 'undefined' ? Notification.permission : 'denied';
+      const notificationsEnabled = storedNotifications === true && permission === 'granted';
+      if (storedNotifications === true && !notificationsEnabled) {
+        void repo.setConfig('notifications_enabled', false).catch(() => undefined);
+      }
+      set({
+        status: 'ready',
+        tasks,
+        savedViews,
+        revision: session.observedRevision,
+        lastBackupAt: backupStatus.lastBackupAt
+          ? new Date(backupStatus.lastBackupAt).getTime()
+          : null,
+        backupCoverage: backupStatus.lastTaskBackup,
+        notificationsEnabled,
+      });
+    } catch {
+      set({ status: 'unavailable' });
+    }
   },
 
-  moveMany: async (ids, project) => {
+  retryStorage: queuedWrite(async () => {
+    session.repository = null;
+    await get().load();
+    if (get().status !== 'ready') {
+      showToast(s().storageUnavailable, { tone: 'error' });
+    }
+  }),
+
+  refreshFromStorage: queuedWrite(async () => {
+    if (get().status !== 'ready') return;
+    try {
+      const repo = await ensureRepository();
+      const snapshot = await repo.readTaskSnapshot();
+      const [savedViews, backupStatus] = await Promise.all([
+        repo.getSavedViews(),
+        repo.getTaskBackupStatus(),
+      ]);
+      if (
+        snapshot.taskRevision === session.observedRevision &&
+        JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
+      ) {
+        return;
+      }
+      session.observedRevision = snapshot.taskRevision;
+      set({
+        tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
+        savedViews,
+        revision: session.observedRevision,
+        lastBackupAt: backupStatus.lastBackupAt
+          ? new Date(backupStatus.lastBackupAt).getTime()
+          : null,
+        backupCoverage: backupStatus.lastTaskBackup,
+      });
+    } catch {
+      set({ status: 'unavailable' });
+    }
+  }),
+
+  setLanguage: queuedWrite(async (language) => {
+    const previous = useLanguageStore.getState().language;
+    useLanguageStore.setState({ language });
+    try {
+      const repo = await ensureRepository();
+      await repo.setConfig('language', language);
+      return true;
+    } catch {
+      useLanguageStore.setState({ language: previous });
+      showToast(s().storageUnavailable, { tone: 'error' });
+      return false;
+    }
+  }),
+
+  setAccent: (accent) => {
+    writeLocal('accent', accent);
+    document.documentElement.dataset.accent = accent;
+    set({ accent });
+  },
+
+  setNotificationsEnabled: queuedWrite(async (enabled) => {
+    const granted =
+      typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    const next = enabled && granted;
+    set({ notificationsEnabled: next });
+    try {
+      const repo = await ensureRepository();
+      await repo.setConfig('notifications_enabled', next);
+    } catch {
+      set({ notificationsEnabled: false });
+    }
+  }),
+
+  setReminderSound: (enabled) => {
+    writeLocal('reminderSound', String(enabled));
+    set({ reminderSound: enabled });
+  },
+
+  setReminderVibration: (enabled) => {
+    writeLocal('reminderVibration', String(enabled));
+    set({ reminderVibration: enabled });
+  },
+
+  commit: queuedWrite(commitImpl),
+  undo: queuedWrite(async () => {
+    const entry = session.undoEntry;
+    if (!entry) return;
+    if (session.observedRevision !== entry.afterRevision) {
+      session.undoEntry = null;
+      set({ canUndo: false });
+      showToast(s().undoConflict, { tone: 'error' });
+      await get().load();
+      return;
+    }
+    session.undoEntry = null;
+    set({ canUndo: false, tasks: entry.beforeTasks });
+    try {
+      const repo = await ensureRepository();
+      const receipt = await repo.replaceAll(entry.beforeTasks, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision });
+      if (entry.beforeViews) {
+        const views = await repo.updateSavedViews(() => entry.beforeViews as SavedView[]);
+        set({ savedViews: views });
+      }
+      showToast(s().undone);
+    } catch {
+      await get().load();
+      showToast(s().undoConflict, { tone: 'error' });
+    }
+  }),
+
+  addFromCapture: queuedWrite(async (raw, focusToday, description) => {
+    const now = new Date();
+    const parsed = parseQuickAddInput(raw, {
+      names: taskInputNames(get().tasks),
+      now,
+      dates,
+    });
+    if (!parsed.name.trim()) {
+      showToast(s().nameRequired, { tone: 'error' });
+      return null;
+    }
+    const task = await createTaskImpl({
+      name: parsed.name,
+      ...(description ? { description } : {}),
+      project: parsed.project,
+      tags: parsed.tags,
+      dueLocalDate: parsed.date || null,
+      dueLocalTime: parsed.time || null,
+      focusDate: focusToday ? localDateKey(now) : null,
+    });
+    return task ? parsed : null;
+  }),
+
+  createTask: queuedWrite(createTaskImpl),
+  updateTask: queuedWrite(updateTaskImpl),
+  saveEditorTask: queuedWrite(async (id, patch, baselineRevision, toast) => {
+    if (baselineRevision === null || baselineRevision !== session.observedRevision) return 'stale';
+    const tasks = get().tasks;
+    if (!tasks.some((t) => t.id === id)) return 'stale';
+    const ok = await commitImpl(
+      tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+      { toast, silent: true },
+    );
+    if (ok) return 'ok';
+    // A write race lost to another tab reloads latest in commit(); that is
+    // a stale edit too, not a storage failure.
+    return session.observedRevision !== baselineRevision ? 'stale' : 'failed';
+  }),
+
+  toggleComplete: queuedWrite(async (id) => {
+    const task = get().tasks.find((t) => t.id === id);
+    if (!task) return;
+    await completeManyImpl([id], !task.completed);
+  }),
+
+  completeMany: queuedWrite(completeManyImpl),
+  planToggle: queuedWrite(async (id) => {
+    const task = get().tasks.find((t) => t.id === id);
+    if (!task) return;
+    const planned = task.focusDate === localDateKey(new Date());
+    await planManyImpl([id], !planned);
+  }),
+
+  planMany: queuedWrite(planManyImpl),
+  archiveMany: queuedWrite(archiveManyImpl),
+  deleteMany: queuedWrite(deleteManyImpl),
+  moveMany: queuedWrite(async (ids, project) => {
     const idSet = new Set(ids);
-    await get().commit(
+    await commitImpl(
       get().tasks.map((t) => (idSet.has(t.id) ? { ...t, project } : t)),
       { toast: s().savedToast },
     );
-  },
+  }),
 
-  snooze: async (id, minutes = 10) => {
+  snooze: queuedWrite(async (id, minutes = 10) => {
     const task = get().tasks.find((t) => t.id === id);
     if (!task) return;
     const base = Math.max(
       Date.now(),
       task.snoozedUntil ? Date.parse(task.snoozedUntil) : 0,
     );
-    await get().updateTask(
+    await updateTaskImpl(
       id,
       { snoozedUntil: new Date(base + minutes * 60_000).toISOString() },
       minutes === 60 ? s().snoozedToast : `${s().snooze} · ${minutes} ${s().minutes}`,
     );
-  },
+  }),
 
-  skip: async (id) => {
+  skip: queuedWrite(async (id) => {
     const tasks = get().tasks;
     const task = tasks.find((t) => t.id === id);
     if (
@@ -569,10 +571,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       showToast(s().repeatAlreadyScheduled, { tone: 'error' });
       return;
     }
-    await get().commit(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
-  },
+    await commitImpl(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
+  }),
 
-  reorder: async (orderedIds) => {
+  reorder: queuedWrite(async (orderedIds) => {
     const tasks = get().tasks;
     const byId = new Map(tasks.map((t) => [t.id, t]));
     const visible = orderedIds
@@ -583,15 +585,15 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     // order values, reassigned in the new sequence.
     const slots = visible.map((t) => t.order).sort((a, b) => a - b);
     const reassigned = new Map(visible.map((t, i) => [t.id, slots[i] as number]));
-    await get().commit(
+    await commitImpl(
       tasks.map((t) =>
         reassigned.has(t.id) ? { ...t, order: reassigned.get(t.id) as number } : t,
       ),
       { undoable: true },
     );
-  },
+  }),
 
-  renameProject: async (previous, next) => {
+  renameProject: queuedWrite(async (previous, next) => {
     const beforeTasks = get().tasks;
     const beforeViews = get().savedViews;
     try {
@@ -617,9 +619,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       await get().load();
       return 'conflict';
     }
-  },
+  }),
 
-  saveView: async (view) => {
+  saveView: queuedWrite(async (view) => {
     const repo = await ensureRepository();
     const resultRef: { value: 'ok' | 'limit' } = { value: 'ok' };
     const views = await repo.updateSavedViews((current) => {
@@ -642,18 +644,18 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       showToast(s().savedToast);
     }
     return resultRef.value;
-  },
+  }),
 
-  deleteView: async (id) => {
+  deleteView: queuedWrite(async (id) => {
     const repo = await ensureRepository();
     const views = await repo.updateSavedViews((current) =>
       current.filter((v) => v.id !== id),
     );
     set({ savedViews: views });
     showToast(s().deletedToast);
-  },
+  }),
 
-  renameView: async (id, name) => {
+  renameView: queuedWrite(async (id, name) => {
     const clean = name.trim().replace(/\s+/g, ' ').slice(0, 48);
     if (!clean) return;
     const repo = await ensureRepository();
@@ -662,9 +664,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     );
     set({ savedViews: views });
     showToast(s().savedToast);
-  },
+  }),
 
-  reorderView: async (id, direction) => {
+  reorderView: queuedWrite(async (id, direction) => {
     const repo = await ensureRepository();
     const views = await repo.updateSavedViews((current) => {
       const index = current.findIndex((v) => v.id === id);
@@ -676,10 +678,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       return next;
     });
     set({ savedViews: views });
-  },
+  }),
 
   ...createTransferActions({ get, set }),
-  archiveCompleted: async () => {
+  archiveCompleted: queuedWrite(async () => {
     const ids = get()
       .tasks.filter((task) => task.completed && !task.archived)
       .map((task) => task.id);
@@ -687,10 +689,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       showToast(s().nothingToClean);
       return;
     }
-    await get().archiveMany(ids, true);
-  },
+    await archiveManyImpl(ids, true);
+  }),
 
-  clearCompleted: async () => {
+  clearCompleted: queuedWrite(async () => {
     const ids = get()
       .tasks.filter((task) => task.completed && !task.archived)
       .map((task) => task.id);
@@ -698,10 +700,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       showToast(s().nothingToClean);
       return;
     }
-    await get().deleteMany(ids);
-  },
+    await deleteManyImpl(ids);
+  }),
 
-  clearAllData: async () => {
+  clearAllData: queuedWrite(async () => {
     try {
       const repo = await ensureRepository();
       const receipt = await repo.clearWorkspace(session.observedRevision);
@@ -723,9 +725,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       showToast(s().conflictToast, { tone: 'error' });
       return false;
     }
-  },
+  }),
 
-  addExampleTasks: async () => {
+  addExampleTasks: queuedWrite(async () => {
     if (get().tasks.length > 0 || get().status !== 'ready') return false;
     const strings = s();
     const today = localDateKey(new Date());
@@ -763,10 +765,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       createdAt: now,
       order: (index + 1) * ORDER_STEP,
     }));
-    return get().commit(examples, { toast: s().taskAdded });
-  },
+    return commitImpl(examples, { toast: s().taskAdded });
+  }),
 
-  deliverReminder: async (candidate) => {
+  deliverReminder: queuedWrite(async (candidate) => {
     try {
       const repo = await ensureRepository();
       const deliveredAt = new Date().toISOString();
@@ -794,9 +796,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     } catch {
       return false;
     }
-  },
+  }),
 
-}));
+  };
+});
 
 session.onVersionChange = () => {
   useTaskStore.setState({ status: 'unavailable' });

@@ -20,7 +20,7 @@ import { buildDiagnostics } from '../domain/settings';
 import { useLanguageStore } from '../i18n/ui';
 import { showToast } from './toast';
 import { backupNotes, downloadText } from './task-io';
-import { currentStrings as s, ensureRepository, session } from './task-session';
+import { currentStrings as s, ensureRepository, queuedWrite, session } from './task-session';
 import type { ImportApplyResult, ImportPreview, LoadStatus } from './task-types';
 
 /**
@@ -46,7 +46,7 @@ export interface TransferHost {
  */
 export function createTransferActions({ get, set }: TransferHost) {
   return {
-    exportBackup: async () => {
+    exportBackup: queuedWrite(async () => {
       try {
         const repo = await ensureRepository();
         // Always snapshot the latest stored tasks/revision, not this tab's
@@ -72,7 +72,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       } catch {
         showToast(s().storageUnavailable, { tone: 'error' });
       }
-    },
+    }),
 
     exportEmergencyBackup: () => {
       const payload = createTaskBackup(get().tasks, 'emergency-backup', {
@@ -142,7 +142,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       };
     },
 
-    downloadPreImportSnapshot: async () => {
+    downloadPreImportSnapshot: queuedWrite(async () => {
       const repo = await ensureRepository();
       const snapshot = await repo.readTaskSnapshot();
       const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
@@ -155,9 +155,9 @@ export function createTransferActions({ get, set }: TransferHost) {
       );
       session.observedRevision = snapshot.taskRevision;
       set({ tasks, revision: session.observedRevision });
-    },
+    }),
 
-    applyImport: async (
+    applyImport: queuedWrite(async (
         preview: ImportPreview,
         mode: 'replace' | 'merge',
         conflictDefault: ImportConflictAction,
@@ -202,7 +202,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         showToast(s().importFailed, { tone: 'error' });
         return 'failed';
       }
-    },
+    }),
 
     prepareSavedViewsImport: (text: string) => {
       const incoming = parseSavedViewsBackupJson(text);
@@ -213,7 +213,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       };
     },
 
-    applySavedViewsImport: async (
+    applySavedViewsImport: queuedWrite(async (
         incoming: SavedView[],
         reviewedViewsJson: string,
       ): Promise<'ok' | 'stale' | 'failed'> => {
@@ -246,14 +246,14 @@ export function createTransferActions({ get, set }: TransferHost) {
         showToast(s().importFailed, { tone: 'error' });
         return 'failed';
       }
-    },
+    }),
 
     getRecoveryPoints: async () => {
       const repo = await ensureRepository();
       return repo.getRecoveryHistory();
     },
 
-    restoreRecoveryPoint: async (
+    restoreRecoveryPoint: queuedWrite(async (
         id: string,
         reviewedRevision: number,
         reviewedHistoryIds: readonly (string | null)[],
@@ -290,7 +290,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         showToast(s().storageUnavailable, { tone: 'error' });
         return 'failed';
       }
-    },
+    }),
 
     exportRecoveryPoint: (point: RecoveryCheckpoint) => {
       const payload = createTaskBackup(normalizeLoadedTasks(point.tasks).tasks, 'backup', {
@@ -303,7 +303,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       showToast(s().backupExported);
     },
 
-    clearRecoveryHistory: async (
+    clearRecoveryHistory: queuedWrite(async (
         reviewedHistoryIds: readonly (string | null)[],
       ): Promise<'ok' | 'stale' | 'failed'> => {
       try {
@@ -319,7 +319,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         showToast(s().storageUnavailable, { tone: 'error' });
         return 'failed';
       }
-    },
+    }),
 
     collectDiagnostics: async () => {
       let usageBytes: number | null = null;
@@ -367,7 +367,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       });
     },
 
-    seedDevFixture: async () => {
+    seedDevFixture: queuedWrite(async () => {
       if (!import.meta.env.DEV) return;
       const [richFixture, viewsFixture] = await Promise.all([
         fetch('/src/dev/rich-fixture.json').then((r) => r.json() as Promise<unknown>),
@@ -382,6 +382,6 @@ export function createTransferActions({ get, set }: TransferHost) {
       session.undoEntry = null;
       set({ canUndo: false });
       await get().load();
-    },
+    }),
   };
 }

@@ -44,3 +44,32 @@ export async function ensureRepository(): Promise<TaskRepository> {
 export function currentStrings() {
   return stringsFor(useLanguageStore.getState().language);
 }
+
+/**
+ * Serializes every mutating store action in this tab. Actions compute
+ * their next state from get() and write revision-checked; two actions
+ * overlapping in flight (rapid capture, bulk complete, reminder
+ * delivery racing an edit) would otherwise both base on the same
+ * revision — the second write conflicts, reloads, and its change is
+ * silently lost. Queued actions observe the previous action's result,
+ * giving sequential consistency within the tab; cross-tab writes
+ * still conflict-and-reload as before.
+ *
+ * Internal sibling calls must use the unwrapped implementations
+ * (commitImpl etc. in tasks.ts), never the queued store actions, or
+ * the queue would deadlock waiting on itself.
+ */
+let writeChain: Promise<unknown> = Promise.resolve();
+
+export function enqueueWrite<T>(action: () => Promise<T>): Promise<T> {
+  const result = writeChain.then(action, action);
+  writeChain = result.catch(() => undefined);
+  return result;
+}
+
+/** Wrap an async store action so it runs through the write queue. */
+export function queuedWrite<A extends unknown[], R>(
+  action: (...args: A) => Promise<R>,
+): (...args: A) => Promise<R> {
+  return (...args: A) => enqueueWrite(() => action(...args));
+}

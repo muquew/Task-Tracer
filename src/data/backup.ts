@@ -231,7 +231,13 @@ export function prepareImportedTasksForMerge(
   importedTasks: readonly Task[],
   options: PrepareMergeOptions = {},
 ): MergePreparation {
-  const usedIds = new Set(existingTasks.map((task) => Number(task.id)).filter(Number.isFinite));
+  const usedIds = new Set<number>();
+  for (const task of existingTasks) {
+    if (Number.isFinite(Number(task.id))) usedIds.add(Number(task.id));
+    for (const subtask of task.subtasks ?? []) {
+      if (Number.isFinite(Number(subtask.id))) usedIds.add(Number(subtask.id));
+    }
+  }
   const existingByName = new Map<string, Task[]>();
   for (const task of existingTasks) {
     const key = normalizeTaskNameForCompare(task.name);
@@ -260,7 +266,13 @@ export function prepareImportedTasksForMerge(
     const originalId = Number(task.id);
     const id = normalizeUniqueNumericId(task.id, usedIds, options);
     if (Number.isFinite(originalId)) idMap.set(originalId, id);
-    return { ...task, id };
+    // Subtask ids share the task-id namespace: remint any that collide
+    // with existing tasks/subtasks or with each other.
+    const subtasks = (task.subtasks ?? []).map((subtask) => ({
+      ...subtask,
+      id: normalizeUniqueNumericId(subtask.id, usedIds, options),
+    }));
+    return { ...task, id, subtasks };
   });
   const maxOrder = existingTasks.length > 0 ? Math.max(...existingTasks.map((task) => task.order || 0)) : 0;
   let order = maxOrder + ORDER_STEP;

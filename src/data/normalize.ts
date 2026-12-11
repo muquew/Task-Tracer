@@ -350,9 +350,9 @@ function loadRepeatWeekdays(task: Record<string, unknown>): number[] {
 function normalizeLoadedSubtasks(
   subtasks: unknown,
   options: NormalizeOptions,
+  usedIds: Set<number> = new Set(),
 ): { subtasks: Subtask[]; changed: boolean } {
   if (!Array.isArray(subtasks)) return { subtasks: [], changed: Boolean(subtasks) };
-  const usedIds = new Set<number>();
   let changed = false;
   const normalized = subtasks.map((subtask) => {
     const source: Record<string, unknown> =
@@ -376,10 +376,20 @@ export function normalizeLoadedTasks(
   options: NormalizeOptions = {},
 ): { tasks: Task[]; changed: boolean } {
   let changed = false;
+  // Subtask ids share one namespace with task ids (drafts, lineage and
+  // minting all key on it): repair cross-task subtask collisions on
+  // load instead of letting duplicates persist.
+  const usedIds = new Set<number>();
+  for (const raw of tasks) {
+    const id = normalizeReferenceId(
+      raw && typeof raw === 'object' ? (raw as Record<string, unknown>).id : undefined,
+    );
+    if (id !== null) usedIds.add(id);
+  }
   const normalizedTasks = tasks.map((raw) => {
     const task: Record<string, unknown> =
       raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-    const subtaskResult = normalizeLoadedSubtasks(task.subtasks, options);
+    const subtaskResult = normalizeLoadedSubtasks(task.subtasks, options, usedIds);
     const normalized: Record<string, unknown> = { ...task, subtasks: subtaskResult.subtasks };
     if (subtaskResult.changed) changed = true;
 
@@ -475,9 +485,12 @@ export function normalizeLoadedTasks(
 // Import normalization (§6.3) — whitelist, unknown fields dropped
 // ---------------------------------------------------------------------------
 
-function normalizeImportedSubtasks(rawSubtasks: unknown, options: NormalizeOptions): Subtask[] {
+function normalizeImportedSubtasks(
+  rawSubtasks: unknown,
+  options: NormalizeOptions,
+  usedIds: Set<number>,
+): Subtask[] {
   if (!Array.isArray(rawSubtasks)) return [];
-  const usedIds = new Set<number>();
   return rawSubtasks
     .map((rawSubtask) => {
       const subtask: Record<string, unknown> =
@@ -497,6 +510,7 @@ function normalizeImportedTask(
   index: number,
   normalizeId: (value: unknown) => number,
   options: NormalizeOptions,
+  usedIds: Set<number>,
 ): Task {
   const task: Record<string, unknown> =
     rawTask && typeof rawTask === 'object' ? (rawTask as Record<string, unknown>) : {};
@@ -507,14 +521,31 @@ function normalizeImportedTask(
   const weekdays = normalizeRepeatWeekdays(task.repeatWeekdays);
   return {
     id: normalizeId(task.id),
-    name: String(task.name || '').trim() || fallbackName(index),
-    description: task.description ? String(task.description) : '',
+    // Only scalar names/descriptions survive; objects/arrays would
+    // stringify to "[object Object]" / "1,2" in the UI.
+    name:
+      (typeof task.name === 'string' || typeof task.name === 'number'
+        ? String(task.name).trim()
+        : '') || fallbackName(index),
+    description:
+      typeof task.description === 'string' || typeof task.description === 'number'
+        ? String(task.description)
+        : '',
     project: normalizeProject(task.project),
     tags: normalizeTags(task.tags),
     ...dueFields,
-    // Missing → 15, null/'' → 0 (Number(null) === 0 is finite). Preserved quirk.
-    reminderOffset: Number.isFinite(Number(task.reminderOffset)) ? Number(task.reminderOffset) : 15,
-    reminderRepeat: Number.isFinite(Number(task.reminderRepeat)) ? Number(task.reminderRepeat) : -1,
+    // Missing → 15, null/'' → 0 (Number(null) === 0 is finite). Preserved
+    // quirk. Magnitudes clamp to ±7 days: a hostile 1e15 offset would
+    // otherwise fire a reminder immediately for a far-future task, and
+    // a sub-minute repeat would spin the reminder engine.
+    reminderOffset: Number.isFinite(Number(task.reminderOffset))
+      ? Math.min(10080, Math.max(-10080, Number(task.reminderOffset)))
+      : 15,
+    reminderRepeat: Number.isFinite(Number(task.reminderRepeat))
+      ? Number(task.reminderRepeat) > 0
+        ? Math.min(10080, Math.max(1, Number(task.reminderRepeat)))
+        : Number(task.reminderRepeat)
+      : -1,
     repeatType,
     repeatInterval: normalizeRepeatInterval(repeatType, task.repeatInterval),
     // Import substitutes [1] unconditionally (load uses the due weekday).
@@ -525,7 +556,7 @@ function normalizeImportedTask(
     nextRepeatTaskId: normalizeReferenceId(task.nextRepeatTaskId),
     snoozedUntil: normalizeStoredDate(task.snoozedUntil),
     lastReminderAt: normalizeStoredDate(task.lastReminderAt),
-    subtasks: normalizeImportedSubtasks(task.subtasks, options),
+    subtasks: normalizeImportedSubtasks(task.subtasks, options, usedIds),
     completed: normalizeBoolean(task.completed),
     completedAt: normalizeStoredDate(task.completedAt),
     archived: normalizeBoolean(task.archived),
@@ -587,7 +618,7 @@ export function normalizeImportedTasks(
     }
     return createUniqueNumericId(usedIds, options);
   };
-  const tasks = rawTasks.map((rawTask, index) => normalizeImportedTask(rawTask, index, normalizeId, options));
+  const tasks = rawTasks.map((rawTask, index) => normalizeImportedTask(rawTask, index, normalizeId, options, usedIds));
   const unambiguous =
     duplicateIds.size === 0
       ? tasks

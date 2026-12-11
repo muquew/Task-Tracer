@@ -6,6 +6,7 @@
 import type { ProjectFilter, SavedViewFilter, SavedViewSort, Task } from '../data/types';
 import {
   matchesSearchAlias,
+  normalizeSearchQuery,
   normalizeTaskProject,
   normalizeTaskTags,
   parseSearchQuery,
@@ -215,8 +216,13 @@ export function queryLibrary(
   now: Date,
   language: string,
 ): Task[] {
-  const parsed = query.searchQuery
-    ? parseSearchQuery(query.searchQuery, taskInputNames(tasks))
+  // parseSearchQuery expects a lowercased query (field names and terms
+  // compare against lowercased task text); saved views were normalized
+  // on save, but live typing was not — uppercase searches matched
+  // nothing. Normalize here so every caller gets the same semantics.
+  const normalizedQuery = normalizeSearchQuery(query.searchQuery);
+  const parsed = normalizedQuery
+    ? parseSearchQuery(normalizedQuery, taskInputNames(tasks))
     : null;
   return sortTasks(
     tasks.filter((t) => isTaskVisible(t, query, parsed, dates, now)),

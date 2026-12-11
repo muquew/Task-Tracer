@@ -16,17 +16,29 @@ export interface IdMintOptions {
 }
 
 const mintedThisSession = new Set<number>();
+/**
+ * Highest id minted this session. New candidates start above it, so
+ * bulk minting under a constant/slow clock is O(1) amortized instead
+ * of rescanning every previously minted id on each call (quadratic
+ * under churn: 20k mints at a frozen clock used to take >5s).
+ */
+let lastMinted = 0;
 
 export function createUniqueNumericId(usedIds: Set<number>, options: IdMintOptions = {}): number {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
-  let id = now() + Math.floor(random() * 1000000);
-  // Step forward on collision instead of re-rolling: terminates even with
-  // a constant injected clock/random, and stays a safe integer.
-  while (!Number.isSafeInteger(id) || usedIds.has(id) || mintedThisSession.has(id)) {
-    id = Number.isSafeInteger(id) && id < Number.MAX_SAFE_INTEGER ? id + 1 : now();
+  const base = now() + Math.floor(random() * 1000000);
+  let id = Number.isFinite(base) ? Math.floor(base) : 1;
+  if (id <= lastMinted && lastMinted < Number.MAX_SAFE_INTEGER) id = lastMinted + 1;
+  // Step forward on collision instead of re-rolling: terminates even
+  // with a constant injected clock/random. Wrap at the safe-integer
+  // ceiling instead of re-reading the clock (which could return the
+  // same colliding value forever).
+  while (!Number.isSafeInteger(id) || id < 1 || usedIds.has(id) || mintedThisSession.has(id)) {
+    id = Number.isSafeInteger(id) && id >= 1 && id < Number.MAX_SAFE_INTEGER ? id + 1 : 1;
   }
   usedIds.add(id);
   mintedThisSession.add(id);
+  if (id > lastMinted) lastMinted = id;
   return id;
 }

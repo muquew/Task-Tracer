@@ -66,7 +66,7 @@ export function normalizeTaskTags(tags: unknown): string[] {
   if (!Array.isArray(tags)) return [];
   const seen = new Set<string>();
   return tags
-    .map((tag) => String(tag || '').trim().replace(/^#/, '').replace(/\s+/g, ' '))
+    .map((tag) => String(tag || '').trim().replace(/^#/, '').trim().replace(/\s+/g, ' '))
     .filter(Boolean)
     .filter((tag) => {
       const key = tag.toLowerCase();
@@ -100,8 +100,24 @@ export function parseTagsInput(value: unknown): string[] {
 }
 
 export function formatTagsInput(tags: unknown): string {
-  return normalizeTaskTags(tags)
-    .map((tag) => (/[,"]/.test(tag) ? `"${tag.replace(/"/g, '""')}"` : tag))
+  // Input is already-canonical task.tags: do NOT re-run
+  // normalizeTaskTags here — it strips one leading '#', so a canonical
+  // '#double' would degrade to 'double' on every editor open/save.
+  const seen = new Set<string>();
+  const canonical: string[] = [];
+  for (const raw of Array.isArray(tags) ? tags : []) {
+    const tag = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    canonical.push(tag);
+  }
+  return canonical
+    .map((tag) => {
+      // A canonical tag may itself start with '#' ('##double' → '#double');
+      // emit one extra '#' so parse (which strips exactly one) round-trips.
+      const base = tag.startsWith('#') ? `#${tag}` : tag;
+      return /[",]/.test(base) ? `"${base.replace(/"/g, '""')}"` : base;
+    })
     .join(', ');
 }
 
