@@ -22,7 +22,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // No retries locally (a flake must be seen); one retry in CI only.
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 2,
   reporter: [['list'], ['html', { open: 'never' }]],
   timeout: 30_000,
   expect: { timeout: 7_000 },
@@ -49,6 +49,11 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      // Headless WebKit renders the glass/backdrop-blur surfaces very
+      // slowly on small CI CPUs; actionability (stable-frame) checks
+      // need the longer budget. Behavior assertions are unchanged.
+      timeout: 90_000,
+      expect: { timeout: 15_000 },
       use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
     },
     {

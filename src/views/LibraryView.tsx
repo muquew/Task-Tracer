@@ -272,7 +272,7 @@ export function LibraryView() {
         {savedViews.length > 0 && (
           <span className={styles.viewsPill}>
             <SelectField
-              label={s.savedViews}
+              label={s.applySavedView}
               variant="pill"
               value=""
               options={[
