@@ -42,7 +42,7 @@ export interface TransferHost {
 /**
  * Backup / import / recovery / diagnostics actions: everything that
  * moves task data across the app boundary (files, recovery points),
- * as opposed to in-place task editing in tasks.ts.
+ * as opposed to in-place task editing in task-core.ts.
  */
 export function createTransferActions({ get, set }: TransferHost) {
   return {

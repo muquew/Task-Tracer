@@ -1,0 +1,393 @@
+import type { Task } from '../data/types';
+import { TaskConflictError } from '../data/repository';
+import { normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
+import {
+  reminderKey,
+  reminderRepeatCountAfterDelivery,
+} from '../domain/reminders';
+import { createUniqueNumericId } from '../domain/ids';
+import { useLanguageStore, type Language } from '../i18n/ui';
+import { showToast } from './toast';
+import {
+  currentStrings as s,
+  ensureRepository,
+  queuedWrite,
+  session,
+} from './task-session';
+import { localDateKey } from './selectors';
+import { readLocal, usedTaskIds, writeLocal } from './task-io';
+import type { TaskState, TaskStoreHost } from './task-state';
+
+/**
+ * Store lifecycle and workspace-level actions: load/refresh/retry,
+ * preference setters, undo, project rename, clear/example data, and
+ * reminder delivery. Moved verbatim from tasks.ts.
+ */
+export function createLifecycleActions({
+  get,
+  set,
+  commitImpl,
+}: TaskStoreHost & { commitImpl: TaskState['commit'] }): Pick<
+  TaskState,
+  | 'load' | 'retryStorage' | 'refreshFromStorage' | 'setLanguage'
+  | 'setAccent' | 'setNotificationsEnabled' | 'setReminderSound'
+  | 'setReminderVibration' | 'undo' | 'renameProject' | 'clearAllData'
+  | 'addExampleTasks' | 'deliverReminder'
+> {
+  let loadConflictRetried = false;
+  return {
+  load: async () => {
+    // Read first, probe second. The old order (probeWrite before any
+    // read) meant a quota-locked / read-only database never got its
+    // tasks into memory: the app showed an empty list and the
+    // emergency backup exported that empty list. Now the stored
+    // snapshot is published as 'readonly' before any write is
+    // attempted, and only a proven-writable store flips to 'ready'.
+    let repo;
+    try {
+      repo = await ensureRepository();
+    } catch {
+      set({ status: 'unavailable' });
+      return;
+    }
+    let snapshot, savedViews, backupStatus, storedLanguage, storedNotifications;
+    try {
+      [snapshot, savedViews, backupStatus, storedLanguage, storedNotifications] =
+        await Promise.all([
+          repo.readTaskSnapshot(),
+          repo.getSavedViews(),
+          repo.getTaskBackupStatus(),
+          repo.getConfig<unknown>('language'),
+          repo.getConfig<unknown>('notifications_enabled'),
+        ]);
+    } catch {
+      set({ status: 'unavailable' });
+      return;
+    }
+    session.observedRevision = snapshot.taskRevision;
+    const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
+    // localStorage mirror breaks the reload race: setLanguage
+    // writes it synchronously, while the IndexedDB write is async
+    // and can lose to an immediate reload on slow storage.
+    const mirroredLanguage = readLocal('language');
+    // Mirror first: it is written synchronously on every switch,
+    // so when it disagrees with IndexedDB it is the newer value;
+    // the sync below then repairs IndexedDB.
+    const language: Language =
+      mirroredLanguage === 'zh-CN' || mirroredLanguage === 'en'
+        ? mirroredLanguage
+        : storedLanguage === 'zh-CN' || storedLanguage === 'en'
+          ? storedLanguage
+          : navigator.language.toLowerCase().startsWith('zh')
+            ? 'zh-CN'
+            : 'en';
+    useLanguageStore.setState({ language });
+    const permission =
+      typeof Notification !== 'undefined' ? Notification.permission : 'denied';
+    const notificationsEnabled = storedNotifications === true && permission === 'granted';
+    // Publish the read snapshot before attempting any write: from
+    // here on, tasks are visible and emergency-exportable even if
+    // every write below fails.
+    set({
+      status: 'readonly',
+      tasks,
+      savedViews,
+      revision: session.observedRevision,
+      lastBackupAt: backupStatus.lastBackupAt
+        ? new Date(backupStatus.lastBackupAt).getTime()
+        : null,
+      backupCoverage: backupStatus.lastTaskBackup,
+      notificationsEnabled,
+    });
+    try {
+      await repo.probeWrite();
+      if (changed) {
+        const receipt = await repo.updateTasks(tasks, session.observedRevision);
+        session.observedRevision = receipt.taskRevision;
+      }
+    } catch (error) {
+      if (error instanceof TaskConflictError && !loadConflictRetried) {
+        // Another tab wrote between our read and the normalize
+        // write-back; storage itself is writable. Reload once with
+        // a fresh snapshot/revision. A second conflict lands in
+        // readonly below, with retry offered in the banner.
+        loadConflictRetried = true;
+        try {
+          await get().load();
+        } finally {
+          loadConflictRetried = false;
+        }
+        return;
+      }
+      const quota =
+        error instanceof DOMException && error.name === 'QuotaExceededError';
+      set({
+        status: 'readonly',
+        revision: session.observedRevision,
+        quotaWarning: quota || get().quotaWarning,
+      });
+      return;
+    }
+    if (storedLanguage !== language) {
+      void repo.setConfig('language', language).catch(() => undefined);
+    }
+    if (storedNotifications === true && !notificationsEnabled) {
+      void repo.setConfig('notifications_enabled', false).catch(() => undefined);
+    }
+    set({ status: 'ready', revision: session.observedRevision });
+  },
+
+  retryStorage: queuedWrite(async () => {
+    session.repository = null;
+    await get().load();
+    if (get().status === 'readonly') {
+      showToast(s().storageReadOnly, { tone: 'error' });
+    } else if (get().status !== 'ready') {
+      showToast(s().storageUnavailable, { tone: 'error' });
+    }
+  }),
+
+  refreshFromStorage: queuedWrite(async () => {
+    // Readonly tabs still track other tabs' writes; only 'ready'
+    // is gated on the write probe, which refresh does not run.
+    if (get().status !== 'ready' && get().status !== 'readonly') return;
+    try {
+      const repo = await ensureRepository();
+      const snapshot = await repo.readTaskSnapshot();
+      const [savedViews, backupStatus] = await Promise.all([
+        repo.getSavedViews(),
+        repo.getTaskBackupStatus(),
+      ]);
+      if (
+        snapshot.taskRevision === session.observedRevision &&
+        JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
+      ) {
+        return;
+      }
+      session.observedRevision = snapshot.taskRevision;
+      set({
+        tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
+        savedViews,
+        revision: session.observedRevision,
+        lastBackupAt: backupStatus.lastBackupAt
+          ? new Date(backupStatus.lastBackupAt).getTime()
+          : null,
+        backupCoverage: backupStatus.lastTaskBackup,
+      });
+    } catch {
+      set({ status: 'unavailable' });
+    }
+  }),
+
+  setLanguage: queuedWrite(async (language) => {
+    const previous = useLanguageStore.getState().language;
+    useLanguageStore.setState({ language });
+    writeLocal('language', language);
+    try {
+      const repo = await ensureRepository();
+      await repo.setConfig('language', language);
+      return true;
+    } catch {
+      useLanguageStore.setState({ language: previous });
+      writeLocal('language', previous);
+      showToast(s().storageUnavailable, { tone: 'error' });
+      return false;
+    }
+  }),
+
+  setAccent: (accent) => {
+    writeLocal('accent', accent);
+    document.documentElement.dataset.accent = accent;
+    set({ accent });
+  },
+
+  setNotificationsEnabled: queuedWrite(async (enabled) => {
+    const granted =
+      typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    const next = enabled && granted;
+    set({ notificationsEnabled: next });
+    try {
+      const repo = await ensureRepository();
+      await repo.setConfig('notifications_enabled', next);
+    } catch {
+      set({ notificationsEnabled: false });
+    }
+  }),
+
+  setReminderSound: (enabled) => {
+    writeLocal('reminderSound', String(enabled));
+    set({ reminderSound: enabled });
+  },
+
+  setReminderVibration: (enabled) => {
+    writeLocal('reminderVibration', String(enabled));
+    set({ reminderVibration: enabled });
+  },
+
+  undo: queuedWrite(async () => {
+    const entry = session.undoEntry;
+    if (!entry) return;
+    if (session.observedRevision !== entry.afterRevision) {
+      session.undoEntry = null;
+      set({ canUndo: false });
+      showToast(s().undoConflict, { tone: 'error' });
+      await get().load();
+      return;
+    }
+    session.undoEntry = null;
+    set({ canUndo: false, tasks: entry.beforeTasks });
+    try {
+      const repo = await ensureRepository();
+      // Tasks + saved views restore in ONE transaction: the old
+      // replaceAll-then-updateSavedViews pair could commit the task
+      // restore and then fail on views, leaving a half-undone state
+      // reported as a conflict.
+      const receipt = await repo.replaceAllWithViews(
+        entry.beforeTasks,
+        entry.beforeViews,
+        session.observedRevision,
+      );
+      session.observedRevision = receipt.taskRevision;
+      set({
+        revision: session.observedRevision,
+        ...(receipt.views ? { savedViews: receipt.views } : {}),
+      });
+      showToast(s().undone);
+    } catch {
+      await get().load();
+      showToast(s().undoConflict, { tone: 'error' });
+    }
+  }),
+
+  renameProject: queuedWrite(async (previous, next) => {
+    const beforeTasks = get().tasks;
+    const beforeViews = get().savedViews;
+    try {
+      const repo = await ensureRepository();
+      const receipt = await repo.renameProject(previous, next, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision });
+      session.undoEntry = { beforeTasks, beforeViews, afterRevision: session.observedRevision };
+      set({
+        // Receipt carries the full post-rename set; never narrow the
+        // in-memory set to just the renamed project's tasks.
+        tasks: normalizeLoadedTasks(receipt.afterTasks).tasks,
+        savedViews: receipt.views ?? beforeViews,
+        canUndo: true,
+      });
+      showToast(s().savedToast, {
+        actionLabel: s().undo,
+        onAction: () => void get().undo(),
+      });
+      return 'ok';
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ProjectNameConflictError') return 'exists';
+      await get().load();
+      return 'conflict';
+    }
+  }),
+
+  clearAllData: queuedWrite(async () => {
+    try {
+      const repo = await ensureRepository();
+      const receipt = await repo.clearWorkspace(session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      session.undoEntry = null;
+      set({
+        tasks: [],
+        savedViews: [],
+        revision: session.observedRevision,
+        lastBackupAt: null,
+        backupCoverage: null,
+        canUndo: false,
+        status: 'ready',
+      });
+      showToast(s().dataCleared);
+      return true;
+    } catch {
+      await get().load();
+      showToast(s().conflictToast, { tone: 'error' });
+      return false;
+    }
+  }),
+
+  addExampleTasks: queuedWrite(async () => {
+    if (get().tasks.length > 0 || get().status !== 'ready') return false;
+    const strings = s();
+    const today = localDateKey(new Date());
+    const names = [strings.exampleTask1, strings.exampleTask2, strings.exampleTask3];
+    const now = new Date().toISOString();
+    const usedIds = usedTaskIds(get().tasks);
+    const examples: Task[] = names.map((name, index) => ({
+      id: createUniqueNumericId(usedIds),
+      name,
+      description: '',
+      project: '',
+      tags: [],
+      dueDate: null,
+      dueAt: null,
+      dueLocalDate: null,
+      dueLocalTime: null,
+      dueTimeZone: null,
+      reminderOffset: -1,
+      reminderRepeat: -1,
+      repeatType: 'none',
+      repeatInterval: 1,
+      repeatWeekdays: [],
+      repeatPaused: false,
+      repeatSourceId: null,
+      repeatCreatedFrom: null,
+      nextRepeatTaskId: null,
+      snoozedUntil: null,
+      lastReminderAt: null,
+      subtasks: [],
+      completed: false,
+      completedAt: null,
+      archived: false,
+      archivedAt: null,
+      focusDate: today,
+      createdAt: now,
+      order: (index + 1) * ORDER_STEP,
+    }));
+    return commitImpl(examples, { toast: s().taskAdded });
+  }),
+
+  deliverReminder: queuedWrite(async (candidate) => {
+    try {
+      const repo = await ensureRepository();
+      const deliveredAt = new Date().toISOString();
+      const result = await repo.recordReminderDelivery(
+        {
+          id: candidate.task.id,
+          key: candidate.key,
+          snoozedUntil: candidate.snoozedUntil,
+          lastReminderAt: candidate.lastReminderAt,
+        },
+        deliveredAt,
+        reminderKey,
+      );
+      if (!result.recorded) return false;
+      session.observedRevision = result.taskRevision;
+      set({
+        revision: session.observedRevision,
+        tasks: get().tasks.map((task) =>
+          task.id === candidate.task.id
+            ? {
+                ...task,
+                lastReminderAt: deliveredAt,
+                snoozedUntil: null,
+                reminderRepeatCount: reminderRepeatCountAfterDelivery(
+                  task,
+                  Date.parse(deliveredAt),
+                ),
+              }
+            : task,
+        ),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }),
+  };
+}

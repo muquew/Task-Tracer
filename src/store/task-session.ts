@@ -56,7 +56,7 @@ export function currentStrings() {
  * still conflict-and-reload as before.
  *
  * Internal sibling calls must use the unwrapped implementations
- * (commitImpl etc. in tasks.ts), never the queued store actions, or
+ * (commitImpl etc. in task-core.ts), never the queued store actions, or
  * the queue would deadlock waiting on itself.
  */
 let writeChain: Promise<unknown> = Promise.resolve();

@@ -1,0 +1,371 @@
+import type { Task } from '../data/types';
+import { TaskConflictError } from '../data/repository';
+import { getRepeatDeletionUpdates, ORDER_STEP } from '../data/normalize';
+import { parseQuickAddInput } from '../domain/task-input';
+import { taskInputNames } from '../domain/library';
+import {
+  findExistingRepeatSuccessor,
+  hasRepeat,
+  setCompleted,
+  skipRepeat,
+} from '../domain/recurrence';
+import { createUniqueNumericId } from '../domain/ids';
+import { dates } from '../domain/dates';
+import { showToast } from './toast';
+import {
+  currentStrings as s,
+  ensureRepository,
+  queuedWrite,
+  session,
+} from './task-session';
+import { localDateKey } from './selectors';
+import { diffTasks, usedTaskIds } from './task-io';
+import type { NewTaskFields } from './task-types';
+import type { TaskState, TaskStoreHost } from './task-state';
+
+/**
+ * Core task mutations: the single commit path every edit funnels
+ * through, plus create/update/complete/plan/archive/delete/move/
+ * snooze/skip/reorder. Moved verbatim from tasks.ts; commitImpl is
+ * also handed to the lifecycle slice (example tasks) so internal
+ * callers bypass the queuedWrite wrapper exactly as before.
+ */
+export function createCoreActions({ get, set }: TaskStoreHost) {
+  const commitImpl = async (nextTasks: Task[], options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean }) => {
+    // Patches clear optional fields with undefined; strip those keys so
+    // they never reach IndexedDB (a stored undefined reads back as a
+    // load-normalize "change" and bumps the revision under other tabs).
+    nextTasks = nextTasks.map((task) => {
+      if (!Object.values(task).includes(undefined)) return task;
+      return Object.fromEntries(
+        Object.entries(task).filter(([, value]) => value !== undefined),
+      ) as Task;
+    });
+    const before = get().tasks;
+    // Deletions splice repeat lineage of survivors in memory too (the
+    // repository does the same persisted-side); otherwise a dangling
+    // nextRepeatTaskId lets re-completion duplicate the successor.
+    // Field-wise: a survivor the caller already edited keeps its fields.
+    const nextIds = new Set(nextTasks.map((t) => t.id));
+    const removedIds = before.filter((t) => !nextIds.has(t.id)).map((t) => t.id);
+    if (removedIds.length) {
+      const repairs = new Map(
+        getRepeatDeletionUpdates(before, removedIds).map((t) => [t.id, t]),
+      );
+      if (repairs.size) {
+        const beforeById = new Map(before.map((t) => [t.id, t]));
+        nextTasks = nextTasks.map((task) => {
+          const repair = repairs.get(task.id);
+          const previous = beforeById.get(task.id);
+          if (!repair || !previous) return task;
+          const merged = { ...task };
+          if (task.nextRepeatTaskId === previous.nextRepeatTaskId) {
+            merged.nextRepeatTaskId = repair.nextRepeatTaskId;
+          }
+          if (task.repeatCreatedFrom === previous.repeatCreatedFrom) {
+            merged.repeatCreatedFrom = repair.repeatCreatedFrom;
+          }
+          return merged;
+        });
+      }
+    }
+    const { put, deleteIds } = diffTasks(before, nextTasks);
+    if (put.length === 0 && deleteIds.length === 0) return true;
+    if (get().status === 'readonly') {
+      // Read-only degradation: never let memory diverge from storage.
+      // The banner offers emergency export + retry instead.
+      if (!options?.silent) showToast(s().storageReadOnly, { tone: 'error' });
+      return false;
+    }
+    const beforeViews = get().savedViews;
+    set({ tasks: nextTasks });
+    try {
+      const repo = await ensureRepository();
+      const receipt = await repo.applyTaskChanges({ put, deleteIds }, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision, status: 'ready' });
+      if (options?.undoable !== false) {
+        session.undoEntry = {
+          beforeTasks: before,
+          beforeViews: null,
+          afterRevision: session.observedRevision,
+        };
+        set({ canUndo: true });
+      }
+      if (options?.toast) {
+        if (options.undoable === false) {
+          showToast(options.toast);
+        } else {
+          showToast(options.toast, {
+            actionLabel: s().undo,
+            onAction: () => void get().undo(),
+          });
+        }
+      }
+      void beforeViews;
+      return true;
+    } catch (error) {
+      if (error instanceof TaskConflictError) {
+        await get().load();
+        if (!options?.silent) showToast(s().conflictToast, { tone: 'error' });
+      } else {
+        // Runtime storage failure: keep the in-memory snapshot so the
+        // emergency-backup path can still export it.
+        const quota =
+          error instanceof DOMException && error.name === 'QuotaExceededError';
+        set({ status: 'readonly', quotaWarning: quota || get().quotaWarning });
+        if (!options?.silent) showToast(s().storageUnavailable, { tone: 'error' });
+      }
+      return false;
+    }
+  }
+  const createTaskImpl = async (fields: NewTaskFields) => {
+    const tasks = get().tasks;
+    const now = new Date();
+    const due =
+      fields.dueLocalDate != null
+        ? dates.createDueFields(fields.dueLocalDate, fields.dueLocalTime ?? undefined)
+        : dates.clearDueFields();
+    const usedIds = usedTaskIds(tasks);
+    const task: Task = {
+      id: createUniqueNumericId(usedIds),
+      name: fields.name.trim(),
+      description: fields.description ?? '',
+      project: fields.project ?? '',
+      tags: fields.tags ?? [],
+      ...due,
+      reminderOffset: fields.reminderOffset ?? (fields.dueLocalDate ? 15 : -1),
+      reminderRepeat: fields.reminderRepeat ?? -1,
+      repeatType: fields.repeatType ?? 'none',
+      repeatInterval: fields.repeatInterval ?? 1,
+      repeatWeekdays: fields.repeatWeekdays ?? [],
+      repeatPaused: fields.repeatPaused ?? false,
+      ...(fields.repeatType === 'monthly' && fields.dueLocalDate
+        ? { repeatAnchorDay: Number(fields.dueLocalDate.slice(8, 10)) }
+        : {}),
+      repeatSourceId: null,
+      repeatCreatedFrom: null,
+      nextRepeatTaskId: null,
+      snoozedUntil: null,
+      lastReminderAt: null,
+      // Keep caller-minted subtask ids only when they collide with nothing;
+      // duplicates / task-id collisions get fresh ids.
+      subtasks: (fields.subtasks ?? []).map((subtask) => {
+        if (Number.isSafeInteger(subtask.id) && !usedIds.has(subtask.id)) {
+          usedIds.add(subtask.id);
+          return subtask;
+        }
+        return { ...subtask, id: createUniqueNumericId(usedIds) };
+      }),
+      completed: false,
+      completedAt: null,
+      archived: false,
+      archivedAt: null,
+      focusDate: fields.focusDate ?? null,
+      createdAt: now.toISOString(),
+      order: tasks.reduce((m, t) => Math.max(m, t.order), 0) + ORDER_STEP,
+    };
+    const ok = await commitImpl([...tasks, task], { toast: s().taskAdded });
+    return ok ? task : null;
+  }
+  const updateTaskImpl = async (id: number, patch: Partial<Task>, toast?: string) => {
+    const tasks = get().tasks;
+    if (!tasks.some((t) => t.id === id)) return false;
+    return commitImpl(
+      tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+      { toast },
+    );
+  }
+  const completeManyImpl = async (ids: number[], completed: boolean) => {
+    const { tasks: next, successors } = setCompleted(
+      get().tasks,
+      ids,
+      completed,
+      dates,
+      new Date(),
+    );
+    let toast: string | undefined;
+    if (completed && successors.length === 1) {
+      const succ = successors[0] as Task;
+      toast = `${s().completedToast} · ${s().nextOccurrence} ${succ.dueLocalDate ?? ''}`;
+    } else if (completed) {
+      toast = s().completedToast;
+    }
+    await commitImpl(next, { toast });
+  }
+  const planManyImpl = async (ids: number[], planned: boolean) => {
+    const todayKey = localDateKey(new Date());
+    const idSet = new Set(ids);
+    await commitImpl(
+      get().tasks.map((t) =>
+        idSet.has(t.id) ? { ...t, focusDate: planned ? todayKey : null } : t,
+      ),
+      { toast: planned ? s().plannedToast : s().unplannedToast },
+    );
+  }
+  const archiveManyImpl = async (ids: number[], archived: boolean) => {
+    const idSet = new Set(ids);
+    const now = new Date().toISOString();
+    await commitImpl(
+      get().tasks.map((t) =>
+        idSet.has(t.id)
+          ? { ...t, archived, archivedAt: archived ? now : null }
+          : t,
+      ),
+      { toast: archived ? s().archivedToast : s().restoredToast },
+    );
+  }
+  const deleteManyImpl = async (ids: number[]) => {
+    const idSet = new Set(ids);
+    await commitImpl(
+      get().tasks.filter((t) => !idSet.has(t.id)),
+      { toast: s().deletedToast },
+    );
+  }
+
+  // Pick<> restores the contextual typing the entries had inside
+  // create<TaskState> (queuedWrite params infer from it).
+  const actions: Pick<
+    TaskState,
+    | 'commit' | 'addFromCapture' | 'createTask' | 'updateTask'
+    | 'saveEditorTask' | 'toggleComplete' | 'completeMany' | 'planToggle'
+    | 'planMany' | 'archiveMany' | 'deleteMany' | 'moveMany' | 'snooze'
+    | 'skip' | 'reorder' | 'archiveCompleted' | 'clearCompleted'
+  > = {
+    commit: queuedWrite(commitImpl),
+
+    addFromCapture: queuedWrite(async (raw, focusToday, description) => {
+      const now = new Date();
+      const parsed = parseQuickAddInput(raw, {
+        names: taskInputNames(get().tasks),
+        now,
+        dates,
+      });
+      if (!parsed.name.trim()) {
+        showToast(s().nameRequired, { tone: 'error' });
+        return null;
+      }
+      const task = await createTaskImpl({
+        name: parsed.name,
+        ...(description ? { description } : {}),
+        project: parsed.project,
+        tags: parsed.tags,
+        dueLocalDate: parsed.date || null,
+        dueLocalTime: parsed.time || null,
+        focusDate: focusToday ? localDateKey(now) : null,
+      });
+      return task ? parsed : null;
+    }),
+
+    createTask: queuedWrite(createTaskImpl),
+    updateTask: queuedWrite(updateTaskImpl),
+    saveEditorTask: queuedWrite(async (id, patch, baselineRevision, toast) => {
+      if (baselineRevision === null || baselineRevision !== session.observedRevision) return 'stale';
+      const tasks = get().tasks;
+      if (!tasks.some((t) => t.id === id)) return 'stale';
+      const ok = await commitImpl(
+        tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+        { toast, silent: true },
+      );
+      if (ok) return 'ok';
+      // A write race lost to another tab reloads latest in commit(); that is
+      // a stale edit too, not a storage failure.
+      return session.observedRevision !== baselineRevision ? 'stale' : 'failed';
+    }),
+
+    toggleComplete: queuedWrite(async (id) => {
+      const task = get().tasks.find((t) => t.id === id);
+      if (!task) return;
+      await completeManyImpl([id], !task.completed);
+    }),
+
+    completeMany: queuedWrite(completeManyImpl),
+    planToggle: queuedWrite(async (id) => {
+      const task = get().tasks.find((t) => t.id === id);
+      if (!task) return;
+      const planned = task.focusDate === localDateKey(new Date());
+      await planManyImpl([id], !planned);
+    }),
+
+    planMany: queuedWrite(planManyImpl),
+    archiveMany: queuedWrite(archiveManyImpl),
+    deleteMany: queuedWrite(deleteManyImpl),
+    moveMany: queuedWrite(async (ids, project) => {
+      const idSet = new Set(ids);
+      await commitImpl(
+        get().tasks.map((t) => (idSet.has(t.id) ? { ...t, project } : t)),
+        { toast: s().savedToast },
+      );
+    }),
+
+    snooze: queuedWrite(async (id, minutes = 10) => {
+      const task = get().tasks.find((t) => t.id === id);
+      if (!task) return;
+      const base = Math.max(
+        Date.now(),
+        task.snoozedUntil ? Date.parse(task.snoozedUntil) : 0,
+      );
+      await updateTaskImpl(
+        id,
+        {
+          snoozedUntil: new Date(base + minutes * 60_000).toISOString(),
+          reminderRepeatCount: undefined,
+        },
+        minutes === 60 ? s().snoozedToast : `${s().snooze} · ${minutes} ${s().minutes}`,
+      );
+    }),
+
+    skip: queuedWrite(async (id) => {
+      const tasks = get().tasks;
+      const task = tasks.find((t) => t.id === id);
+      if (!task || !hasRepeat(task) || task.completed || task.archived) return;
+      if (findExistingRepeatSuccessor(tasks, task)) {
+        showToast(s().repeatAlreadyScheduled, { tone: 'error' });
+        return;
+      }
+      await commitImpl(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
+    }),
+
+    reorder: queuedWrite(async (orderedIds) => {
+      const tasks = get().tasks;
+      const byId = new Map(tasks.map((t) => [t.id, t]));
+      const visible = orderedIds
+        .map((id) => byId.get(id))
+        .filter((t): t is Task => Boolean(t));
+      if (visible.length < 2) return;
+      // Preserve hidden tasks' slots: reuse the visible tasks' existing
+      // order values, reassigned in the new sequence.
+      const slots = visible.map((t) => t.order).sort((a, b) => a - b);
+      const reassigned = new Map(visible.map((t, i) => [t.id, slots[i] as number]));
+      await commitImpl(
+        tasks.map((t) =>
+          reassigned.has(t.id) ? { ...t, order: reassigned.get(t.id) as number } : t,
+        ),
+        { undoable: true },
+      );
+    }),
+
+    archiveCompleted: queuedWrite(async () => {
+      const ids = get()
+        .tasks.filter((task) => task.completed && !task.archived)
+        .map((task) => task.id);
+      if (ids.length === 0) {
+        showToast(s().nothingToClean);
+        return;
+      }
+      await archiveManyImpl(ids, true);
+    }),
+
+    clearCompleted: queuedWrite(async () => {
+      const ids = get()
+        .tasks.filter((task) => task.completed && !task.archived)
+        .map((task) => task.id);
+      if (ids.length === 0) {
+        showToast(s().nothingToClean);
+        return;
+      }
+      await deleteManyImpl(ids);
+    }),
+  };
+  return { commitImpl, actions };
+}
