@@ -33,14 +33,26 @@ export function readFixture(): { version: string; tasks: FixtureTask[] } {
 }
 
 /** YYYY-MM-DD for `offsetDays` from today in Asia/Tokyo (app timezone). */
-export function tokyoDateKey(offsetDays = 0): string {
-  const base = new Date(Date.now() + offsetDays * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', {
+export function tokyoDateKey(offsetDays = 0, now: number = Date.now()): string {
+  // Assemble from parts: 'en-CA' formatting is YYYY-MM-DD in current
+  // ICU but that ordering is locale data, not a contract. Offset is
+  // applied to the Tokyo wall date (via a UTC-noon anchor), not by
+  // adding 86_400_000 ms to the instant, so the result is the
+  // calendar day offsetDays after Tokyo-today regardless of when
+  // in the day `now` falls. Callers needing several related keys
+  // (e.g. +1 and +2 around midnight) pass one captured `now` so
+  // the keys cannot straddle a midnight boundary inconsistently.
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Tokyo',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(base);
+  }).formatToParts(new Date(now));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const anchor = new Date(Date.UTC(part('year'), part('month') - 1, part('day'), 12));
+  anchor.setUTCDate(anchor.getUTCDate() + offsetDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${anchor.getUTCFullYear()}-${pad(anchor.getUTCMonth() + 1)}-${pad(anchor.getUTCDate())}`;
 }
 
 /** Load the app and wait until the data layer reports ready. */

@@ -40,9 +40,10 @@ test.describe('custom pickers', () => {
     // Keyboard: arrows move the day, Enter picks it.
     await dateField.click();
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole('button', { name: tokyoDateKey(1) })).toBeFocused();
+    const now = Date.now();
+    await expect(panel.getByRole('button', { name: tokyoDateKey(1, now) })).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(panel.getByRole('button', { name: tokyoDateKey(2) })).toBeFocused();
+    await expect(panel.getByRole('button', { name: tokyoDateKey(2, now) })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(panel).toBeHidden();
     await expect(dateField).toContainText(/^\d+月\d+日/);

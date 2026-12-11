@@ -129,8 +129,14 @@ export function createTransferActions({ get, set }: TransferHost) {
         .map(({ index }) => index);
       const idCounts = new Map<number, number>();
       const nameCounts = new Map<string, number>();
+      // Duplicate ids must be counted on the RAW import: normalize
+      // already re-mints colliding ids, so counting parsed.tasks
+      // could never report a duplicate.
+      for (const raw of parsed.rawTasks) {
+        const id = (raw as { id?: unknown } | null)?.id;
+        if (typeof id === 'number') idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
+      }
       for (const task of parsed.tasks) {
-        idCounts.set(task.id, (idCounts.get(task.id) ?? 0) + 1);
         const key = normalizeTaskNameForCompare(task.name);
         if (key) nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
       }

@@ -74,6 +74,36 @@ async function startFixtureServer(): Promise<FixtureServer> {
   };
 }
 
+
+/**
+ * Condition wait replacing fixed sleeps: flush an explicit update
+ * check, then wait until the registration is fully settled — an
+ * active worker controlling the page, nothing installing or
+ * waiting. A wrongly-marked update prompt is set synchronously
+ * from the installing worker's statechange / the registration
+ * check, both of which have necessarily fired by the time this
+ * settles, so "no prompt" asserted after it is meaningful.
+ */
+async function settleServiceWorker(page: import('@playwright/test').Page): Promise<void> {
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update().catch(() => undefined);
+  });
+  await page.waitForFunction(
+    async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return Boolean(
+        registration?.active &&
+          !registration.installing &&
+          !registration.waiting &&
+          navigator.serviceWorker.controller,
+      );
+    },
+    null,
+    { timeout: 15_000 },
+  );
+}
+
 test.describe('pwa update prompt', () => {
   test('no prompt on first install, prompt on genuine update', async ({ page }) => {
     const fixture = await startFixtureServer();
@@ -91,16 +121,13 @@ test.describe('pwa update prompt', () => {
       await captureBox.fill('更新前任务E2E');
       await captureBox.press('Enter');
       await expect(page.getByRole('article', { name: '更新前任务E2E' })).toBeVisible();
-      await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, {
-        timeout: 15_000,
-      });
-      await page.waitForTimeout(1_500);
+      await settleServiceWorker(page);
       await expect(prompt).toHaveCount(0);
 
       // Reload under the same worker: still no prompt.
       await page.reload();
       await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
-      await page.waitForTimeout(1_000);
+      await settleServiceWorker(page);
       await expect(prompt).toHaveCount(0);
 
       // Genuine update: a newer worker installs and waits behind the
