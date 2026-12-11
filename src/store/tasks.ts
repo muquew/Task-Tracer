@@ -564,10 +564,8 @@ export const useTaskStore = create<TaskState>((set, get) => {
   skip: queuedWrite(async (id) => {
     const tasks = get().tasks;
     const task = tasks.find((t) => t.id === id);
-    if (
-      task && hasRepeat(task) && !task.completed && !task.archived &&
-      findExistingRepeatSuccessor(tasks, task)
-    ) {
+    if (!task || !hasRepeat(task) || task.completed || task.archived) return;
+    if (findExistingRepeatSuccessor(tasks, task)) {
       showToast(s().repeatAlreadyScheduled, { tone: 'error' });
       return;
     }

@@ -1,6 +1,6 @@
 import type { SavedView, Task } from '../data/types';
 import { TaskConflictError, type RecoveryCheckpoint } from '../data/repository';
-import { normalizeLoadedTasks } from '../data/normalize';
+import { normalizeLoadedTasks, sanitizeDanglingReferences } from '../data/normalize';
 import {
   createSavedViewsBackup,
   createTaskBackup,
@@ -115,6 +115,9 @@ export function createTransferActions({ get, set }: TransferHost) {
       const zh = useLanguageStore.getState().language === 'zh-CN';
       const parsed = parseTaskBackupJson(text, {
         importedTaskName: (i) => (zh ? `导入的任务 ${i + 1}` : `Imported task ${i + 1}`),
+        // Merge import may carry lineage into tasks already here;
+        // keep those references (replace mode re-sanitizes below).
+        externalReferenceIds: new Set(get().tasks.map((task) => task.id)),
       });
       const currentNames = new Set(get().tasks.map((task) => normalizeTaskNameForCompare(task.name)));
       const conflictIndexes = parsed.tasks
@@ -174,7 +177,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         const repo = await ensureRepository();
         const receipt =
           mode === 'replace'
-            ? await repo.replaceAll(preview.parsed.tasks, preview.reviewedRevision)
+            ? await repo.replaceAll(sanitizeDanglingReferences(preview.parsed.tasks), preview.reviewedRevision)
             : await repo.mergeImport(preview.parsed.tasks, preview.reviewedRevision, {
                 conflictDefault,
                 ...(conflictActions ? { conflictActions } : {}),

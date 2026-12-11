@@ -159,7 +159,12 @@ export function setCompleted(
  */
 export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates): Task[] {
   const target = tasks.find((t) => t.id === id);
-  if (target && hasRepeat(target) && findExistingRepeatSuccessor(tasks, target)) {
+  // Only a live occurrence can be skipped: advancing a completed or
+  // archived task would silently rewrite its history.
+  if (!target || target.completed || target.archived || !hasRepeat(target)) {
+    return [...tasks];
+  }
+  if (findExistingRepeatSuccessor(tasks, target)) {
     return [...tasks];
   }
   return tasks.map((t) => {

@@ -189,10 +189,18 @@ describe('prepareImportedTasksForMerge (§6.2)', () => {
     expect(prepared.tasks.map((t) => t.order)).toEqual([30000, 40000]);
   });
 
-  it('lineage to existing (non-imported) tasks is lost on merge', () => {
-    const imported = normalizeImportedTasks([{ id: 50, name: 'Solo', repeatSourceId: 1 }], opts);
-    // Import normalization already nulls it (1 not in imported set).
-    expect(imported[0]?.repeatSourceId).toBeNull();
+  it('lineage to existing (non-imported) tasks survives merge when declared external', () => {
+    // Without declaring existing ids, normalization nulls the reference.
+    const undeclared = normalizeImportedTasks([{ id: 50, name: 'Solo', repeatSourceId: 1 }], opts);
+    expect(undeclared[0]?.repeatSourceId).toBeNull();
+    // Merge import declares current task ids, so a partial repeat
+    // chain keeps pointing at its predecessor already in the database.
+    const imported = normalizeImportedTasks([{ id: 50, name: 'Solo', repeatSourceId: 1 }], {
+      ...opts,
+      externalReferenceIds: new Set([1]),
+    });
+    const prepared = prepareImportedTasksForMerge(existing, imported, opts);
+    expect(prepared.tasks[0]?.repeatSourceId).toBe(1);
   });
 });
 

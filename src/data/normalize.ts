@@ -47,6 +47,14 @@ export interface NormalizeOptions {
   random?: () => number;
   /** Fallback name for nameless imported tasks (localized in the app). */
   importedTaskName?: (index: number) => string;
+  /**
+   * Ids of tasks already in the database that imported lineage may
+   * legitimately point at (merge import of a partial repeat chain).
+   * References to these survive normalization; truly dangling ones
+   * are still nulled. Replace-mode callers must re-sanitize without
+   * this set before writing.
+   */
+  externalReferenceIds?: ReadonlySet<number>;
 }
 
 const DEFAULT_TIME = '23:59';
@@ -569,8 +577,12 @@ function normalizeImportedTask(
 }
 
 /** Null lineage references that point outside the given task set. */
-export function sanitizeDanglingReferences(tasks: readonly Task[]): Task[] {
+export function sanitizeDanglingReferences(
+  tasks: readonly Task[],
+  externalIds: ReadonlySet<number> = new Set(),
+): Task[] {
   const ids = new Set(tasks.map((task) => Number(task.id)).filter(Number.isFinite));
+  for (const id of externalIds) ids.add(id);
   return tasks.map((task) => {
     const sanitized = { ...task };
     for (const key of ['repeatSourceId', 'repeatCreatedFrom', 'nextRepeatTaskId'] as const) {
@@ -588,7 +600,8 @@ export function sanitizeDanglingReferences(tasks: readonly Task[]): Task[] {
 /**
  * §6.3: whitelist-normalize a raw imported task array. First occurrence of a
  * duplicated id keeps it; later duplicates and missing/invalid ids get fresh
- * ids. Lineage references to duplicated or absent ids are nulled.
+ * ids. Lineage references to duplicated or absent ids are nulled
+ * (absent = neither in the file nor in options.externalReferenceIds).
  */
 export function normalizeImportedTasks(
   rawTasks: readonly unknown[],
@@ -629,7 +642,7 @@ export function normalizeImportedTasks(
           }
           return sanitized;
         });
-  return sanitizeDanglingReferences(unambiguous);
+  return sanitizeDanglingReferences(unambiguous, options.externalReferenceIds);
 }
 
 // ---------------------------------------------------------------------------

@@ -276,6 +276,9 @@ export function prepareImportedTasksForMerge(
   });
   const maxOrder = existingTasks.length > 0 ? Math.max(...existingTasks.map((task) => task.order || 0)) : 0;
   let order = maxOrder + ORDER_STEP;
+  const survivingExistingIds = new Set(
+    existingTasks.map((task) => task.id).filter((id) => !idsToDelete.has(id)),
+  );
   const tasks = sanitizeDanglingReferences(
     remapped.map((task) => {
       const mergedTask = { ...task, order };
@@ -286,6 +289,7 @@ export function prepareImportedTasksForMerge(
       }
       return mergedTask;
     }),
+    survivingExistingIds,
   );
   return { tasks, idsToDelete: [...idsToDelete] };
 }
