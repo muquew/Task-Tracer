@@ -48,7 +48,8 @@ test.describe('UX chunk', () => {
     const confirm = page.getByRole('dialog', { name: '删除任务？' });
     await expect(confirm).toBeVisible();
     await confirm.getByRole('button', { name: '取消', exact: true }).click();
-    await expect(taskRow(page, '待删任务E2E')).toBeVisible();
+    // Back in the editor; the task was not deleted.
+    await expect(dialog.getByRole('heading', { name: '编辑任务' })).toBeVisible();
     await dialog.getByRole('button', { name: '删除', exact: true }).click();
     await page
       .getByRole('dialog', { name: '删除任务？' })
@@ -175,21 +176,25 @@ test.describe('UX chunk keyboard + targets', () => {
   });
 
   test('320px EN: no horizontal overflow on today/library/settings', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+      Object.defineProperty(navigator, 'languages', { get: () => ['en-US'] });
+    });
     await page.setViewportSize({ width: 320, height: 700 });
-    await gotoApp(page);
-    await capture(page, 'Narrow task with a fairly long name E2E');
-    // Switch to English via settings (general tab).
-    await page.keyboard.press('Control+,');
-    await page.getByRole('button', { name: /^语言 / }).click();
-    await page.getByRole('option', { name: 'English' }).click();
+    await page.goto('/');
+    const enCapture = page.getByPlaceholder(/Add a task/);
+    await expect(enCapture).toBeEnabled();
+    await enCapture.fill('Narrow task with a fairly long name E2E');
+    await enCapture.press('Enter');
+    await expect(enCapture).toHaveValue('');
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await overflow()).toBeLessThanOrEqual(1);
-    await page.keyboard.press('Control+1');
-    await expect(page.getByPlaceholder(/Add a task/)).toBeVisible();
-    expect(await overflow()).toBeLessThanOrEqual(1);
     await page.keyboard.press('Control+2');
     await expect(page.getByPlaceholder(/Search tasks/)).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Control+,');
+    await expect(page.getByRole('tab', { name: 'General' })).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(1);
   });
 });

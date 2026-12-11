@@ -56,7 +56,15 @@ export function Onboarding() {
     >
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.card} aria-describedby={undefined}>
+        <Dialog.Content
+          className={styles.card}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            // Next, not Skip, is the primary action.
+            e.preventDefault();
+            nextRef.current?.focus();
+          }}
+        >
           <div className={styles.icon}>{current.icon}</div>
           <Dialog.Title className={styles.title}>{current.title}</Dialog.Title>
           <p className={styles.line}>{current.line}</p>
