@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test';
+import { createServer, type Server } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * PWA update-prompt contract:
+ *  - genuine first install (no prior service worker) must NOT show
+ *    "new version available" when the first worker claims the page;
+ *  - a later, genuinely newer worker installing behind a controlled
+ *    page MUST show it.
+ *
+ * The suite's preview server cannot change its bundle mid-test, and
+ * service-worker script fetches bypass page.route(), so this spec
+ * serves the same production build (e2e/dist, built by the config's
+ * webServer) from its own static server and flips the sw.js version
+ * string to simulate the next deploy.
+ */
+
+const DIST = fileURLToPath(new URL('./dist', import.meta.url));
+const MIME: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain',
+  '.xml': 'application/xml',
+};
+
+interface FixtureServer {
+  origin: string;
+  /** From now on, serve sw.js with a different bundle version. */
+  deployNewVersion: () => void;
+  close: () => Promise<void>;
+}
+
+async function startFixtureServer(): Promise<FixtureServer> {
+  let deployed = false;
+  const server: Server = createServer((req, res) => {
+    void (async () => {
+      const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+      const rel = pathname === '/' ? 'index.html' : normalize(pathname).replace(/^\/+/, '');
+      try {
+        let body: Buffer | string = await readFile(join(DIST, rel));
+        if (rel === 'sw.js' && deployed) {
+          body = body
+            .toString('utf8')
+            .replace(/const VERSION = '[^']+'/, "const VERSION = '6.0.0-e2eupdate'");
+        }
+        res.writeHead(200, {
+          'content-type': MIME[extname(rel)] ?? 'application/octet-stream',
+          'cache-control': 'no-store',
+        });
+        res.end(body);
+      } catch {
+        res.writeHead(404).end();
+      }
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('no server address');
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    deployNewVersion: () => {
+      deployed = true;
+    },
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+test.describe('pwa update prompt', () => {
+  test('no prompt on first install, prompt on genuine update', async ({ page }) => {
+    const fixture = await startFixtureServer();
+    try {
+      const prompt = page.locator('[data-pwa-update-prompt]');
+
+      // First install: fresh context, no prior worker. Wait until the
+      // worker controls the page, then give any prompt a chance to
+      // (wrongly) appear.
+      await page.goto(`${fixture.origin}/`);
+      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, {
+        timeout: 15_000,
+      });
+      await page.waitForTimeout(1_500);
+      await expect(prompt).toHaveCount(0);
+
+      // Reload under the same worker: still no prompt.
+      await page.reload();
+      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+      await page.waitForTimeout(1_000);
+      await expect(prompt).toHaveCount(0);
+
+      // Genuine update: a newer worker installs and waits behind the
+      // controlled page; the prompt must appear.
+      fixture.deployNewVersion();
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+      });
+      await expect(prompt).toBeVisible({ timeout: 20_000 });
+      await expect(prompt).toContainText('新版本可用');
+    } finally {
+      await fixture.close();
+    }
+  });
+});

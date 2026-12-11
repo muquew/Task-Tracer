@@ -48,6 +48,16 @@ let registration: ServiceWorkerRegistration | null = null;
 let deferredInstall: BeforeInstallPromptEvent | null = null;
 let reloadOnControllerChange = false;
 let registered = false;
+/**
+ * Whether a worker already controlled this page when registration
+ * started. False on genuine first install (and on hard reloads that
+ * bypass the worker): the page just fetched the current bundle from
+ * the network, so the first worker to claim it is that same bundle,
+ * never an update. Only a controller swap after a pre-existing
+ * controller may prompt. Set true once the first claim lands, so a
+ * later genuine swap in the same session still prompts.
+ */
+let hadControllerAtRegistration = false;
 
 /** Editor persists its dirty draft under this key (components/Editor). */
 const EDITOR_DRAFT_KEY = 'task-tracer-editor-draft';
@@ -99,7 +109,14 @@ function markUpdateReady(): void {
 
 function watchInstalling(worker: ServiceWorker): void {
   worker.addEventListener('statechange', () => {
-    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+    // 'installed' with a pre-existing controller = waiting update.
+    // On first install there is no controller yet (the worker claims
+    // the page only on activate), so this cannot prompt there.
+    if (
+      worker.state === 'installed' &&
+      hadControllerAtRegistration &&
+      navigator.serviceWorker.controller
+    ) {
       markUpdateReady();
     }
   });
@@ -160,9 +177,27 @@ export function registerPwa(): void {
     const data = event.data as { type?: string } | null;
     if (data?.type === 'REPORT_CLIENT_VERSION') reportClientVersion();
   });
+  hadControllerAtRegistration = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloadOnControllerChange) {
       window.location.reload();
+    } else if (!hadControllerAtRegistration) {
+      // First claim: this page loaded uncontrolled (first install or
+      // hard reload) and already runs the bundle the claiming worker
+      // serves — not an update, never prompt. Adopt the worker's
+      // real version as this tab's baseline (registration could only
+      // fall back to the bare app version before it existed), and
+      // arm the prompt for any later genuine swap.
+      hadControllerAtRegistration = true;
+      const controller = navigator.serviceWorker.controller;
+      if (controller) {
+        void askVersion(controller).then((version) => {
+          if (version) {
+            usePwaStore.setState({ clientVersion: version });
+            reportClientVersion();
+          }
+        });
+      }
     } else if (usePwaStore.getState().clientVersion) {
       // A new worker activated behind this page (e.g. accepted in
       // another tab): offer the reload here too, never force it.
@@ -239,6 +274,13 @@ export async function checkForUpdate(): Promise<UpdateCheckStatus> {
     installing.addEventListener('statechange', () => {
       if (installing.state === 'installed') {
         window.clearTimeout(timer);
+        if (!hadControllerAtRegistration && !registration?.active) {
+          // The first-ever worker finishing its install while the
+          // user happens to check: this page already runs that
+          // bundle, so it is the latest, not an update.
+          resolve(setStatus('latest'));
+          return;
+        }
         markUpdateReady();
         usePwaStore.setState({ updateDismissed: false });
         resolve('ready');
