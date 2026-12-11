@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '../data/types';
+import type { Task } from './types';
 import { createTaskDates } from './task-dates';
 import { filterCounts, queryLibrary } from './library';
 import { setCompleted, skipRepeat } from './recurrence';

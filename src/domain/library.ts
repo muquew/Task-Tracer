@@ -3,7 +3,7 @@
  * Ported from legacy application.js (isTaskVisible / matchesTaskSearch /
  * sortTasks) so saved views and search grammar keep their meaning.
  */
-import type { ProjectFilter, SavedViewFilter, SavedViewSort, Task } from '../data/types';
+import type { ProjectFilter, SavedViewFilter, SavedViewSort, Task } from './types';
 import {
   matchesSearchAlias,
   normalizeSearchQuery,
@@ -15,7 +15,7 @@ import {
 } from './task-input';
 import type { TaskDates } from './task-dates';
 
-export interface LibraryQuery {
+interface LibraryQuery {
   searchQuery: string;
   filter: SavedViewFilter;
   projectFilter: ProjectFilter;
@@ -40,7 +40,7 @@ function relativeDateKey(dates: TaskDates, now: Date, offsetDays: number): strin
 }
 
 /** Minutes until due; null when undated. Negative = overdue. */
-export function minutesLeft(task: Task, dates: TaskDates, now: Date): number | null {
+function minutesLeft(task: Task, dates: TaskDates, now: Date): number | null {
   return dates.calculateTaskTimeLeft(task, now);
 }
 
@@ -106,7 +106,7 @@ function searchText(task: Task): string {
     .toLowerCase();
 }
 
-export function matchesParsedSearch(
+function matchesParsedSearch(
   task: Task,
   query: ParsedSearchQuery,
   dates: TaskDates,
@@ -130,7 +130,7 @@ export function matchesParsedSearch(
   );
 }
 
-export function matchesProjectFilter(task: Task, scope: ProjectFilter): boolean {
+function matchesProjectFilter(task: Task, scope: ProjectFilter): boolean {
   if (scope.kind === 'all') return true;
   const project = normalizeTaskProject(task.project);
   if (scope.kind === 'unassigned') return !project;
@@ -138,7 +138,7 @@ export function matchesProjectFilter(task: Task, scope: ProjectFilter): boolean 
 }
 
 /** Legacy isTaskVisible: status/completed search terms override the filter. */
-export function isTaskVisible(
+function isTaskVisible(
   task: Task,
   query: LibraryQuery,
   parsed: ParsedSearchQuery | null,
@@ -172,7 +172,7 @@ export function isTaskVisible(
   }
 }
 
-export function sortTasks(
+function sortTasks(
   list: readonly Task[],
   sort: SavedViewSort,
   dates: TaskDates,

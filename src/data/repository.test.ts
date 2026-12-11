@@ -8,7 +8,7 @@ import {
   TaskConflictError,
   type TaskRepository,
 } from './repository';
-import type { Task } from './types';
+import type { Task } from '../domain/types';
 
 let clock = Date.parse('2026-12-11T00:00:00.000Z');
 let checkpointSeq = 0;

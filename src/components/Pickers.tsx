@@ -12,7 +12,7 @@ import styles from './Pickers.module.css';
  * closes and returns focus to the trigger.
  */
 
-export type PickerVariant = 'field' | 'value' | 'pill';
+type PickerVariant = 'field' | 'value' | 'pill';
 
 /**
  * Open-panel count, consulted by surrounding Radix dialogs: their
@@ -122,7 +122,7 @@ function Shell({
 
 /* ---------------- Select ---------------- */
 
-export interface SelectOption<T extends string | number> {
+interface SelectOption<T extends string | number> {
   value: T;
   label: string;
 }
@@ -319,6 +319,9 @@ export function DateField({
           <span key={d}>{s.weekShort[d]}</span>
         ))}
       </span>
+      {/* Roving-tabindex grid: day buttons are the interactive
+          elements; this handler only delegates arrow keys. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- key delegation for the button grid, see above */}
       <span className={styles.dayGrid} ref={gridRef} onKeyDown={onGridKey}>
         {cells.map((cell) => {
           const isSelected = cell.key === value;

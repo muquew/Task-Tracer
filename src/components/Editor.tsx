@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import type { Draft } from './editor-draft';
 import { normalizeTaskProject, parseTagsInput } from '../domain/task-input';
 import { dates } from '../domain/dates';
+import { removeLocal, writeLocal } from '../local-storage';
 import { useTaskStore } from '../store/tasks';
 import { summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
@@ -86,20 +87,12 @@ export function Editor() {
   useEffect(() => {
     if (!draft) return;
     if (dirty) {
-      try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-      } catch {
-        /* storage unavailable */
-      }
+      writeLocal(DRAFT_KEY, JSON.stringify(draft));
       const guard = (e: BeforeUnloadEvent) => e.preventDefault();
       window.addEventListener('beforeunload', guard);
       return () => window.removeEventListener('beforeunload', guard);
     }
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {
-      /* ignore */
-    }
+    removeLocal(DRAFT_KEY);
     return undefined;
   }, [draft, dirty]);
 
@@ -110,11 +103,7 @@ export function Editor() {
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const close = (saved = false) => {
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {
-      /* ignore */
-    }
+    removeLocal(DRAFT_KEY);
     const fromCapture = prefill?.fromCapture;
     closeEditor();
     if (fromCapture) {
@@ -385,6 +374,7 @@ export function Editor() {
                   <button
                     type="button"
                     className={sheet.btn}
+                    // eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate: focus follows the user action that opened this
                     autoFocus
                     onClick={() => setConfirmDiscard(false)}
                   >

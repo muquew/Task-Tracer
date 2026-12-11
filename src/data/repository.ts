@@ -26,15 +26,15 @@ import {
   renameProjectReferences,
   type SavedViewOptions,
 } from './saved-views';
-import type { SavedView, Task } from './types';
+import type { SavedView, Task } from '../domain/types';
 import { reminderRepeatCountAfterDelivery } from '../domain/reminders';
 
-export const DB_NAME = 'TaskTrackerDB';
-export const DB_VERSION = 2;
-export const RECOVERY_LIMIT = 10;
-export const RECOVERY_INTERVAL_MS = 300000;
+const DB_NAME = 'TaskTrackerDB';
+const DB_VERSION = 2;
+const RECOVERY_LIMIT = 10;
+const RECOVERY_INTERVAL_MS = 300000;
 
-export const CONFIG_KEYS = {
+const CONFIG_KEYS = {
   taskRevision: 'taskRevision',
   recoveryHistory: 'recoveryHistory',
   savedViews: 'savedViews',
@@ -51,14 +51,14 @@ export class TaskConflictError extends Error {
   }
 }
 
-export class StorageUpgradeBlockedError extends Error {
+class StorageUpgradeBlockedError extends Error {
   constructor(message = 'Close older app windows before retrying the database upgrade') {
     super(message);
     this.name = 'StorageUpgradeBlockedError';
   }
 }
 
-export class StorageVersionChangedError extends Error {
+class StorageVersionChangedError extends Error {
   constructor(message = 'The database changed in another window') {
     super(message);
     this.name = 'StorageVersionChangedError';
@@ -85,24 +85,24 @@ export interface RecoveryCheckpoint {
   tasks: Task[];
 }
 
-export interface TaskSnapshot {
+interface TaskSnapshot {
   /** Raw stored records — run normalizeLoadedTasks before use (§2.8). */
   tasks: Task[];
   taskRevision: number;
 }
 
-export interface TaskBackupStatus {
+interface TaskBackupStatus {
   taskCount: number;
   taskRevision: number;
   lastBackupAt: string | null;
   lastTaskBackup: { date: string; taskRevision: number } | null;
 }
 
-export interface WriteReceipt {
+interface WriteReceipt {
   taskRevision: number;
 }
 
-export interface RenameProjectReceipt extends WriteReceipt {
+interface RenameProjectReceipt extends WriteReceipt {
   previous: string;
   next: string;
   /** Full stored task set before the rename (not just affected tasks). */
@@ -114,7 +114,7 @@ export interface RenameProjectReceipt extends WriteReceipt {
   views: SavedView[] | null;
 }
 
-export interface RepositoryOptions {
+interface RepositoryOptions {
   name?: string;
   version?: number;
   /** Injectable for tests (fake-indexeddb). Defaults to global indexedDB. */

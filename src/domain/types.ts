@@ -1,5 +1,8 @@
 /**
- * Canonical data shapes shared with Task Tracer v5.3.0.
+ * Canonical record shapes shared with Task Tracer v5.3.0.
+ * Lives in domain/ (not data/) so domain logic and the persistence
+ * layer share one definition with a one-way dependency: data/
+ * imports these types, domain/ never imports from data/.
  * Contract: task-tracer-audit/data-compat.md. The rewrite reads and
  * writes the same IndexedDB database (TaskTrackerDB v2) and the same
  * backup format (2.4), so these types are a compatibility surface —

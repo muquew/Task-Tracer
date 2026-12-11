@@ -1,15 +1,27 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 
 /**
  * Layer boundaries (.github/CONTRIBUTING.md 架构与分层）, enforced cheaply:
  * - domain/ is pure: no React, no store/views/components/i18n/pwa,
- *   and from data/ only the shared record types.
- * - data/ owns persistence: no React, no store/views/components.
+ *   and nothing from data/ (shared record types live in
+ *   domain/types.ts; the dependency runs data/ -> domain/ only).
+ * - data/ owns persistence: no React, no store/views/components/pwa.
+ * - store/ orchestrates: no React/DOM UI, no views/components/pwa;
+ *   it is the only layer that wires data/ + domain/ to the UI.
+ * - pwa/ may read store state and i18n, but never views/components
+ *   and never data/ values (type-only imports stay legal).
  * - views/ + components/ never touch persistence directly: value
- *   imports from data/repository|backup|normalize|saved-views are
- *   banned (type-only imports stay legal); go through the store.
+ *   imports from anywhere in data/ are banned (type-only imports
+ *   stay legal); go through the store.
+ * - localStorage/sessionStorage: only src/local-storage.ts may touch
+ *   them directly. Everyone else uses readLocal/writeLocal/
+ *   removeLocal from there (store/theme preferences, the editor
+ *   draft in components/Editor, the cross-tab ping in App, the
+ *   unsaved-work check in pwa/register). Tests are exempt so they
+ *   can seed/inspect storage.
  */
 const boundary = (patterns) => ({
   'no-restricted-imports': ['error', { patterns }],
@@ -55,6 +67,16 @@ export default tseslint.config(
     },
   },
   {
+    // Static JSX accessibility checks (recommended set). The axe
+    // E2E suite (e2e/a11y.spec.ts, npm run test:a11y) stays the
+    // runtime gate; this catches what axe cannot see in unrendered
+    // branches. Deliberate patterns (combobox activedescendant,
+    // roving-tabindex containers, autofocus in user-invoked
+    // dialogs/inline edits) carry per-line disables with reasons.
+    files: ['src/**/*.tsx'],
+    ...jsxA11y.flatConfigs.recommended,
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -76,13 +98,12 @@ export default tseslint.config(
         message: 'domain/ is pure logic: no UI/runtime dependencies.',
       },
       {
-        group: ['../store/*', '../views/*', '../components/*', '../i18n/*', '../pwa/*'],
+        group: ['../store/*', '../views/*', '../components/*', '../i18n/*', '../pwa/*', '../local-storage'],
         message: 'domain/ must not depend on store/UI layers; pass values in.',
       },
       {
         group: ['../data/*'],
-        allowTypeImports: true,
-        message: 'domain/ may only take record types from data/, never persistence code.',
+        message: 'domain/ must not depend on data/; shared record types live in domain/types.ts.',
       },
     ]),
   },
@@ -95,7 +116,7 @@ export default tseslint.config(
         message: 'data/ is the persistence layer: no React/UI dependencies.',
       },
       {
-        group: ['../store/*', '../views/*', '../components/*', '../pwa/*'],
+        group: ['../store/*', '../views/*', '../components/*', '../pwa/*', '../local-storage'],
         message: 'data/ must not depend on store/UI layers.',
       },
     ]),
@@ -105,19 +126,82 @@ export default tseslint.config(
     ignores: ['src/**/*.test.{ts,tsx}'],
     rules: boundary([
       {
-        group: [
-          '../data/repository',
-          '../data/backup',
-          '../data/normalize',
-          '../data/saved-views',
-          '../../data/repository',
-          '../../data/backup',
-          '../../data/normalize',
-          '../../data/saved-views',
-        ],
+        group: ['../data/*', '../../data/*'],
         allowTypeImports: true,
         message: 'UI never touches IndexedDB/persistence directly; use store actions.',
       },
     ]),
+  },
+  {
+    files: ['src/store/**/*.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: boundary([
+      {
+        group: ['react', 'react-dom', 'motion', 'motion/*', '@radix-ui/*'],
+        message: 'store/ is state orchestration, not UI: no React/rendering dependencies.',
+      },
+      {
+        group: ['../views/*', '../components/*', '../pwa/*'],
+        message: 'store/ must not depend on UI or pwa layers; UI subscribes to the store.',
+      },
+    ]),
+  },
+  {
+    files: ['src/pwa/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: boundary([
+      {
+        group: ['../views/*', '../components/*'],
+        message: 'pwa/ must not depend on views/components; it renders only its own prompt.',
+      },
+      {
+        group: ['../data/*'],
+        allowTypeImports: true,
+        message: 'pwa/ never touches persistence directly; read store state instead.',
+      },
+    ]),
+  },
+  {
+    // Direct Web Storage access is confined to src/local-storage.ts
+    // (see header). window./globalThis. spellings are banned too so
+    // the global ban cannot be sidestepped.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/local-storage.ts', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'localStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+        {
+          name: 'sessionStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'window',
+          property: 'localStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+        {
+          object: 'window',
+          property: 'sessionStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+        {
+          object: 'globalThis',
+          property: 'localStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+        {
+          object: 'globalThis',
+          property: 'sessionStorage',
+          message: 'Use readLocal/writeLocal/removeLocal from src/local-storage.ts.',
+        },
+      ],
+    },
   },
 );

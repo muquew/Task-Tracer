@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { Task } from '../../data/types';
+import type { Task } from '../../domain/types';
 import type { Draft } from '../editor-draft';
 import type { UiStrings } from '../../i18n/ui';
 import { CheckIcon, GripIcon, PlusIcon, TrashIcon } from '../icons';

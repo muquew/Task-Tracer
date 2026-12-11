@@ -37,9 +37,10 @@ npm run dev
 
 依赖方向：`views/components → store → data/domain`。
 
-- `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
+- `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）与共享记录类型 `types.ts`（Task/SavedView 等；data 与 domain 共用同一定义，依赖单向 data → domain，domain 不导入 data）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
 - `src/data/`：IndexedDB repository、备份 2.4 编解码、normalize、保存视图。不依赖 React，是数据兼容面。
-- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。
+- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。不依赖 React、views/components 与 pwa（eslint 分层规则强制，pwa 同理不依赖 views/components 与 data 值导入）。
+- `src/local-storage.ts`：唯一可直接访问 localStorage 的模块（eslint `no-restricted-globals` 强制，测试除外）；主题、偏好、编辑器草稿、跨标签 ping 都走 `readLocal/writeLocal/removeLocal`。
 - `src/views/`、`src/components/`：只读 store 快照并调用动作；不直接访问 IndexedDB，不接收整个应用 state。
 - `src/i18n/ui.ts`：中英字符串单一来源，`en` 以 `zh` 类型为准；组件不写死界面文案，新文案同批补齐 aria、placeholder、toast 与备份文案。
 - `src/styles/tokens.css`：全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
@@ -57,7 +58,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 
 - 单元测试覆盖 domain 与 data：编解码往返、normalize、repository 事务/revision/恢复点。
 - E2E 使用生产构建与语义定位器，固定 zh-CN / Asia/Tokyo，每例新上下文。
-- a11y 门禁拦截 serious/critical axe 问题，覆盖主要界面、中英、明暗与移动端。未引入 eslint-plugin-jsx-a11y（不在依赖中）：静态 JSX 检查与 axe 实测重叠，门禁以 axe 套件为准。
+- a11y 双门禁：`eslint-plugin-jsx-a11y` recommended 静态检查随 lint 跑（覆盖 axe 看不到的未渲染分支；combobox activedescendant、roving tabindex、用户触发对话框的 autoFocus 等既定模式逐行 disable 并注明理由）；axe 套件拦截 serious/critical 实测问题，覆盖主要界面、中英、明暗与移动端。
 - 覆盖率门禁：`npm run test:coverage`，阈值（lines/statements 80、branches 85、functions 84）设在 vite.config.ts，略低于 2026-12-11 实测（80.68/85.96/84.64），只升不降。
 - CI 在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；Dependabot 每周提 npm 与 GitHub Actions 更新 PR（不自动合并）。
 - `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不得改夹具来迁就失败。只用一次性 profile 与合成数据，真实个人备份不得进仓库。
@@ -77,7 +78,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 未经显式迁移方案并经维护者批准，不得：
 
 - 改 `TaskTrackerDB` 名称/版本（v2）、store（`tasks`/`config`）、keyPath 或 config 键；
-- 删除、重命名或改变 `src/data/types.ts` 中 Task 字段语义；未知字段必须原样 round-trip；
+- 删除、重命名或改变 `src/domain/types.ts` 中 Task 字段语义；未知字段必须原样 round-trip；
 - 改备份格式 2.4、校验和或包含/排除范围（保存视图与偏好不进任务备份，CSV 仅报表）；
 - 弱化写入契约：双 store 单事务、`expectedRevision` 把关、提交后 revision 恰好 +1、冲突或非法输入零写入、恢复点规则；
 - 改日期语义：本地截止日期时间 + 存储时区、DST 处理、重复从上次保存的本地日期时间推进。

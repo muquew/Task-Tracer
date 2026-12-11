@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LayoutGroup, Reorder, useDragControls } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
-import type { SavedViewFilter, SavedViewSort, Task } from '../data/types';
+import type { SavedViewFilter, SavedViewSort, Task } from '../domain/types';
 import { filterCounts, queryLibrary } from '../domain/library';
 import { dates } from '../domain/dates';
 import { useTaskStore } from '../store/tasks';
@@ -278,6 +278,9 @@ export function LibraryView() {
             <kbd>⌘K</kbd>
           )}
         </label>
+        {/* Roving tabindex: the tab buttons are focusable, the
+            tablist container only delegates arrow keys. */}
+        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- roving tabindex, see above */}
         <div
           className={styles.segmented}
           role="tablist"
@@ -586,6 +589,7 @@ export function LibraryView() {
                 placeholder={s.moveProjectPlaceholder}
                 aria-label={s.moveToProject}
                 list="move-projects"
+                /* eslint-disable-next-line jsx-a11y/no-autofocus -- move-project dialog opened by the user */
                 autoFocus
                 onChange={(e) => setMoveName(e.target.value)}
               />
@@ -631,6 +635,7 @@ export function LibraryView() {
                 value={viewName}
                 placeholder={s.viewNamePlaceholder}
                 aria-label={s.viewNamePlaceholder}
+                /* eslint-disable-next-line jsx-a11y/no-autofocus -- save-view dialog opened by the user */
                 autoFocus
                 onChange={(e) => setViewName(e.target.value)}
               />
@@ -683,6 +688,7 @@ export function LibraryView() {
               </p>
             </div>
             <div className={sheet.foot}>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog */}
               <button type="button" className={sheet.btn} autoFocus onClick={() => setDeleteOpen(false)}>
                 {s.cancel}
               </button>

@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from './types';
 
 /**
  * Reminder scheduling (§ reminders). Pure decisions; delivery side effects
@@ -22,10 +22,10 @@ import type { Task } from '../data/types';
 /** Repeat deliveries allowed after the first reminder. */
 export const MAX_REMINDER_REPEATS = 10;
 /** No repeat delivery later than this long past the due instant. */
-export const REMINDER_REPEAT_WINDOW_MS = 24 * 60 * 60_000;
+const REMINDER_REPEAT_WINDOW_MS = 24 * 60 * 60_000;
 
 /** Repeat deliveries already made; absent/malformed counts as 0. */
-export function reminderRepeatCount(task: Task): number {
+function reminderRepeatCount(task: Task): number {
   const count = task.reminderRepeatCount;
   return Number.isInteger(count) && (count as number) > 0 ? (count as number) : 0;
 }
@@ -71,7 +71,7 @@ function parseTime(value: string | null | undefined): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
-export function isReminderEnabled(task: Task): boolean {
+function isReminderEnabled(task: Task): boolean {
   return (
     !task.completed &&
     !task.archived &&

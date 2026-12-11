@@ -1,4 +1,4 @@
-import type { SavedView, SavedViewInput, Task } from '../data/types';
+import type { SavedView, SavedViewInput, Task } from '../domain/types';
 import type { ImportConflictAction } from '../data/backup';
 import type { SavedViewsMergePlan } from '../data/saved-views';
 import type { buildDiagnostics, BackupCoverage } from '../domain/settings';

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { dates } from './dates';
 import { queryLibrary } from './library';
 import { normalizeImportedTasks } from '../data/normalize';
-import type { Task } from '../data/types';
+import type { Task } from './types';
 
 const NOW = new Date('2026-12-11T09:00:00+09:00');
 const OPTS = { now: () => NOW.getTime(), random: () => 0.5 };

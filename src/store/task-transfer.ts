@@ -1,4 +1,4 @@
-import type { SavedView, Task } from '../data/types';
+import type { SavedView, Task } from '../domain/types';
 import { TaskConflictError, type RecoveryCheckpoint } from '../data/repository';
 import { normalizeLoadedTasks, sanitizeDanglingReferences } from '../data/normalize';
 import {
@@ -28,7 +28,7 @@ import type { ImportApplyResult, ImportPreview, LoadStatus } from './task-types'
  * structural (no import of tasks.ts) so the dependency stays one-way:
  * tasks.ts spreads these actions into the store.
  */
-export interface TransferHost {
+interface TransferHost {
   get: () => {
     status: LoadStatus;
     tasks: Task[];

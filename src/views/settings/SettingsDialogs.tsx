@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ImportConflictAction } from '../../data/backup';
-import type { SavedView } from '../../data/types';
+import type { SavedView } from '../../domain/types';
 import { formatNumber, formatTasksCount, useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore, type ImportPreview } from '../../store/tasks';
 import { XIcon } from '../../components/icons';
@@ -34,7 +34,7 @@ export type ConfirmState =
   | { kind: 'clear-all' }
   | null;
 
-export interface MergeCounts {
+interface MergeCounts {
   added: number;
   skipped: number;
   replaced: number;
@@ -388,6 +388,7 @@ export function SettingsDialogs({
                   <span>{s.clearAllConfirm}</span>
                   <input
                     value={clearWord}
+                    /* eslint-disable-next-line jsx-a11y/no-autofocus -- dialog opened by the user; field is the point */
                     autoFocus
                     onChange={(e) => setClearWord(e.target.value)}
                   />
@@ -395,6 +396,7 @@ export function SettingsDialogs({
               )}
             </div>
             <div className={sheet.foot}>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog */}
               <button type="button" className={sheet.btn} autoFocus onClick={() => setConfirm(null)}>
                 {s.cancel}
               </button>

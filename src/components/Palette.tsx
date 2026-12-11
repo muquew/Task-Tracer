@@ -219,6 +219,7 @@ export function Palette() {
           <div className={styles.inputRow}>
             <SearchIcon />
             <input
+              /* eslint-disable-next-line jsx-a11y/no-autofocus -- command palette opened by the user; input is the point */
               autoFocus
               value={query}
               placeholder={s.palettePlaceholder}
@@ -269,6 +270,7 @@ export function Palette() {
                   // Options are not focusable in the combobox pattern:
                   // focus stays on the input and aria-activedescendant
                   // points here. Mouse users still click/hover.
+                  // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- combobox pattern above; keyboard runs through the input
                   <div
                     key={item.key}
                     id={`palette-option-${flatIndex}`}

@@ -1,18 +1,15 @@
 import { create } from 'zustand';
+import { readLocal, writeLocal } from '../local-storage';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
+type ResolvedTheme = 'light' | 'dark';
 
 /** localStorage key shared with v5.3.0 (`theme`: light|dark|system). */
 const STORAGE_KEY = 'theme';
 
 function readPreference(): ThemePreference {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    if (v === 'light' || v === 'dark' || v === 'system') return v;
-  } catch {
-    /* storage unavailable */
-  }
+  const v = readLocal(STORAGE_KEY);
+  if (v === 'light' || v === 'dark' || v === 'system') return v;
   return 'system';
 }
 
@@ -48,11 +45,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   preference: readPreference(),
   resolved: resolve(readPreference()),
   setPreference: (pref) => {
-    try {
-      localStorage.setItem(STORAGE_KEY, pref);
-    } catch {
-      /* storage unavailable */
-    }
+    writeLocal(STORAGE_KEY, pref);
     const resolved = resolve(pref);
     apply(resolved);
     set({ preference: pref, resolved });

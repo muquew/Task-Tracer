@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { backupFreshness, type BackupCoverage } from '../domain/settings';
 import { dates } from '../domain/dates';
 

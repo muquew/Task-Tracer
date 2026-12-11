@@ -1,4 +1,5 @@
-import type { Subtask, Task } from '../../data/types';
+import { readLocal, removeLocal } from '../../local-storage';
+import type { Subtask, Task } from '../../domain/types';
 import { parseStoredDraft, type Draft } from '../editor-draft';
 import { formatTagsInput } from '../../domain/task-input';
 import { createUniqueNumericId } from '../../domain/ids';
@@ -75,12 +76,8 @@ export function mintSubtaskId(tasks: readonly Task[], draftSubtasks: readonly Su
 }
 
 export function readStoredDraft(): Draft | null {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    const draft = parseStoredDraft(raw);
-    if (raw && !draft) localStorage.removeItem(DRAFT_KEY);
-    return draft;
-  } catch {
-    return null;
-  }
+  const raw = readLocal(DRAFT_KEY);
+  const draft = parseStoredDraft(raw);
+  if (raw && !draft) removeLocal(DRAFT_KEY);
+  return draft;
 }

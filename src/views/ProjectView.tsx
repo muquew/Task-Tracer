@@ -148,6 +148,7 @@ export function ProjectView({ name }: { name: string }) {
                 value={nextName}
                 aria-label={s.renameProject}
                 aria-invalid={renameError}
+                /* eslint-disable-next-line jsx-a11y/no-autofocus -- inline rename invoked by the user */
                 autoFocus
                 onChange={(e) => {
                   setNextName(e.target.value);

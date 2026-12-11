@@ -13,7 +13,7 @@ import {
 } from './backup';
 import { normalizeImportedTasks } from './normalize';
 import { dueReminders } from '../domain/reminders';
-import type { Task } from './types';
+import type { Task } from '../domain/types';
 
 /** Deterministic RNG (mulberry32) so failures reproduce. */
 function rng(seed: number) {

@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { TaskConflictError } from '../data/repository';
 import { normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
 import {

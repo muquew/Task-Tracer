@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { RepeatType } from '../../data/types';
+import type { RepeatType } from '../../domain/types';
 import type { Draft } from '../editor-draft';
 import type { UiStrings } from '../../i18n/ui';
 import { DateField, SelectField, TimeField } from '../Pickers';

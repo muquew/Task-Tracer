@@ -67,6 +67,7 @@ export function ExperiencePanel({ ctx }: { ctx: SettingsState }) {
                 value={renamingView.name}
                 maxLength={48}
                 aria-label={s.renameView}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate: focus follows the user action that opened this
                 autoFocus
                 onChange={(e) =>
                   setRenamingView({ id: view.id, name: e.target.value })

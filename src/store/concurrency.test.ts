@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { normalizeImportedTasks } from '../data/normalize';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 
 
 const NOW = new Date('2026-12-11T09:00:00+09:00');

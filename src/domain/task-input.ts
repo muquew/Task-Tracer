@@ -13,12 +13,12 @@ export interface TaskInputNames {
 }
 
 /** Date helpers the quick-add grammar needs (satisfied by TaskDates). */
-export interface QuickAddDatePort {
+interface QuickAddDatePort {
   formatDateInputValue(date: Date): string;
   normalizeDueDateValue(value: string): string;
 }
 
-export interface QuickAddContext {
+interface QuickAddContext {
   names: TaskInputNames;
   /** Submission instant; relative day words resolve against this. */
   now: Date | number | string;
@@ -50,7 +50,7 @@ export interface ParsedSearchQuery {
   completed: string[];
 }
 
-export interface TaskInputValue {
+interface TaskInputValue {
   value: string;
   /** How many tokens the value consumed, including the prefixed token. */
   consumed: number;

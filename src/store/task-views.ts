@@ -1,4 +1,4 @@
-import type { SavedView } from '../data/types';
+import type { SavedView } from '../domain/types';
 import { isSameSavedView, MAX_SAVED_VIEWS } from '../data/saved-views';
 import { showToast } from './toast';
 import {

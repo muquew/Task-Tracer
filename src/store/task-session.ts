@@ -1,8 +1,8 @@
-import type { SavedView, Task } from '../data/types';
+import type { SavedView, Task } from '../domain/types';
 import { openTaskRepository, type TaskRepository } from '../data/repository';
 import { stringsFor, useLanguageStore } from '../i18n/ui';
 
-export interface UndoEntry {
+interface UndoEntry {
   beforeTasks: Task[];
   beforeViews: SavedView[] | null;
   /** Revision right after the action; undo refuses if data moved on. */
@@ -61,7 +61,7 @@ export function currentStrings() {
  */
 let writeChain: Promise<unknown> = Promise.resolve();
 
-export function enqueueWrite<T>(action: () => Promise<T>): Promise<T> {
+function enqueueWrite<T>(action: () => Promise<T>): Promise<T> {
   const result = writeChain.then(action, action);
   writeChain = result.catch(() => undefined);
   return result;

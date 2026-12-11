@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { dates } from './dates';
 import { setCompleted, skipRepeat } from './recurrence';
 import { getRepeatDeletionUpdates, normalizeImportedTasks } from '../data/normalize';
-import type { Task } from '../data/types';
+import type { Task } from './types';
 
 /** Deterministic RNG (mulberry32) so failures reproduce. */
 function rng(seed: number) {

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { TaskRepository } from './repository';
 import { normalizeImportedTasks } from './normalize';
-import type { Task } from './types';
+import type { Task } from '../domain/types';
 
 const NOW = new Date('2026-12-11T09:00:00+09:00');
 const OPTS = { now: () => NOW.getTime(), random: () => 0.5 };
