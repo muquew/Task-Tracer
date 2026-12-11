@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import type { MotionStyle } from 'motion/react';
 import { m as motion, useDragControls, useReducedMotion } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -33,6 +33,10 @@ interface Props {
   /** Batch-select mode: leading control selects instead of completing. */
   selectMode?: boolean;
   selected?: boolean;
+  /**
+   * Compared by presence only (see memo below): must not close over
+   * changing values — use a functional state update.
+   */
   onSelectToggle?: (id: number) => void;
   /** Hide the plan toggle (e.g. inside Today where everything is planned). */
   hidePlanToggle?: boolean;
@@ -41,7 +45,7 @@ interface Props {
   dragHandle?: ReactNode;
 }
 
-export function TaskRow({
+function TaskRowInner({
   task,
   when,
   whenTone = 'normal',
@@ -117,6 +121,13 @@ export function TaskRow({
       </div>
     <motion.div
       layout="position"
+      // Only an order change (drag/keyboard reorder) animates the
+      // row's position. Without this, every commit re-measures and
+      // FLIP-animates every row in the list — completing one task,
+      // opening the capture shelf, or opening the palette made all
+      // rows layout-animate, which is the main jank source at scale.
+      // Siblings now snap instantly when a row leaves/joins.
+      layoutDependency={task.order}
       data-task-row
       tabIndex={0}
       role="article"
@@ -348,6 +359,7 @@ export function TaskRow({
         </div>
       )}
     </motion.div>
+      {confirmDelete && (
       <Dialog.Root open={confirmDelete} onOpenChange={setConfirmDelete}>
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
@@ -384,6 +396,27 @@ export function TaskRow({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      )}
     </div>
   );
 }
+
+/**
+ * Rows are memoized: a store commit creates a new object only for
+ * the tasks it touched, so unchanged rows skip re-rendering (each
+ * row carries a Radix menu + motion drag/layout machinery).
+ * `onSelectToggle` identity is ignored — callers pass an inline
+ * closure over a functional setState, which is semantics-stable.
+ */
+export const TaskRow = memo(TaskRowInner, (prev, next) =>
+  prev.task === next.task &&
+  prev.when === next.when &&
+  prev.whenTone === next.whenTone &&
+  prev.metaExtra === next.metaExtra &&
+  prev.selectMode === next.selectMode &&
+  prev.selected === next.selected &&
+  Boolean(prev.onSelectToggle) === Boolean(next.onSelectToggle) &&
+  prev.hidePlanToggle === next.hidePlanToggle &&
+  prev.showActions === next.showActions &&
+  prev.dragHandle === next.dragHandle,
+);

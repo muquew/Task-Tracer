@@ -280,3 +280,12 @@ h1.title {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+.loadMore {
+  display: block;
+  margin: 26px auto 0;
+  padding: 10px 20px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-weight: 560;
+}

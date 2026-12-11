@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { LayoutGroup } from 'motion/react';
 import {
   formatNumber,
@@ -34,7 +35,11 @@ function byTimeThenOrder(a: Task, b: Task): number {
   return ta.localeCompare(tb) || a.order - b.order;
 }
 
+/** Render budget, same as Library: a 300-task day paints 100 rows. */
+const PAGE = 100;
+
 export function TodayView() {
+  const [shown, setShown] = useState(PAGE);
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
@@ -69,6 +74,18 @@ export function TodayView() {
     { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t, todayKey) === 'evening') },
     { key: 'anytime', label: s.anytime, items: planned.filter((t) => bucket(t, todayKey) === 'anytime') },
   ].filter((sec) => sec.items.length > 0);
+
+  // Slice across sections (and the tomorrow preview) so the first
+  // paint mounts at most PAGE rows however full the day is.
+  let budget = shown;
+  const visibleSections = sections.map((sec) => {
+    const items = sec.items.slice(0, Math.max(0, budget));
+    budget -= items.length;
+    return { ...sec, visible: items };
+  }).filter((sec) => sec.visible.length > 0);
+  const visibleTomorrow = tomorrowTasks.slice(0, Math.max(0, budget));
+  const totalRows = planned.length + tomorrowTasks.length;
+  const visibleRows = Math.min(shown, totalRows);
 
   // Locale field order/punctuation from Intl (en "Friday, December
   // 11", zh "12月11日星期五"); the day number keeps its big style.
@@ -202,7 +219,7 @@ export function TodayView() {
         )}
 
         <LayoutGroup>
-          {sections.map((sec) => (
+          {visibleSections.map((sec) => (
             <section key={sec.key} className={styles.section} aria-label={sec.label}>
               <div className={styles.secHead}>
                 <h2>{sec.label}</h2>
@@ -210,7 +227,7 @@ export function TodayView() {
                   {formatTaskCount(language, sec.items.length)}
                 </span>
               </div>
-              {sec.items.map((t) => (
+              {sec.visible.map((t) => (
                 <TaskRow
                   key={t.id}
                   task={t}
@@ -223,7 +240,7 @@ export function TodayView() {
           ))}
         </LayoutGroup>
 
-        {tomorrowTasks.length > 0 && (
+        {visibleTomorrow.length > 0 && (
           <section className={styles.section} aria-label={s.tomorrowPreview}>
             <div className={styles.secHead}>
               <h2>{s.tomorrowPreview}</h2>
@@ -231,10 +248,19 @@ export function TodayView() {
                 {formatTaskCount(language, tomorrowTasks.length)}
               </span>
             </div>
-            {tomorrowTasks.map((t) => (
+            {visibleTomorrow.map((t) => (
               <TaskRow key={t.id} task={t} when={t.dueLocalTime ?? undefined} />
             ))}
           </section>
+        )}
+        {totalRows > shown && (
+          <button
+            type="button"
+            className={styles.loadMore}
+            onClick={() => setShown((n) => n + PAGE)}
+          >
+            {s.loadMore} · {formatNumber(language, visibleRows)}/{formatNumber(language, totalRows)}
+          </button>
         )}
       </main>
       <Rail />

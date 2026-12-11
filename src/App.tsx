@@ -1,29 +1,73 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { memo, Suspense, useEffect, useRef } from 'react';
 import { importWithRetry, lazyWithRetry } from './lazy';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LazyMotion, MotionConfig } from 'motion/react';
 
 const loadMotionFeatures = () =>
   importWithRetry(() => import('./motion-features')).then((mod) => mod.default);
-import { Sidebar } from './components/Sidebar';
-import { TodayView } from './views/TodayView';
+import { Sidebar as SidebarInner } from './components/Sidebar';
+import { TodayView as TodayViewInner } from './views/TodayView';
+// Memoized: both subscribe to the stores they need themselves, so
+// App-level state (palette/editor open, route) must not re-render
+// the whole task list just to open an overlay.
+const Sidebar = memo(SidebarInner);
+const TodayView = memo(TodayViewInner);
+const loadLibrary = () => import('./views/LibraryView');
+const loadProject = () => import('./views/ProjectView');
+const loadSettings = () => import('./views/SettingsView');
+const loadEditor = () => import('./components/Editor');
+const loadPalette = () => import('./components/Palette');
+const loadChooseTasks = () => import('./components/ChooseTasks');
+const loadFocusView = () => import('./components/FocusView');
 const LibraryView = lazyWithRetry(() =>
-  import('./views/LibraryView').then((m) => ({ default: m.LibraryView })),
+  loadLibrary().then((m) => ({ default: m.LibraryView })),
 );
 const ProjectView = lazyWithRetry(() =>
-  import('./views/ProjectView').then((m) => ({ default: m.ProjectView })),
+  loadProject().then((m) => ({ default: m.ProjectView })),
 );
 const SettingsView = lazyWithRetry(() =>
-  import('./views/SettingsView').then((m) => ({ default: m.SettingsView })),
+  loadSettings().then((m) => ({ default: m.SettingsView })),
 );
-const Editor = lazyWithRetry(() => import('./components/Editor').then((m) => ({ default: m.Editor })));
-const Palette = lazyWithRetry(() => import('./components/Palette').then((m) => ({ default: m.Palette })));
+const Editor = lazyWithRetry(() => loadEditor().then((m) => ({ default: m.Editor })));
+const Palette = lazyWithRetry(() => loadPalette().then((m) => ({ default: m.Palette })));
 const ChooseTasks = lazyWithRetry(() =>
-  import('./components/ChooseTasks').then((m) => ({ default: m.ChooseTasks })),
+  loadChooseTasks().then((m) => ({ default: m.ChooseTasks })),
 );
 const FocusView = lazyWithRetry(() =>
-  import('./components/FocusView').then((m) => ({ default: m.FocusView })),
+  loadFocusView().then((m) => ({ default: m.FocusView })),
 );
+/**
+ * Warm the lazy chunks during idle time after first paint, one per
+ * idle slice, so the first view switch / palette / editor open is
+ * not paying chunk fetch+parse on the interaction path. Failures
+ * are ignored: the real open retries via lazyWithRetry.
+ */
+function prefetchLazyChunks(): void {
+  const loaders = [
+    loadLibrary,
+    loadPalette,
+    loadEditor,
+    loadProject,
+    loadChooseTasks,
+    loadSettings,
+    loadFocusView,
+  ];
+  const schedule = (fn: () => void) => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(fn, { timeout: 4000 });
+    } else {
+      window.setTimeout(fn, 1200);
+    }
+  };
+  const next = () => {
+    const load = loaders.shift();
+    if (!load) return;
+    void load()
+      .catch(() => undefined)
+      .then(() => schedule(next));
+  };
+  schedule(next);
+}
 import { NotificationStack } from './components/NotificationStack';
 import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { writeLocal } from './local-storage';
@@ -51,7 +95,6 @@ export default function App() {
   const language = useLanguageStore((st) => st.language);
   const status = useTaskStore((st) => st.status);
   const quotaWarning = useTaskStore((st) => st.quotaWarning);
-  const tasks = useTaskStore((st) => st.tasks);
   const accent = useTaskStore((st) => st.accent);
   const load = useTaskStore((st) => st.load);
   const undo = useTaskStore((st) => st.undo);
@@ -70,6 +113,7 @@ export default function App() {
 
   useEffect(() => {
     void load();
+    prefetchLazyChunks();
   }, [load]);
 
   useEffect(() => {
@@ -178,11 +222,31 @@ export default function App() {
   }, [status]);
 
   // Reminder engine: conditional-write dedupe first, then deliver.
+  // Subscribes to task changes imperatively so App does not
+  // re-render the whole tree on every task commit.
   useEffect(() => {
     if (status !== 'ready') return;
     let cancelled = false;
     let timer = 0;
+    let running = false;
+    let queued = false;
     const deliver = async () => {
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      try {
+        await deliverOnce();
+      } finally {
+        running = false;
+        if (queued && !cancelled) {
+          queued = false;
+          void deliver();
+        }
+      }
+    };
+    const deliverOnce = async () => {
       const state = useTaskStore.getState();
       for (const candidate of dueReminders(state.tasks, Date.now())) {
         const recorded = await state.deliverReminder(candidate);
@@ -244,11 +308,17 @@ export default function App() {
       timer = window.setTimeout(() => void deliver(), delay);
     };
     void deliver();
+    const unsubscribe = useTaskStore.subscribe((state, prev) => {
+      if (state.tasks === prev.tasks) return;
+      window.clearTimeout(timer);
+      void deliver();
+    });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      unsubscribe();
     };
-  }, [status, tasks]);
+  }, [status]);
 
   // Service-worker notificationclick interface (full SW lands in M6):
   // the worker posts { type: 'task-tracer:notification-click', taskId }.

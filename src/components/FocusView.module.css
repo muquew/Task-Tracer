@@ -10,8 +10,8 @@
     radial-gradient(560px 560px at 50% 42%, transparent 62%, rgba(42, 122, 99, 0.04) 63%, transparent 64%),
     radial-gradient(820px 620px at 50% 32%, rgba(42, 122, 99, 0.15), transparent 65%),
     var(--glass);
-  backdrop-filter: blur(38px) saturate(170%);
-  -webkit-backdrop-filter: blur(38px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
 }
 .exit {
   position: absolute;

@@ -216,7 +216,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.12 }}
           >
             {parsed?.date && (
               <span className={styles.chip}>

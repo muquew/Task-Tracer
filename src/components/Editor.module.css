@@ -293,8 +293,8 @@
   background: var(--glass2);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec), var(--shadow);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
 }
 .tagSuggestions button {
   padding: 5px 10px;

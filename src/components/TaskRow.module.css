@@ -280,6 +280,12 @@
   position: relative;
   overflow: hidden;
   border-radius: 13px;
+  /* Offscreen rows skip layout/paint: with hundreds of rows this is
+     the difference between instant view switches/scroll and jank.
+     `auto` intrinsic size remembers each row's real height after
+     first render, so the scrollbar stays honest. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
 }
 .swipeWrap .row {
   touch-action: pan-y;

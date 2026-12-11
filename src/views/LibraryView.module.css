@@ -195,8 +195,8 @@
   padding: 9px 14px;
   border-radius: 16px;
   background: var(--glass2);
-  backdrop-filter: blur(30px) saturate(185%);
-  -webkit-backdrop-filter: blur(30px) saturate(185%);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec), var(--shadow);
   font-size: 13.5px;
