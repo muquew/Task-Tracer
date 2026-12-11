@@ -1,0 +1,21 @@
+# Dependency updates as PRs (never auto-merged): npm packages and the
+# GitHub Actions used by checks.yml / release.yml. Actions are pinned
+# to major versions in the workflows; Dependabot proposes the bumps.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

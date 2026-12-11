@@ -25,14 +25,14 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 
 Settings → Data 导出 JSON 信封（`src/data/backup.ts`）：`version`/`schema.version` 为 `2.4`，含 `type`（`backup` / `emergency-backup` / `pre-import-backup`）、`exportId`、`date`、`app`、`schema`、`versionNotes`、`tasks`、`checksum`。文件名为 `task-tracer_<mode>_<timestamp>.json`。
 
-- 校验和为 FNV-1a-32，覆盖稳定序列化（键排序）后的整个信封（忽略 `checksum` 本身）；是完整性校验，不是签名。
+- 校验和为 FNV-1a-32，覆盖稳定序列化（键排序）后的整个信封（忽略 `checksum` 本身）。它只是完整性校验：能发现意外损坏与截断，但 FNV-1a 不是密码学哈希、没有密钥，任何人都能对改动后的内容重算出匹配的校验和——它不提供真实性（authenticity）或防篡改保证，不是签名。备份是明文 JSON，持有文件即可读取与修改。
 - 包含全部任务及子任务、项目、标签、本地截止、提醒、重复、完成/归档状态与今日计划；不含保存视图、外观偏好、恢复历史、语言与主题。
 - 当前版本与 5.3.0 可互导；更旧文件经兼容规则仍可导入，裸 `tasks` 数组信封亦可。
 - 导入先预览、零写入，展示数量、来源版本、重复 ID、文件内重名与校验和状态。校验和不通过不直接拒绝，替换模式须显式确认风险。合并逐冲突选择 keep / skip / replace；替换前先下载当前数据快照。预览后 revision 已变化必须重新预览。导入整体可撤销。
 
 ## 保存视图（格式 1.1）与 CSV
 
-保存视图为独立 JSON（上限 1 MiB、最多 12 个）：信封恰含 `app` / `type` / `version` / `date` / `savedViews` / `checksum`，校验和必须通过，每视图恰 7 字段且类型合法，否则整文件拒绝。CSV 只是报表，不可恢复任务。
+保存视图为独立 JSON（上限 1 MiB、最多 12 个）：信封恰含 `app` / `type` / `version` / `date` / `savedViews` / `checksum`，校验和必须通过（同为 FNV-1a 完整性校验，非真实性保证），每视图恰 7 字段且类型合法，否则整文件拒绝。CSV 只是报表，不可恢复任务。
 
 ## 写入、恢复点与备份新鲜度
 

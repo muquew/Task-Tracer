@@ -43,12 +43,9 @@ export default defineConfig({
       include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', 'src/data/types.ts', 'src/store/task-types.ts'],
       reporter: ['text', 'json-summary'],
-      // Ratchet at the level measured 2026-12-11 (86.7 lines /
-      // 85.9 branches / 90.6 functions overall; selectors 100,
-      // task-transfer 88.7). Floors sit just below measurement so
-      // the gate catches regressions, not rounding. CI must run
-      // `npm run test:coverage` for this to bite — wiring that into
-      // .github/workflows/checks.yml is a separate change.
+      // Ratchet just below measured level (2026-12-11: 86.7 lines /
+      // 85.9 branches / 90.6 functions; selectors 100, task-transfer
+      // 88.7). Enforced by `npm run test:coverage` in checks.yml.
       thresholds: {
         lines: 86,
         statements: 86,

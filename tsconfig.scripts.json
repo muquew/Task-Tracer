@@ -1,0 +1,26 @@
+{
+  // scripts/*.mjs are plain JavaScript; checkJs type-checks them
+  // (reference errors, wrong argument types) as part of
+  // `npm run typecheck`, hence `npm run check`. Implicit-any and
+  // null strictness stay off: the scripts carry no JSDoc type
+  // annotations, and strict mode would only report that absence.
+  // DOM lib is for the browser-context callbacks in
+  // frame-screenshots.mjs (page.evaluate).
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictNullChecks": false,
+    "target": "ES2022",
+    "types": ["node"]
+  },
+  "include": ["scripts"]
+}

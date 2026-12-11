@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 /**
- * Layer boundaries (docs/architecture.md), enforced cheaply:
+ * Layer boundaries (.github/CONTRIBUTING.md 架构与分层）, enforced cheaply:
  * - domain/ is pure: no React, no store/views/components/i18n/pwa,
  *   and from data/ only the shared record types.
  * - data/ owns persistence: no React, no store/views/components.
@@ -16,9 +16,44 @@ const boundary = (patterns) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['dist', 'e2e/dist', 'legacy-src', 'scripts', 'tests', 'node_modules', 'test-results', 'playwright-report', 'public'] },
+  { ignores: ['dist', 'e2e/dist', 'legacy-src', 'tests', 'node_modules', 'test-results', 'playwright-report', 'public', 'coverage', 'release'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    // Build/release scripts are linted too (they ship the ZIP and
+    // gate releases); Node globals only — the `globals` package is
+    // not a direct dependency, so list what scripts/ actually uses.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { Buffer: 'readonly', console: 'readonly', process: 'readonly' },
+    },
+  },
+  {
+    // Type-checked rules for the app sources. Nine rules from
+    // recommendedTypeChecked are off: enabling them today reports
+    // 70 errors, all in src/ (mostly no-base-to-string /
+    // no-unsafe-* around JSON parsing in data/), and fixing those
+    // is app-code work, not lint wiring. The rest of the
+    // type-checked set (no-floating-promises, await-thenable,
+    // restrict-plus-operands, …) is enforced. Re-enable the nine
+    // as src/ is cleaned up, one rule at a time.
+    files: ['src/**/*.{ts,tsx}', 'vite.config.ts'],
+    extends: [...tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-base-to-string': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/prefer-promise-reject-errors': 'off',
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },

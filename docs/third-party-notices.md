@@ -5,11 +5,12 @@ The following notices apply to bundled third-party assets.
 
 ## Task Tracer brand mark
 
-The route, checkpoints and check mark in `public/fav/task-tracer.svg` are original
-Task Tracer artwork covered by [LICENSE](../LICENSE). The header, favicon and
-installation icons use this artwork. It uses geometric paths and circles,
-with no font or third-party icon artwork; the maskable and Apple touch icons
-use an opaque background.
+The day arc in `public/fav/task-tracer.svg` — an arc with today resting on
+it as a single point — is original Task Tracer artwork covered by
+[LICENSE](../LICENSE). The header, favicon and installation icons use this
+artwork. It uses a geometric arc path and circle, with no font or
+third-party icon artwork; the maskable and Apple touch icons use an opaque
+background.
 
 ## Geist
 

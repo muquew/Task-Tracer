@@ -11,8 +11,8 @@ body:
     id: app_version
     attributes:
       label: App version / 应用版本
-      description: Include the release version or source commit if known; write unknown if unavailable.
-      placeholder: "Example: 6.0.0, commit abc1234, or unknown"
+      description: "Settings → Help → Diagnostics shows the app version; or give the source commit. Write unknown if unavailable."
+      placeholder: "Example: 6.1.0, commit abc1234, or unknown"
     validations:
       required: true
   - type: input
