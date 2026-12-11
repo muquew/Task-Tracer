@@ -38,6 +38,15 @@ the latest ZIP remains 6.2.0.
 
 ### Changed
 
+- Mobile capture lives in the thumb zone: the bottom `+` opens a capture
+  sheet, library capture docks above the bottom bar, and add-to-today is
+  always visible on touch. Toasts dock above open sheets instead of
+  covering them; editor delete asks first.
+- Keyboard: one Tab stop per task list with roving `j`/`k` navigation.
+- Robustness sweep: repeat chains survive archived occurrences, imports
+  are structurally capped, corrupt local config self-repairs, double
+  submits can't duplicate, and large libraries stay responsive.
+
 - Planning model: future-dated capture on Today goes to the library planned
   for that date; unfinished planned tasks return to the library on a new
   day; a recurring task's next occurrence is planned for its date. Example
