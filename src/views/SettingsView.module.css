@@ -578,3 +578,10 @@ kbd {
   .tabs button { padding-inline: 12px; }
   .accentGroup { justify-content: flex-start; }
 }
+
+/* Picker panels overflow their group; the group with focus must
+   paint above later groups (each is its own stacking context). */
+.group:focus-within {
+  position: relative;
+  z-index: 2;
+}
