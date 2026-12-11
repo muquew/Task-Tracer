@@ -6,7 +6,8 @@
  *   npm run build:icons
  *
  * Outputs are committed (PWA manifest / favicon links need static files);
- * this script makes them reproducible. Rasterization uses the Playwright
+ * this script makes them reproducible. The GitHub social preview is a
+ * separate product image (npm run build:social) and is not touched here. Rasterization uses the Playwright
  * Chromium already in devDependencies — no extra image dependency.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -84,15 +85,5 @@ writeFileSync(
   ]),
 );
 console.log('wrote public/fav/favicon.ico');
-
-/** GitHub social preview source (1280×640), upload in repo Settings. */
-const social = await render(
-  `<div style="width:1280px;height:640px;background:linear-gradient(178deg,#fcfaf6,#f2eee5);display:grid;place-items:center">${img(uri(svg), 400)}</div>`,
-  1280,
-  640,
-  { transparent: false },
-);
-writeFileSync(join(root, 'docs/assets/social-preview.png'), social);
-console.log('wrote docs/assets/social-preview.png');
 
 await browser.close();
