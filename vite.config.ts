@@ -41,7 +41,7 @@ export default defineConfig({
       // Logic layers only: views/components are covered by E2E journeys,
       // not by unit-coverage theater.
       include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
-      exclude: ['**/*.test.{ts,tsx}', 'src/data/types.ts', 'src/store/task-types.ts'],
+      exclude: ['**/*.test.{ts,tsx}', 'src/domain/types.ts', 'src/store/task-types.ts'],
       reporter: ['text', 'json-summary'],
       // Ratchet just below measured level (2026-12-11: 86.7 lines /
       // 85.9 branches / 90.6 functions; selectors 100, task-transfer

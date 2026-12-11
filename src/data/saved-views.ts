@@ -9,7 +9,7 @@ import {
   renameProjectQuery,
   type NormalizeOptions,
 } from './normalize';
-import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewMode, SavedViewSort } from './types';
+import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewMode, SavedViewSort } from '../domain/types';
 
 export const MAX_SAVED_VIEWS = 12;
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatDayLabel, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';

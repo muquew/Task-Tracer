@@ -24,7 +24,7 @@ import {
   MAX_SAVED_VIEWS,
   type SavedViewOptions,
 } from './saved-views';
-import type { SavedView, Task } from './types';
+import type { SavedView, Task } from '../domain/types';
 
 export { createChecksum, createStableHash, stableStringify } from './checksum';
 

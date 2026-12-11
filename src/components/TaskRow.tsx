@@ -3,7 +3,7 @@ import type { MotionStyle } from 'motion/react';
 import { m as motion, useDragControls, useReducedMotion } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { useTaskStore } from '../store/tasks';
 import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';

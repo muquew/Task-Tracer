@@ -26,7 +26,7 @@ import {
   renameProjectReferences,
   type SavedViewOptions,
 } from './saved-views';
-import type { SavedView, Task } from './types';
+import type { SavedView, Task } from '../domain/types';
 import { reminderRepeatCountAfterDelivery } from '../domain/reminders';
 
 export const DB_NAME = 'TaskTrackerDB';

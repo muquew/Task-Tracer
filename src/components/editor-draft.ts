@@ -1,4 +1,4 @@
-import type { RepeatType, Subtask } from '../data/types';
+import type { RepeatType, Subtask } from '../domain/types';
 
 /** Editor draft persisted to localStorage while dirty (draft recovery). */
 export interface Draft {

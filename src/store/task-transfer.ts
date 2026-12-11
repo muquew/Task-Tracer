@@ -1,4 +1,4 @@
-import type { SavedView, Task } from '../data/types';
+import type { SavedView, Task } from '../domain/types';
 import { TaskConflictError, type RecoveryCheckpoint } from '../data/repository';
 import { normalizeLoadedTasks, sanitizeDanglingReferences } from '../data/normalize';
 import {

@@ -9,7 +9,7 @@
  * platform implementation. Contract: task-tracer-audit/data-compat.md
  * §2.3 (due fields) and §2.5 (repeat).
  */
-import type { RepeatType, Task } from '../data/types';
+import type { RepeatType, Task } from './types';
 
 /** Legacy CONFIG.DEFAULTS.TIME: a due date without a time means 23:59 local. */
 export const DEFAULT_DUE_TIME = '23:59';

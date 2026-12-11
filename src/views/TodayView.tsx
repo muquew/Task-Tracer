@@ -10,7 +10,7 @@ import {
 import { useTaskStore } from '../store/tasks';
 import { isActive, isOverdue, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
 import { Rail, CompletionRing } from '../components/Rail';

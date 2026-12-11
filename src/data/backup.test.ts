@@ -14,7 +14,7 @@ import {
 } from './backup';
 import { normalizeImportedTasks, normalizeLoadedTasks } from './normalize';
 import { normalizeSavedViews, planSavedViewsMerge } from './saved-views';
-import type { Task } from './types';
+import type { Task } from '../domain/types';
 
 import richFixture from './fixtures/task-backup-rich-5.3.0.json';
 import plainFixture from './fixtures/task-backup-5.3.0.json';

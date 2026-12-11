@@ -4,7 +4,7 @@ import {
   normalizeImportedTasks,
   normalizeLoadedTasks,
 } from './normalize';
-import type { Task } from './types';
+import type { Task } from '../domain/types';
 
 const NOW = Date.parse('2026-12-11T00:00:00.000Z');
 let randomSeq = 0;

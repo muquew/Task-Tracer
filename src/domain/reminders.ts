@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from './types';
 
 /**
  * Reminder scheduling (§ reminders). Pure decisions; delivery side effects

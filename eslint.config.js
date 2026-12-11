@@ -5,7 +5,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 /**
  * Layer boundaries (.github/CONTRIBUTING.md 架构与分层）, enforced cheaply:
  * - domain/ is pure: no React, no store/views/components/i18n/pwa,
- *   and from data/ only the shared record types.
+ *   and nothing from data/ (shared record types live in
+ *   domain/types.ts; the dependency runs data/ -> domain/ only).
  * - data/ owns persistence: no React, no store/views/components.
  * - views/ + components/ never touch persistence directly: value
  *   imports from data/repository|backup|normalize|saved-views are
@@ -81,8 +82,7 @@ export default tseslint.config(
       },
       {
         group: ['../data/*'],
-        allowTypeImports: true,
-        message: 'domain/ may only take record types from data/, never persistence code.',
+        message: 'domain/ must not depend on data/; shared record types live in domain/types.ts.',
       },
     ]),
   },

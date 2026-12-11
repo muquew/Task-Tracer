@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LayoutGroup, Reorder, useDragControls } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
-import type { SavedViewFilter, SavedViewSort, Task } from '../data/types';
+import type { SavedViewFilter, SavedViewSort, Task } from '../domain/types';
 import { filterCounts, queryLibrary } from '../domain/library';
 import { dates } from '../domain/dates';
 import { useTaskStore } from '../store/tasks';

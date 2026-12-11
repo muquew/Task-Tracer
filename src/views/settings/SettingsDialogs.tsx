@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ImportConflictAction } from '../../data/backup';
-import type { SavedView } from '../../data/types';
+import type { SavedView } from '../../domain/types';
 import { formatNumber, formatTasksCount, useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore, type ImportPreview } from '../../store/tasks';
 import { XIcon } from '../../components/icons';

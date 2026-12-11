@@ -9,7 +9,7 @@ import { IDBDatabase, IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeImportedTasks } from '../data/normalize';
 import { openTaskRepository } from '../data/repository';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 
 let downloads: Blob[] = [];
 const realTransaction = IDBDatabase.prototype.transaction;

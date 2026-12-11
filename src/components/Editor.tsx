@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import type { RepeatType, Subtask, Task } from '../data/types';
+import type { RepeatType, Subtask, Task } from '../domain/types';
 import { parseStoredDraft, type Draft } from './editor-draft';
 import { formatTagsInput, normalizeTaskProject, parseTagsInput } from '../domain/task-input';
 import { dates } from '../domain/dates';

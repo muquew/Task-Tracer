@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { stringsFor, useLanguageStore } from '../i18n/ui';
 
 /**

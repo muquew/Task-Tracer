@@ -4,7 +4,7 @@
  * links; an existing future occurrence is never duplicated; subtasks are
  * copied reset with fresh ids; the successor is not in today's plan.
  */
-import type { Task } from '../data/types';
+import type { Task } from './types';
 import type { TaskDates } from './task-dates';
 import { createUniqueNumericId, type IdMintOptions } from './ids';
 

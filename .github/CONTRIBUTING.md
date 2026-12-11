@@ -37,7 +37,7 @@ npm run dev
 
 依赖方向：`views/components → store → data/domain`。
 
-- `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
+- `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）与共享记录类型 `types.ts`（Task/SavedView 等；data 与 domain 共用同一定义，依赖单向 data → domain，domain 不导入 data）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
 - `src/data/`：IndexedDB repository、备份 2.4 编解码、normalize、保存视图。不依赖 React，是数据兼容面。
 - `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。
 - `src/views/`、`src/components/`：只读 store 快照并调用动作；不直接访问 IndexedDB，不接收整个应用 state。
@@ -77,7 +77,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 未经显式迁移方案并经维护者批准，不得：
 
 - 改 `TaskTrackerDB` 名称/版本（v2）、store（`tasks`/`config`）、keyPath 或 config 键；
-- 删除、重命名或改变 `src/data/types.ts` 中 Task 字段语义；未知字段必须原样 round-trip；
+- 删除、重命名或改变 `src/domain/types.ts` 中 Task 字段语义；未知字段必须原样 round-trip；
 - 改备份格式 2.4、校验和或包含/排除范围（保存视图与偏好不进任务备份，CSV 仅报表）；
 - 弱化写入契约：双 store 单事务、`expectedRevision` 把关、提交后 revision 恰好 +1、冲突或非法输入零写入、恢复点规则；
 - 改日期语义：本地截止日期时间 + 存储时区、DST 处理、重复从上次保存的本地日期时间推进。

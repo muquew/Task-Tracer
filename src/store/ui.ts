@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewSort } from '../data/types';
+import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewSort } from '../domain/types';
 
 export type SettingsTab = 'appearance' | 'data' | 'experience' | 'cleanup' | 'help';
 

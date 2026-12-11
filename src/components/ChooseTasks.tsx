@@ -4,7 +4,7 @@ import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { TaskRow } from './TaskRow';
 import { XIcon } from './icons';
 import sheet from './Sheet.module.css';

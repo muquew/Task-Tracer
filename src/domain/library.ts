@@ -3,7 +3,7 @@
  * Ported from legacy application.js (isTaskVisible / matchesTaskSearch /
  * sortTasks) so saved views and search grammar keep their meaning.
  */
-import type { ProjectFilter, SavedViewFilter, SavedViewSort, Task } from '../data/types';
+import type { ProjectFilter, SavedViewFilter, SavedViewSort, Task } from './types';
 import {
   matchesSearchAlias,
   normalizeSearchQuery,

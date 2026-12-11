@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { createTaskBackup } from '../data/backup';
 import { normalizeImportedTasks } from '../data/normalize';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import { openTaskRepository } from '../data/repository';
 
 let downloads: Blob[] = [];

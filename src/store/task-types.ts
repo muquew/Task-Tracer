@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import type { ParsedTaskBackup } from '../data/backup';
 
 /** Public shapes crossing the store boundary (UI ↔ store actions). */

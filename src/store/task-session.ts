@@ -1,4 +1,4 @@
-import type { SavedView, Task } from '../data/types';
+import type { SavedView, Task } from '../domain/types';
 import { openTaskRepository, type TaskRepository } from '../data/repository';
 import { stringsFor, useLanguageStore } from '../i18n/ui';
 

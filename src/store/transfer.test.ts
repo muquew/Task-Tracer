@@ -9,7 +9,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createSavedViewsBackup, createTaskBackup } from '../data/backup';
 import { normalizeImportedTasks } from '../data/normalize';
 import { dueReminders } from '../domain/reminders';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 
 const NOW = new Date('2026-12-11T09:00:00+09:00');
 function makeTask(id: number, overrides: Record<string, unknown> = {}): Task {

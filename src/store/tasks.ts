@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SavedView, SavedViewInput, Task } from '../data/types';
+import type { SavedView, SavedViewInput, Task } from '../domain/types';
 import { TaskConflictError } from '../data/repository';
 import { getRepeatDeletionUpdates, normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
 import type { ImportConflictAction } from '../data/backup';

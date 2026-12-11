@@ -10,7 +10,7 @@
  *   fields (plus the two optional 6.0.0 fields when valid) and dropping
  *   everything else.
  */
-import type { RepeatType, Subtask, Task } from './types';
+import type { RepeatType, Subtask, Task } from '../domain/types';
 import {
   normalizeSearchQuery as domainNormalizeSearchQuery,
   normalizeTaskProject,

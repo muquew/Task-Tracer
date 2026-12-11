@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { normalizeImportedTasks } from '../data/normalize';
-import type { Task } from '../data/types';
+import type { Task } from '../domain/types';
 import {
   currentBackupFreshness,
   isActive,

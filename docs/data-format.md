@@ -12,7 +12,7 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 
 ## Task 记录
 
-字段集见 `src/data/types.ts`（29 字段 + 2 个可选字段）。
+字段集见 `src/domain/types.ts`（29 字段 + 2 个可选字段）。
 
 - 项目是名称字符串（空串 = 未分配），无项目实体；标签是字符串数组。
 - 截止以本地墙钟为准：`dueLocalDate` / `dueLocalTime` / `dueTimeZone` 为源，`dueAt` / `dueDate` 为精确时刻镜像；DST 不存在/重复墙钟有确定性处理。
