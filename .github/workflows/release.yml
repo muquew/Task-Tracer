@@ -1,7 +1,9 @@
 name: Release
 
-# Tag v<version> (matching package.json + CHANGELOG) → checks, portable
-# ZIP + SHA-256, GitHub Release with notes from the CHANGELOG section.
+# Tag v<version> (matching package.json + CHANGELOG) → tag gates, the
+# full checks.yml suite reused as a gate (coverage, E2E, a11y — not
+# just `npm run check`), portable ZIP + SHA-256, GitHub Release with
+# notes from the CHANGELOG section.
 # The ZIP exists only as a Release asset; it is never committed.
 #
 # Actions are pinned to major versions (@v4); Dependabot
@@ -23,11 +25,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  # Cheap tag gates first, so a bad tag fails before the full suite.
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: write
+    timeout-minutes: 10
     steps:
       # fetch-depth 0: the main-ancestry gate below needs full history.
       - uses: actions/checkout@v4
@@ -63,8 +64,27 @@ jobs:
       # and docs/changelog.md must have a section for this version.
       - name: Version consistency
         run: npm run version:sync -- --check
-      - name: Checks (typecheck, lint, unit tests, round-trip proof)
-        run: npm run check
+
+  # The same jobs that gate main/PR: typecheck, lint, unit tests with
+  # the coverage gate, round-trip proof, build, E2E, axe a11y.
+  checks:
+    needs: gate
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: [gate, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Build portable ZIP
         run: npm run build:release
       - name: Extract release notes from CHANGELOG
@@ -99,9 +119,13 @@ jobs:
             echo ""
             echo "Extract the ZIP and serve it over HTTP. Live app: https://todo.muquew.com/"
           } >> release-notes.md
-      # Idempotent: re-running the workflow for the same tag updates
-      # the existing release (notes/title) and replaces the assets
-      # instead of failing because the release already exists.
+      # Idempotent and order-safe: notes and assets are swapped while
+      # the release is a draft, and it is published only once both are
+      # in place — a failure mid-run never leaves a public release
+      # whose notes link to a missing/stale ZIP (the old order
+      # uploaded assets first, then edited notes). Re-running for the
+      # same tag converges: draft → notes → assets (--clobber) →
+      # publish, whether or not the release already exists.
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,15 +133,16 @@ jobs:
           set -euo pipefail
           zip="release/task-tracer-${GITHUB_REF_NAME#v}.zip"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
             gh release edit "$GITHUB_REF_NAME" \
+              --draft=true \
               --title "Task Tracer $GITHUB_REF_NAME" \
               --notes-file release-notes.md
           else
             gh release create "$GITHUB_REF_NAME" \
-              "$zip" \
-              "$zip.sha256" \
+              --draft \
               --title "Task Tracer $GITHUB_REF_NAME" \
               --notes-file release-notes.md \
               --verify-tag
           fi
+          gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false

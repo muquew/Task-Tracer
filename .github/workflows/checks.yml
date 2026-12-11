@@ -1,9 +1,12 @@
-name: Release checks
+name: Checks
 
 on:
   push:
     branches: [main]
   pull_request:
+  # release.yml reuses these jobs as its gate (coverage, E2E, a11y),
+  # so a tag can never ship on weaker checks than main/PR.
+  workflow_call:
   workflow_dispatch:
     inputs:
       verify_site:
@@ -16,7 +19,8 @@ permissions:
 
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a tag run: release.yml calls this as its gate.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   checks:
@@ -51,6 +55,7 @@ jobs:
           name: task-tracer-dist
           path: dist/
           if-no-files-found: error
+          retention-days: 7
 
   e2e:
     runs-on: ubuntu-latest
