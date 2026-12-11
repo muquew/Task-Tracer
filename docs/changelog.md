@@ -2,6 +2,20 @@
 
 All notable changes to Task Tracer are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/); versions match `package.json` and the portable ZIP names on the [releases page](https://github.com/muquew/Task-Tracer/releases).
 
+## 6.2.0 — 2026-12-11
+
+A full-repository audit round: every finding fixed, no new features.
+
+- Accessibility: Focus view now traps keyboard focus like a real modal; the command palette follows the combobox pattern with screen-reader announcements; Library tabs support arrow-key navigation; drag-to-reorder has a keyboard alternative; project colors meet contrast minimums as text in both themes.
+- Data safety: if the database becomes read-only (storage quota, private mode), your tasks still load and stay visible with a clear notice, and emergency backup exports your real data instead of an empty file. Undo is now a single transaction; oversized import files are rejected before reading.
+- Security: URL capture (`?add=`) no longer saves without your confirmation; response headers tightened.
+- Performance: animation code no longer preloads on the first screen; the installed app checks for updates periodically instead of only on reload.
+- Portable ZIP: self-contained (its README and license notices work offline), smaller (365 KiB), and the build now fails loudly if an input is missing.
+- Docs and release pipeline: documentation consolidated with one home per topic, version references synced from a single source, and releases are gated on checks passing.
+- Same database and backup format as 6.1.0; upgrading keeps all data.
+
+Portable ZIP: [task-tracer-6.2.0.zip](https://github.com/muquew/Task-Tracer/releases/download/v6.2.0/task-tracer-6.2.0.zip) with SHA-256 sidecar, on the [v6.2.0 release page](https://github.com/muquew/Task-Tracer/releases/tag/v6.2.0).
+
 ## 6.1.0 — 2026-12-11
 
 - New logo: a day arc — today resting on the arc of the day. Single-source SVG with a build script generating every icon size.
