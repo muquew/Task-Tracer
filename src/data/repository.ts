@@ -398,6 +398,34 @@ export class TaskRepository {
   }
 
   /**
+   * Apply a put+delete diff in one revision-checked transaction
+   * (revision +1). Deletions splice repeat lineage of survivors unless
+   * the caller already repaired it in `put`. Forces a checkpoint only
+   * when deletions are involved, matching deleteTasks.
+   */
+  async applyTaskChanges(
+    changes: { put: readonly Task[]; deleteIds: readonly number[] },
+    expectedRevision: number,
+  ): Promise<WriteReceipt> {
+    const { taskRevision } = await this.writeTaskTransaction(
+      expectedRevision,
+      changes.deleteIds.length > 0,
+      'Apply task changes transaction aborted',
+      ({ tasks, beforeTasks }) => {
+        const putIds = new Set(changes.put.map((t) => t.id));
+        changes.deleteIds.forEach((id) => tasks.delete(id));
+        if (changes.deleteIds.length) {
+          getRepeatDeletionUpdates(beforeTasks, changes.deleteIds)
+            .filter((task) => !putIds.has(task.id))
+            .forEach((task) => tasks.put(task));
+        }
+        changes.put.forEach((task) => tasks.put(task));
+      },
+    );
+    return { taskRevision };
+  }
+
+  /**
    * Delete tasks and splice repeat lineage of survivors, atomically.
    * Forces a recovery checkpoint.
    */
