@@ -6,6 +6,7 @@ import {
   reminderRepeatCountAfterDelivery,
 } from '../domain/reminders';
 import { createUniqueNumericId } from '../domain/ids';
+import { parseReturnedNote, returnOverduePlanned } from '../domain/planning';
 import { useLanguageStore, type Language } from '../i18n/ui';
 import { showToast } from './toast';
 import {
@@ -29,13 +30,62 @@ export function createLifecycleActions({
   commitImpl,
 }: TaskStoreHost & { commitImpl: TaskState['commit'] }): Pick<
   TaskState,
-  | 'load' | 'retryStorage' | 'refreshFromStorage' | 'setLanguage'
+  | 'load' | 'rolloverDay' | 'dismissReturnedNote' | 'retryStorage'
+  | 'refreshFromStorage' | 'setLanguage'
   | 'setAccent' | 'setNotificationsEnabled' | 'setReminderSound'
   | 'setReminderVibration' | 'undo' | 'renameProject' | 'clearAllData'
   | 'addExampleTasks' | 'deliverReminder'
 > {
   let loadConflictRetried = false;
+
+  // Decision 4: stale plans return to the library at day rollover;
+  // a gentle note on Today announces it once. The seen flag is
+  // persisted (localStorage, same-day record) so dismissal sticks
+  // across reloads and tabs; a new batch later the same day earns
+  // a fresh note.
+  const RETURNED_NOTE_KEY = 'returnedNote';
+  const syncReturnedNote = (todayKey: string) => {
+    const note = parseReturnedNote(readLocal(RETURNED_NOTE_KEY), todayKey);
+    set({ returnedNoteCount: note && !note.seen ? note.count : 0 });
+  };
+  const recordReturned = (count: number, todayKey: string) => {
+    const existing = parseReturnedNote(readLocal(RETURNED_NOTE_KEY), todayKey);
+    const total = existing && !existing.seen ? existing.count + count : count;
+    writeLocal(
+      RETURNED_NOTE_KEY,
+      JSON.stringify({ date: todayKey, count: total, seen: false }),
+    );
+    set({ returnedNoteCount: total });
+  };
+  const rolloverImpl = async () => {
+    const todayKey = localDateKey(new Date());
+    syncReturnedNote(todayKey);
+    if (get().status !== 'ready') return;
+    const { tasks: next, returned } = returnOverduePlanned(get().tasks, todayKey);
+    if (returned.length === 0) return;
+    // Not undoable and no toast: the desk simply starts clean, and
+    // the Today note (not a transient toast) carries the news.
+    const ok = await commitImpl(next, { undoable: false, silent: true });
+    if (ok) recordReturned(returned.length, todayKey);
+  };
+
   return {
+  rolloverDay: queuedWrite(rolloverImpl),
+
+  dismissReturnedNote: () => {
+    const todayKey = localDateKey(new Date());
+    const note = parseReturnedNote(readLocal(RETURNED_NOTE_KEY), todayKey);
+    writeLocal(
+      RETURNED_NOTE_KEY,
+      JSON.stringify({
+        date: todayKey,
+        count: note?.count ?? get().returnedNoteCount,
+        seen: true,
+      }),
+    );
+    set({ returnedNoteCount: 0 });
+  },
+
   load: async () => {
     // Read first, probe second. The old order (probeWrite before any
     // read) meant a quota-locked / read-only database never got its
@@ -99,10 +149,16 @@ export function createLifecycleActions({
       backupCoverage: backupStatus.lastTaskBackup,
       notificationsEnabled,
     });
+    // Day rollover folds into the same write-back as normalization:
+    // stale plans return to the library in one revision. Computed
+    // here but only applied after the write probe succeeds, so a
+    // read-only store never diverges from storage.
+    const todayKey = localDateKey(new Date());
+    const rollover = returnOverduePlanned(tasks, todayKey);
     try {
       await repo.probeWrite();
-      if (changed) {
-        const receipt = await repo.updateTasks(tasks, session.observedRevision);
+      if (changed || rollover.returned.length > 0) {
+        const receipt = await repo.updateTasks(rollover.tasks, session.observedRevision);
         session.observedRevision = receipt.taskRevision;
       }
     } catch (error) {
@@ -126,7 +182,14 @@ export function createLifecycleActions({
         revision: session.observedRevision,
         quotaWarning: quota || get().quotaWarning,
       });
+      syncReturnedNote(todayKey);
       return;
+    }
+    if (rollover.returned.length > 0) {
+      set({ tasks: rollover.tasks });
+      recordReturned(rollover.returned.length, todayKey);
+    } else {
+      syncReturnedNote(todayKey);
     }
     if (storedLanguage !== language) {
       void repo.setConfig('language', language).catch(() => undefined);
@@ -162,6 +225,11 @@ export function createLifecycleActions({
         snapshot.taskRevision === session.observedRevision &&
         JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
       ) {
+        // Nothing new from other tabs — but the day may have rolled
+        // over while this tab sat open (the 30s/focus refresh is
+        // the midnight trigger), and the returned-note may have
+        // been recorded/dismissed in another tab.
+        await rolloverImpl();
         return;
       }
       session.observedRevision = snapshot.taskRevision;
@@ -174,6 +242,9 @@ export function createLifecycleActions({
           : null,
         backupCoverage: backupStatus.lastTaskBackup,
       });
+      // Imported/other-tab stale plans return too; also syncs the
+      // returned-note recorded by the tab that did the rollover.
+      await rolloverImpl();
     } catch {
       set({ status: 'unavailable' });
     }

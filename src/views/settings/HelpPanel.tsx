@@ -12,7 +12,7 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
   <>
     <h2 className={styles.sectionTitle}>{s.helpModel}</h2>
     <div className={styles.group}>
-      {[s.helpModelToday, s.helpModelLibrary, s.helpModelPlan].map((line) => (
+      {[s.helpModelToday, s.helpModelLibrary, s.helpModelPlan, s.helpModelReturn].map((line) => (
         <div key={line} className={styles.row}>
           <span>{line}</span>
         </div>

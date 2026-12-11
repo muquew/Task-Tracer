@@ -113,3 +113,30 @@ describe('skip / complete future-instance guard (blocker 4)', () => {
     expect(successors).toHaveLength(0);
   });
 });
+
+describe('successor auto-plan (decision 9)', () => {
+  it('successor focusDate is its due date, even when predecessor was planned today', () => {
+    const t = task({ focusDate: '2026-12-11' });
+    const { successors } = setCompleted([t], [t.id], true, dates, now);
+    expect(successors[0]?.dueLocalDate).toBe('2026-12-12');
+    expect(successors[0]?.focusDate).toBe('2026-12-12');
+  });
+
+  it('daily successor due today lands on today’s desk', () => {
+    // Completing yesterday's occurrence late: next due is today.
+    const t = task({
+      focusDate: '2026-12-10',
+      ...dates.createDueFields('2026-12-10', '20:00', 'Asia/Tokyo'),
+    });
+    const { successors } = setCompleted([t], [t.id], true, dates, now);
+    expect(successors[0]?.dueLocalDate).toBe('2026-12-11');
+    expect(successors[0]?.focusDate).toBe('2026-12-11');
+  });
+
+  it('skip moves the plan with the occurrence', () => {
+    const t = task({ focusDate: '2026-12-11' });
+    const skipped = skipRepeat([t], t.id, dates);
+    expect(skipped[0]?.dueLocalDate).toBe('2026-12-12');
+    expect(skipped[0]?.focusDate).toBe('2026-12-12');
+  });
+});

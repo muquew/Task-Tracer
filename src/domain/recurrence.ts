@@ -2,7 +2,9 @@
  * Recurrence successor spawning and skip, per behavior inventory:
  * completing a repeating task creates exactly one successor with lineage
  * links; an existing future occurrence is never duplicated; subtasks are
- * copied reset with fresh ids; the successor is not in today's plan.
+ * copied reset with fresh ids; the successor is auto-planned for its
+ * own due date (decision 9) — it waits in the library until that day,
+ * then it is already on the desk.
  */
 import type { Task } from './types';
 import type { TaskDates } from './task-dates';
@@ -130,7 +132,9 @@ export function setCompleted(
           completedAt: null,
           archived: false,
           archivedAt: null,
-          focusDate: null,
+          // Auto-plan on its due date, not unplanned in the library
+          // and not on today's desk (unless due today).
+          focusDate: due.dueLocalDate,
           snoozedUntil: null,
           lastReminderAt: null,
           // Fresh occurrence, fresh reminder-repeat budget; monthly anchor
@@ -177,9 +181,13 @@ export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates)
   return tasks.map((t) => {
     if (t.id !== id || !hasRepeat(t)) return t;
     const rule = dates.getTaskRepeatRule(t);
+    const due = dates.calculateNextRepeatDueFields(t, rule);
     return {
       ...t,
-      ...dates.calculateNextRepeatDueFields(t, rule),
+      ...due,
+      // The occurrence moved; its plan moves with it (as with a
+      // spawned successor), off today's desk until the new date.
+      focusDate: due.dueLocalDate,
       snoozedUntil: null,
       lastReminderAt: null,
       reminderRepeatCount: undefined,

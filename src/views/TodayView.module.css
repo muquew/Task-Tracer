@@ -246,3 +246,17 @@ h1.title {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.returnedNote {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 16px;
+  color: var(--ink2);
+  font-size: var(--text-md);
+}
+.returnedNote button {
+  color: var(--accent);
+  font-weight: 560;
+  white-space: nowrap;
+}

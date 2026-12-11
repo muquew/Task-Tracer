@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
+import { isTodayFull } from '../domain/planning';
 import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import type { Task } from '../domain/types';
@@ -51,6 +52,9 @@ export function ChooseTasks() {
             </Dialog.Title>
             <span className={styles.count}>
               {s.plannedToday} {formatTaskCount(language, plannedCount)}
+              {isTodayFull(tasks, todayKey) && (
+                <span className={styles.fullHint}> · {s.todayFullHint}</span>
+              )}
             </span>
             <Dialog.Close asChild>
               <button type="button" className={sheet.closeBtn} aria-label={s.close}>

@@ -24,20 +24,29 @@ test.describe('quick capture', () => {
     await expect(page.getByText('E2E项目', { exact: true })).toBeVisible();
 
     await input.press('Enter');
-    await expect(toast(page, /已添加/)).toBeVisible();
+    // Future-dated capture on Today reroutes to the library, planned
+    // for tomorrow — the toast says so (decision 1).
+    await expect(
+      toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(1)}`)),
+    ).toBeVisible();
 
-    // Captured from Today, so it is planned into today with parsed meta.
-    const row = taskRow(page, '语法任务E2E');
+    // Not on today's desk; it waits in the tomorrow preview instead.
+    const tomorrowSection = page.getByRole('region', { name: '明天预告' });
+    const row = tomorrowSection.getByRole('article', { name: '语法任务E2E', exact: true });
     await expect(row).toBeVisible();
+    await expect(
+      main(page).getByRole('region', { name: '不限时' }).getByRole('article', { name: '语法任务E2E' }),
+    ).toHaveCount(0);
     await expect(row).toContainText('E2E项目');
     await expect(row).toContainText('#e2e标签');
-    const tomorrow = tokyoDateKey(1);
-    await expect(row).toContainText(tomorrow.slice(5).replace('-', '/'));
+    // Tomorrow-preview rows show the time; the date is in the toast.
+    await expect(row).toContainText('14:00');
 
-    // And it is findable in the library by project qualifier.
+    // And it is findable in the library by project qualifier, dated tomorrow.
     await goLibrary(page);
     await page.getByPlaceholder(/搜索任务/).fill('project:E2E项目');
     await expect(taskRow(page, '语法任务E2E')).toBeVisible();
+    await expect(taskRow(page, '语法任务E2E')).toContainText('明天 14:00');
   });
 
   test('plain capture lands in today and survives reload', async ({ page }) => {
@@ -95,6 +104,14 @@ test.describe('recurrence', () => {
     // Toast announces the successor date (tomorrow).
     await expect(toast(page, new RegExp(`下一次 ${tokyoDateKey(1)}`))).toBeVisible();
 
+    // Successor is auto-planned for tomorrow (decision 9): it shows
+    // in the tomorrow preview, not unplanned in the library.
+    await expect(
+      page
+        .getByRole('region', { name: '明天预告' })
+        .getByRole('article', { name: '每日重复E2E', exact: true }),
+    ).toBeVisible();
+
     await goLibrary(page);
     await main(page).getByRole('button', { name: /^全部/ }).first().click();
     // Completed original + active successor, same title.
@@ -125,5 +142,49 @@ test.describe('recurrence', () => {
     await expect(
       page.getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' }),
     ).toHaveCount(1);
+  });
+});
+
+test.describe('future capture routing (decision 1)', () => {
+  test('day-after-tomorrow capture leaves the desk, undo removes it', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '后天 远期任务E2E');
+    await expect(
+      toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(2)}`)),
+    ).toBeVisible();
+    // Nowhere on Today (desk or tomorrow preview); waiting in library.
+    await expect(main(page).getByRole('article', { name: '远期任务E2E' })).toHaveCount(0);
+    await goLibrary(page);
+    await expect(taskRow(page, '远期任务E2E')).toBeVisible();
+  });
+
+  test('?add= and share captures route the same way', async ({ page }) => {
+    await page.goto(`/?add=${encodeURIComponent('后天 链接任务E2E')}`);
+    const input = captureInput(page);
+    await expect(input).toBeEnabled();
+    await expect(input).toHaveValue('后天 链接任务E2E');
+    await input.press('Enter');
+    await expect(toast(page, /已放入任务库/)).toBeVisible();
+    await expect(main(page).getByRole('article', { name: '链接任务E2E' })).toHaveCount(0);
+
+    await page.goto(
+      `/?capture=1&title=${encodeURIComponent('后天 分享任务E2E')}&text=${encodeURIComponent('分享备注')}`,
+    );
+    await expect(captureInput(page)).toBeEnabled();
+    await expect(captureInput(page)).toHaveValue('后天 分享任务E2E');
+    await captureInput(page).press('Enter');
+    await expect(toast(page, /已放入任务库/)).toBeVisible();
+    await expect(main(page).getByRole('article', { name: '分享任务E2E' })).toHaveCount(0);
+
+    await goLibrary(page);
+    await expect(taskRow(page, '链接任务E2E')).toBeVisible();
+    await expect(taskRow(page, '分享任务E2E')).toBeVisible();
+  });
+
+  test('past-dated capture stays on today’s desk', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '昨天 逾期任务E2E');
+    await expect(toast(page, /已添加/)).toBeVisible();
+    await expect(taskRow(page, '逾期任务E2E')).toBeVisible();
   });
 });

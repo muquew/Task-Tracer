@@ -32,8 +32,14 @@ export interface TaskState {
   reminderVibration: boolean;
   canUndo: boolean;
   quotaWarning: boolean;
+  /** Tasks returned to the library by today's rollover, until the
+   * one-time note on Today is dismissed (0 = no note). */
+  returnedNoteCount: number;
   dismissQuotaWarning: () => void;
   load: () => Promise<void>;
+  /** Return stale planned tasks to the library (day rollover). */
+  rolloverDay: () => Promise<void>;
+  dismissReturnedNote: () => void;
   retryStorage: () => Promise<void>;
   refreshFromStorage: () => Promise<void>;
   setLanguage: (language: Language) => Promise<boolean>;

@@ -10,6 +10,7 @@ import {
   skipRepeat,
 } from '../domain/recurrence';
 import { createUniqueNumericId } from '../domain/ids';
+import { capturePlan, isTodayFull } from '../domain/planning';
 import { dates } from '../domain/dates';
 import { showToast } from './toast';
 import {
@@ -119,7 +120,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       return false;
     }
   }
-  const createTaskImpl = async (fields: NewTaskFields) => {
+  const createTaskImpl = async (fields: NewTaskFields, toast?: string) => {
     const tasks = get().tasks;
     const now = new Date();
     const due =
@@ -165,7 +166,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       createdAt: now.toISOString(),
       order: tasks.reduce((m, t) => Math.max(m, t.order), 0) + ORDER_STEP,
     };
-    const ok = await commitImpl([...tasks, task], { toast: s().taskAdded });
+    const ok = await commitImpl([...tasks, task], { toast: toast ?? s().taskAdded });
     return ok ? task : null;
   }
   const updateTaskImpl = async (id: number, patch: Partial<Task>, toast?: string) => {
@@ -196,12 +197,23 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
   const planManyImpl = async (ids: number[], planned: boolean) => {
     const todayKey = localDateKey(new Date());
     const idSet = new Set(ids);
-    await commitImpl(
-      get().tasks.map((t) =>
-        idSet.has(t.id) ? { ...t, focusDate: planned ? todayKey : null } : t,
-      ),
-      { toast: planned ? s().plannedToast : s().unplannedToast },
+    const before = get().tasks;
+    const next = before.map((t) =>
+      idSet.has(t.id) ? { ...t, focusDate: planned ? todayKey : null } : t,
     );
+    // Decision 10: batch-adding past a full desk still works — the
+    // toast just adds a gentle, non-blocking hint (undo included).
+    const newlyPlanned = planned
+      ? before.filter(
+          (t) => idSet.has(t.id) && !t.completed && !t.archived && t.focusDate !== todayKey,
+        ).length
+      : 0;
+    const toast = !planned
+      ? s().unplannedToast
+      : newlyPlanned > 0 && isTodayFull(next, todayKey)
+        ? `${s().plannedToast} · ${s().todayFullHint}`
+        : s().plannedToast;
+    await commitImpl(next, { toast });
   }
   const archiveManyImpl = async (ids: number[], archived: boolean) => {
     const idSet = new Set(ids);
@@ -245,15 +257,25 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
         showToast(s().nameRequired, { tone: 'error' });
         return null;
       }
-      const task = await createTaskImpl({
-        name: parsed.name,
-        ...(description ? { description } : {}),
-        project: parsed.project,
-        tags: parsed.tags,
-        dueLocalDate: parsed.date || null,
-        dueLocalTime: parsed.time || null,
-        focusDate: focusToday ? localDateKey(now) : null,
-      });
+      // Decision 1: a future-dated capture on Today (incl. the
+      // ?add=/share paths, which land on Today) is planned for that
+      // date in the library, not put on today's desk; the toast
+      // says so and carries undo. No/today/past dates stay today.
+      const plan = capturePlan(focusToday, parsed.date || null, localDateKey(now));
+      const task = await createTaskImpl(
+        {
+          name: parsed.name,
+          ...(description ? { description } : {}),
+          project: parsed.project,
+          tags: parsed.tags,
+          dueLocalDate: parsed.date || null,
+          dueLocalTime: parsed.time || null,
+          focusDate: plan.focusDate,
+        },
+        plan.reroutedToLibrary
+          ? s().capturePlannedFutureToast.replace('{date}', parsed.date)
+          : undefined,
+      );
       return task ? parsed : null;
     }),
 

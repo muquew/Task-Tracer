@@ -53,7 +53,8 @@ describe('recurrence interleavings (property)', () => {
           const predDate = before.get(succ.repeatCreatedFrom as number);
           expect(succ.dueLocalDate && predDate && succ.dueLocalDate > predDate).toBe(true);
           expect(succ.completed).toBe(false);
-          expect(succ.focusDate).toBeNull();
+          // Successor is auto-planned on its own due date.
+          expect(succ.focusDate).toBe(succ.dueLocalDate);
         }
         tasks = result.tasks;
       } else if (op < 0.65) {

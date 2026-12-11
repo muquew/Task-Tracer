@@ -3,6 +3,7 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { parseQuickAddInput } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { dates } from '../domain/dates';
+import { capturePlan } from '../domain/planning';
 import { useTaskStore } from '../store/tasks';
 import { localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
@@ -134,7 +135,10 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
       tags: parsed?.tags ?? [],
       dueDate: parsed?.date || null,
       dueTime: parsed?.time || null,
-      focusDate: focusToday ? localDateKey(new Date()) : null,
+      // Same routing as submit: a future parsed date plans for
+      // that day in the library, not on today's desk.
+      focusDate: capturePlan(focusToday, parsed?.date || null, localDateKey(new Date()))
+        .focusDate,
       fromCapture: true,
       ...(sharedDescription ? { description: sharedDescription } : {}),
     });

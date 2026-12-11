@@ -107,7 +107,8 @@ describe('recurrence', () => {
     const s = successors[0] as Task;
     expect(s.dueLocalDate).toBe('2026-12-14'); // Fri -> Mon
     expect(s.dueLocalTime).toBe('20:00');
-    expect(s.focusDate).toBeNull();
+    // Auto-planned for its due date (decision 9), not today/unplanned.
+    expect(s.focusDate).toBe('2026-12-14');
     expect(s.repeatSourceId).toBe(t.id);
     expect(s.repeatCreatedFrom).toBe(t.id);
     expect(s.subtasks[0]?.completed).toBe(false);

@@ -44,6 +44,8 @@ export function TodayView() {
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const status = useTaskStore((st) => st.status);
+  const returnedNoteCount = useTaskStore((st) => st.returnedNoteCount);
+  const dismissReturnedNote = useTaskStore((st) => st.dismissReturnedNote);
   const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
   const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
@@ -140,6 +142,20 @@ export function TodayView() {
               </>
             )}
             {language === 'zh-CN' ? '。' : '.'}
+          </p>
+        )}
+
+        {returnedNoteCount > 0 && (
+          <p className={styles.returnedNote} role="note">
+            <span>
+              {s.returnedToLibraryNote.replace(
+                '{count}',
+                formatTaskCount(language, returnedNoteCount),
+              )}
+            </span>
+            <button type="button" onClick={dismissReturnedNote}>
+              {s.returnedNoteDismiss}
+            </button>
           </p>
         )}
 

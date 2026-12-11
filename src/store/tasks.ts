@@ -30,6 +30,7 @@ export const useTaskStore = create<TaskState>((set, get) => {
   reminderVibration: readLocal('reminderVibration') !== 'false',
   canUndo: false,
   quotaWarning: false,
+  returnedNoteCount: 0,
   dismissQuotaWarning: () => set({ quotaWarning: false }),
 
     ...createLifecycleActions({ get, set, commitImpl: core.commitImpl }),

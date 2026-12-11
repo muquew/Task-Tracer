@@ -21,6 +21,12 @@ async function freshStore() {
   downloads = [];
   globalThis.indexedDB = new IDBFactory();
   vi.stubGlobal('window', { setTimeout, clearTimeout });
+  const storage = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
   vi.stubGlobal('document', {
     createElement: () => ({ href: '', download: '', click: () => undefined }),
     documentElement: { dataset: {} },
@@ -273,5 +279,119 @@ describe('recurrence chain repair (blocker 4)', () => {
     expect(useTaskStore.getState().revision).toBe(revisionBefore);
     const { useToastStore } = await import('./toast');
     expect(useToastStore.getState().toast?.message).toMatch(/already has a later|已有后续/);
+  });
+});
+
+/** Device-local YYYY-MM-DD offset from today (the store's clock). */
+function localKey(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+describe('capture routing (decision 1)', () => {
+  it('future-dated Today capture is planned for that date in the library, toast + undo', async () => {
+    const useTaskStore = await freshStore();
+    const parsed = await useTaskStore.getState().addFromCapture('明天 未来会议', true);
+    expect(parsed?.name).toBe('未来会议');
+    const task = useTaskStore.getState().tasks[0];
+    expect(task?.dueLocalDate).toBe(localKey(1));
+    expect(task?.focusDate).toBe(localKey(1)); // not today: off the desk
+    const { useToastStore } = await import('./toast');
+    const toast = useToastStore.getState().toast;
+    expect(toast?.message).toContain(localKey(1));
+    expect(toast?.message).toMatch(/library|任务库/);
+    expect(toast?.actionLabel).toBeTruthy(); // undo offered
+    await useTaskStore.getState().undo();
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+  });
+
+  it('no date / today / past date stays on today’s desk; library capture unplanned', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().addFromCapture('无日期任务', true);
+    await useTaskStore.getState().addFromCapture('今天 今天任务', true);
+    await useTaskStore.getState().addFromCapture('昨天 逾期任务', true);
+    await useTaskStore.getState().addFromCapture('明天 仓库任务', false);
+    const byName = new Map(useTaskStore.getState().tasks.map((t) => [t.name, t]));
+    expect(byName.get('无日期任务')?.focusDate).toBe(localKey(0));
+    expect(byName.get('今天任务')?.focusDate).toBe(localKey(0));
+    // Past date: already overdue, needs attention now — desk, not library.
+    expect(byName.get('逾期任务')?.focusDate).toBe(localKey(0));
+    expect(byName.get('逾期任务')?.dueLocalDate).toBe(localKey(-1));
+    expect(byName.get('仓库任务')?.focusDate).toBeNull();
+    expect(byName.get('仓库任务')?.dueLocalDate).toBe(localKey(1));
+  });
+});
+
+describe('day rollover returns stale plans (decision 4)', () => {
+  it('load returns stale active plans, note shows once and dismissal persists', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([
+      makeTask(1, { name: 'stale', focusDate: localKey(-1), project: 'Lab', tags: ['x'] }),
+      makeTask(2, { name: 'today', focusDate: localKey(0) }),
+      makeTask(3, {
+        name: 'done-stale',
+        focusDate: localKey(-2),
+        completed: true,
+        completedAt: new Date().toISOString(),
+      }),
+    ]);
+    // Reload: rollover folds into load's write-back.
+    await useTaskStore.getState().load();
+    const tasks = useTaskStore.getState().tasks;
+    const stale = tasks.find((t) => t.id === 1);
+    expect(stale?.focusDate).toBeNull();
+    expect(stale?.project).toBe('Lab'); // other fields kept
+    expect(stale?.tags).toEqual(['x']);
+    expect(tasks.find((t) => t.id === 2)?.focusDate).toBe(localKey(0));
+    expect(tasks.find((t) => t.id === 3)?.focusDate).toBe(localKey(-2)); // history kept
+    expect(useTaskStore.getState().returnedNoteCount).toBe(1);
+
+    // Dismissal persists across reload; no nagging, no re-return.
+    useTaskStore.getState().dismissReturnedNote();
+    expect(useTaskStore.getState().returnedNoteCount).toBe(0);
+    await useTaskStore.getState().load();
+    expect(useTaskStore.getState().returnedNoteCount).toBe(0);
+    expect(useTaskStore.getState().tasks.find((t) => t.id === 1)?.focusDate).toBeNull();
+
+    // A new stale batch (e.g. import) earns a fresh note via refresh.
+    await useTaskStore.getState().commit([
+      ...useTaskStore.getState().tasks,
+      makeTask(4, { name: 'stale-2', focusDate: localKey(-3) }),
+    ]);
+    await useTaskStore.getState().refreshFromStorage();
+    expect(useTaskStore.getState().tasks.find((t) => t.id === 4)?.focusDate).toBeNull();
+    expect(useTaskStore.getState().returnedNoteCount).toBe(1);
+  });
+
+  it('rolloverDay is idempotent and silent when nothing is stale', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1, { focusDate: localKey(0) })]);
+    const revision = useTaskStore.getState().revision;
+    await useTaskStore.getState().rolloverDay();
+    await useTaskStore.getState().rolloverDay();
+    expect(useTaskStore.getState().revision).toBe(revision);
+    expect(useTaskStore.getState().returnedNoteCount).toBe(0);
+  });
+});
+
+describe('batch add-to-today full hint (decision 10)', () => {
+  it('hint appears only beyond 8 planned, planning still succeeds', async () => {
+    const useTaskStore = await freshStore();
+    const ids = Array.from({ length: 9 }, (_, i) => i + 1);
+    await useTaskStore.getState().commit(ids.map((id) => makeTask(id)));
+    const { useToastStore } = await import('./toast');
+
+    await useTaskStore.getState().planMany(ids.slice(0, 8), true);
+    expect(useToastStore.getState().toast?.message).not.toMatch(/full|有点满/);
+
+    await useTaskStore.getState().planMany(ids.slice(8), true);
+    expect(useToastStore.getState().toast?.message).toMatch(/full|有点满/);
+    expect(useToastStore.getState().toast?.actionLabel).toBeTruthy(); // undo kept
+    // Non-blocking: all 9 are on the desk.
+    expect(
+      useTaskStore.getState().tasks.filter((t) => t.focusDate === localKey(0)),
+    ).toHaveLength(9);
   });
 });
