@@ -100,6 +100,19 @@ function normalizeReferenceId(value: unknown): number | null {
   return Number.isFinite(numeric) ? numeric : null;
 }
 
+/** Blank reminder strings mean off, never 0 (Number('') === 0 would arm
+ * a reminder at the due instant). Other values coerce as before. */
+function isBlankReminder(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() === '';
+}
+
+function reminderNumeric(value: unknown): number {
+  if (typeof value === 'string' && value.trim() === '') return Number.NaN;
+  return typeof value === 'number' || typeof value === 'string'
+    ? Number(value)
+    : Number.NaN;
+}
+
 /** Regex-only (§2.4): impossible dates like 2026-02-30 pass through. */
 function normalizeFocusDate(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
@@ -346,22 +359,16 @@ export function normalizeLoadedTasks(
     // reads as off (-1), except reminderRepeat null → 0 (legacy).
     if ('reminderOffset' in normalized) {
       const raw = normalized.reminderOffset;
-      const numeric =
-        typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : Number.NaN;
+      const numeric = reminderNumeric(raw);
       const reminderOffset = Number.isFinite(numeric)
         ? Math.min(10080, Math.max(-10080, numeric))
         : -1;
       if (raw !== reminderOffset) changed = true;
       normalized.reminderOffset = reminderOffset;
     }
-    {
+    if ('reminderRepeat' in normalized) {
       const raw = normalized.reminderRepeat;
-      const numeric =
-        raw === null
-          ? 0
-          : typeof raw === 'number' || typeof raw === 'string'
-            ? Number(raw)
-            : Number.NaN;
+      const numeric = raw === null ? 0 : reminderNumeric(raw);
       const reminderRepeat = !Number.isFinite(numeric)
         ? -1
         : numeric > 0
@@ -501,18 +508,24 @@ function normalizeImportedTask(
     project: normalizeProject(task.project),
     tags: normalizeTags(task.tags),
     ...dueFields,
-    // Missing → 15, null/'' → 0 (Number(null) === 0 is finite). Preserved
-    // quirk. Magnitudes clamp to ±7 days: a hostile 1e15 offset would
-    // otherwise fire a reminder immediately for a far-future task, and
-    // a sub-minute repeat would spin the reminder engine.
-    reminderOffset: Number.isFinite(Number(task.reminderOffset))
-      ? Math.min(10080, Math.max(-10080, Number(task.reminderOffset)))
-      : 15,
-    reminderRepeat: Number.isFinite(Number(task.reminderRepeat))
-      ? Number(task.reminderRepeat) > 0
-        ? Math.min(10080, Math.max(1, Number(task.reminderRepeat)))
-        : Number(task.reminderRepeat)
-      : -1,
+    // Missing → 15, null → 0 (Number(null) === 0 is finite, preserved
+    // quirk), but ''/blank → off (-1): an empty field is "no reminder",
+    // not "remind at the due instant". Magnitudes clamp to ±7 days: a
+    // hostile 1e15 offset would otherwise fire a reminder immediately
+    // for a far-future task, and a sub-minute repeat would spin the
+    // reminder engine.
+    reminderOffset: isBlankReminder(task.reminderOffset)
+      ? -1
+      : Number.isFinite(Number(task.reminderOffset))
+        ? Math.min(10080, Math.max(-10080, Number(task.reminderOffset)))
+        : 15,
+    reminderRepeat: isBlankReminder(task.reminderRepeat)
+      ? -1
+      : Number.isFinite(Number(task.reminderRepeat))
+        ? Number(task.reminderRepeat) > 0
+          ? Math.min(10080, Math.max(1, Number(task.reminderRepeat)))
+          : Number(task.reminderRepeat)
+        : -1,
     repeatType,
     repeatInterval: normalizeRepeatInterval(repeatType, task.repeatInterval),
     // Import substitutes [1] unconditionally (load uses the due weekday).

@@ -4,6 +4,7 @@ import { clampTaskOrder, getRepeatDeletionUpdates, ORDER_STEP } from '../data/no
 import { parseQuickAddInput } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import {
+  blockedRevivalIds,
   findExistingRepeatSuccessor,
   hasRepeat,
   setCompleted,
@@ -191,6 +192,23 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
     );
   }
   const completeManyImpl = async (ids: number[], completed: boolean) => {
+    if (!completed) {
+      // Reviving a dead occurrence while its series already has a
+      // live one would fork the series; block those ids (toast),
+      // revive the rest.
+      const candidates = get().tasks
+        .filter((t) => ids.includes(t.id) && t.completed && !t.archived)
+        .map((t) => t.id);
+      const blocked = new Set(blockedRevivalIds(get().tasks, candidates));
+      if (blocked.size > 0) {
+        ids = ids.filter((id) => !blocked.has(id));
+        if (ids.length === 0) {
+          showToast(s().repeatAlreadyScheduled, { tone: 'error' });
+          return;
+        }
+        showToast(s().repeatAlreadyScheduled, { tone: 'error' });
+      }
+    }
     let next: Task[];
     let successors: Task[];
     try {
@@ -236,6 +254,20 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
     await commitImpl(next, { toast });
   }
   const archiveManyImpl = async (ids: number[], archived: boolean) => {
+    if (!archived) {
+      // Unarchiving a dead occurrence while its series already has a
+      // live one would fork the series; block those ids (toast),
+      // restore the rest.
+      const candidates = get().tasks
+        .filter((t) => ids.includes(t.id) && t.archived && !t.completed)
+        .map((t) => t.id);
+      const blocked = new Set(blockedRevivalIds(get().tasks, candidates));
+      if (blocked.size > 0) {
+        ids = ids.filter((id) => !blocked.has(id));
+        showToast(s().repeatAlreadyScheduled, { tone: 'error' });
+        if (ids.length === 0) return;
+      }
+    }
     const idSet = new Set(ids);
     const now = new Date().toISOString();
     await commitImpl(

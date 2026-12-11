@@ -45,6 +45,12 @@ function asFiniteNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+/** Blank reminder string = off (-1), matching load/import normalize. */
+function asReminderNumber(value: unknown, fallback: number): number {
+  if (typeof value === 'string' && value.trim() === '') return -1;
+  return asFiniteNumber(value, fallback);
+}
+
 function asSubtasks(value: unknown): Subtask[] {
   if (!Array.isArray(value)) return [];
   const out: Subtask[] = [];
@@ -98,8 +104,8 @@ export function parseStoredDraft(raw: string | null): Draft | null {
     hasDue: Boolean(record.hasDue),
     dueDate: asString(record.dueDate),
     dueTime: asString(record.dueTime, '23:59') || '23:59',
-    reminderOffset: asFiniteNumber(record.reminderOffset, 15),
-    reminderRepeat: asFiniteNumber(record.reminderRepeat, -1),
+    reminderOffset: asReminderNumber(record.reminderOffset, 15),
+    reminderRepeat: asReminderNumber(record.reminderRepeat, -1),
     reminderSound: record.reminderSound === true,
     reminderVibration: record.reminderVibration === true,
     repeatType: (REPEAT_TYPES.has(record.repeatType as string)

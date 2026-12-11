@@ -149,6 +149,99 @@ export function findExistingRepeatSuccessor(
 }
 
 /**
+ * One live occurrence per repeat series. Reviving a dead occurrence
+ * (uncomplete / unarchive) while another occurrence of the same
+ * series is already live would fork the series into two live tasks
+ * that each spawn their own successor — so the revival is blocked
+ * (the caller toasts and changes nothing) rather than archiving the
+ * live successor out from under the user; toggling a predecessor
+ * off and back on must keep its existing successor. Lineage is
+ * followed through next/created-from links and the shared repeat
+ * root, so a live predecessor counts too, not only a live successor.
+ * When several occurrences are revived at once with no live one
+ * present, the earliest-due revival wins and the rest are blocked.
+ * Returns the subset of `revivedIds` that must not be revived.
+ */
+export function blockedRevivalIds(
+  tasks: readonly Task[],
+  revivedIds: readonly number[],
+): number[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const revived = revivedIds
+    .map((id) => byId.get(id))
+    .filter((task): task is Task => Boolean(task && !isLive(task)))
+    .sort(
+      (a, b) =>
+        (a.dueLocalDate ?? '').localeCompare(b.dueLocalDate ?? '') ||
+        a.order - b.order,
+    );
+  if (revived.length === 0) return [];
+
+  // Undirected lineage graph: explicit links plus shared-root groups
+  // (root's own key is its id; descendants carry it as repeatSourceId).
+  const neighbours = new Map<number, Set<number>>(
+    tasks.map((task) => [task.id, new Set()]),
+  );
+  const link = (a: number | null, b: number | null) => {
+    if (a === null || b === null || a === b) return;
+    if (!neighbours.has(a) || !neighbours.has(b)) return;
+    neighbours.get(a)?.add(b);
+    neighbours.get(b)?.add(a);
+  };
+  const byRoot = new Map<number, number[]>();
+  for (const task of tasks) {
+    link(task.id, task.nextRepeatTaskId);
+    link(task.repeatCreatedFrom, task.id);
+    const root = task.repeatSourceId ?? task.id;
+    const group = byRoot.get(root) ?? [];
+    group.push(task.id);
+    byRoot.set(root, group);
+  }
+  for (const group of byRoot.values()) {
+    for (let i = 1; i < group.length; i++) link(group[0] as number, group[i] as number);
+  }
+
+  const componentOf = (start: number): number[] => {
+    const component: number[] = [];
+    const seen = new Set([start]);
+    const queue = [start];
+    for (let head = 0; head < queue.length; head++) {
+      const id = queue[head] as number;
+      component.push(id);
+      for (const next of neighbours.get(id) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return component;
+  };
+
+  const revivedSet = new Set(revived.map((task) => task.id));
+  const allowedComponents = new Set<number>();
+  const blocked: number[] = [];
+  for (const task of revived) {
+    const component = componentOf(task.id);
+    if (component.length < 2) continue;
+    const hasLiveOther = component.some((id) => {
+      if (id === task.id || revivedSet.has(id)) return false;
+      const other = byId.get(id);
+      return Boolean(other && isLive(other));
+    });
+    // One revival per component per batch: a second revived
+    // occurrence in the same series would fork it just the same.
+    const componentKey = component.reduce((m, id) => Math.min(m, id), component[0] as number);
+    if (hasLiveOther || allowedComponents.has(componentKey)) {
+      blocked.push(task.id);
+    } else {
+      allowedComponents.add(componentKey);
+    }
+  }
+  return blocked;
+}
+
+/**
  * focusDate is a device-local date, while dueLocalDate is wall time in
  * the task's due zone; convert through the due instant so a successor
  * lands on the desk on the device-local day it is due.

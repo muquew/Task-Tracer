@@ -97,6 +97,21 @@ describe('normalizeLoadedTasks (§2.8)', () => {
     expect(tasks[2]?.name).toBe('42');
   });
 
+  it("blank reminder strings are off; absent reminderRepeat stays absent", () => {
+    const blank = canonicalTask({ id: 1, reminderOffset: '', reminderRepeat: '  ' });
+    const absent = canonicalTask({ id: 2 });
+    delete absent.reminderOffset;
+    delete absent.reminderRepeat;
+    const { tasks, changed } = normalizeLoadedTasks([blank, absent], opts);
+    expect(tasks[0]?.reminderOffset).toBe(-1);
+    expect(tasks[0]?.reminderRepeat).toBe(-1);
+    expect(tasks[1] && 'reminderOffset' in tasks[1]).toBe(false);
+    expect(tasks[1] && 'reminderRepeat' in tasks[1]).toBe(false);
+    expect(changed).toBe(true); // only the blank record needed repair
+    // Absent-only record round-trips with no write-back.
+    expect(normalizeLoadedTasks([absent], opts).changed).toBe(false);
+  });
+
   it('clamps load reminder magnitudes like import', () => {
     const { tasks } = normalizeLoadedTasks(
       [
@@ -322,14 +337,16 @@ describe('normalizeImportedTasks (§6.3)', () => {
     expect(task?.subtasks).toEqual([{ id: 2, text: 'keep', completed: true }]);
   });
 
-  it('reminder defaults: missing → 15 / -1, null → 0 / 0', () => {
+  it('reminder defaults: missing → 15 / -1, null → 0 / 0, blank → off', () => {
     const missing = canonicalTask({ id: 1 });
     delete missing.reminderOffset;
     delete missing.reminderRepeat;
     const nulled = canonicalTask({ id: 2, reminderOffset: null, reminderRepeat: null });
-    const [a, b] = normalizeImportedTasks([missing, nulled], opts);
+    const blank = canonicalTask({ id: 3, reminderOffset: '', reminderRepeat: ' ' });
+    const [a, b, c] = normalizeImportedTasks([missing, nulled, blank], opts);
     expect([a?.reminderOffset, a?.reminderRepeat]).toEqual([15, -1]);
     expect([b?.reminderOffset, b?.reminderRepeat]).toEqual([0, 0]);
+    expect([c?.reminderOffset, c?.reminderRepeat]).toEqual([-1, -1]);
   });
 
   it('empty name gets fallback; description untrimmed; order null → 0, missing → step', () => {

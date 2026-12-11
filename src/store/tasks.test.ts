@@ -280,6 +280,57 @@ describe('recurrence chain repair (blocker 4)', () => {
     const { useToastStore } = await import('./toast');
     expect(useToastStore.getState().toast?.message).toMatch(/later task already exists|已有后续/);
   });
+
+  it('uncompleting a dead occurrence with a live successor is blocked (no fork)', async () => {
+    const useTaskStore = await freshStore();
+    const [a, b] = chain();
+    await useTaskStore.getState().commit([a as Task, b as Task]);
+    await useTaskStore.getState().toggleComplete(2); // complete B → spawns C
+    let tasks = useTaskStore.getState().tasks;
+    const spawned = tasks.find((t) => t.id !== 1 && t.id !== 2) as Task;
+    expect(spawned).toBeTruthy();
+    expect(tasks.filter((t) => !t.completed && !t.archived).map((t) => t.id))
+      .toEqual([spawned.id]);
+    const revisionBefore = useTaskStore.getState().revision;
+    await useTaskStore.getState().toggleComplete(2); // uncomplete B: blocked
+    tasks = useTaskStore.getState().tasks;
+    expect(useTaskStore.getState().revision).toBe(revisionBefore);
+    expect(tasks.find((t) => t.id === 2)?.completed).toBe(true);
+    expect(tasks.filter((t) => !t.completed && !t.archived).map((t) => t.id))
+      .toEqual([spawned.id]);
+    const { useToastStore } = await import('./toast');
+    expect(useToastStore.getState().toast?.message)
+      .toMatch(/later task already exists|已有后续/);
+    // Archiving the successor first makes the revival legal again.
+    await useTaskStore.getState().archiveMany([spawned.id], true);
+    await useTaskStore.getState().toggleComplete(2);
+    tasks = useTaskStore.getState().tasks;
+    expect(tasks.filter((t) => !t.completed && !t.archived).map((t) => t.id)).toEqual([2]);
+  });
+
+  it('unarchiving a dead occurrence with a live successor is blocked (no fork)', async () => {
+    const useTaskStore = await freshStore();
+    const [a, b] = chain();
+    await useTaskStore.getState().commit([a as Task, b as Task]);
+    await useTaskStore.getState().archiveMany([2], true); // archive B
+    await useTaskStore.getState().toggleComplete(1); // reopen A (no live successor yet)
+    await useTaskStore.getState().toggleComplete(1); // re-complete A → spawns past B
+    let tasks = useTaskStore.getState().tasks;
+    const spawned = tasks.find((t) => t.id !== 1 && t.id !== 2) as Task;
+    expect(spawned).toBeTruthy();
+    expect(tasks.filter((t) => !t.completed && !t.archived).map((t) => t.id))
+      .toEqual([spawned.id]);
+    const revisionBefore = useTaskStore.getState().revision;
+    await useTaskStore.getState().archiveMany([2], false); // unarchive B: blocked
+    tasks = useTaskStore.getState().tasks;
+    expect(useTaskStore.getState().revision).toBe(revisionBefore);
+    expect(tasks.find((t) => t.id === 2)?.archived).toBe(true);
+    expect(tasks.filter((t) => !t.completed && !t.archived).map((t) => t.id))
+      .toEqual([spawned.id]);
+    const { useToastStore } = await import('./toast');
+    expect(useToastStore.getState().toast?.message)
+      .toMatch(/later task already exists|已有后续/);
+  });
 });
 
 /** Device-local YYYY-MM-DD offset from today (the store's clock). */
