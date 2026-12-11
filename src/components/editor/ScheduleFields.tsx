@@ -122,6 +122,37 @@ export function ScheduleFields({
             />
           </div>
         </div>
+        {/* Per-task sound/vibration opt-in (decision 5): quiet by
+            default; the Settings toggles cover all tasks instead. */}
+        <div className={styles.toggleRow}>
+          <span>{s.taskSound}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.reminderSound}
+            aria-label={s.taskSound}
+            disabled={draft.reminderOffset === -1}
+            className={`${styles.switch} ${draft.reminderSound ? styles.switchOn : ''}`}
+            onClick={() => set({ reminderSound: !draft.reminderSound })}
+          >
+            <i />
+          </button>
+        </div>
+        <div className={styles.toggleRow}>
+          <span>{s.taskVibration}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.reminderVibration}
+            aria-label={s.taskVibration}
+            disabled={draft.reminderOffset === -1}
+            className={`${styles.switch} ${draft.reminderVibration ? styles.switchOn : ''}`}
+            onClick={() => set({ reminderVibration: !draft.reminderVibration })}
+          >
+            <i />
+          </button>
+        </div>
+        <p className={styles.alertHint}>{s.taskAlertHint}</p>
         {draft.repeatType === 'weekly-days' && (
           <div className={styles.weekdays} role="group" aria-label={s.repeatWeeklyDays}>
             {[1, 2, 3, 4, 5, 6, 0].map((day) => {

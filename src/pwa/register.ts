@@ -264,7 +264,11 @@ function watchInstalling(worker: ServiceWorker): void {
   });
 }
 
-/** ?task=<id> (notificationclick openWindow fallback): open the editor. */
+/**
+ * ?task=<id> (notificationclick openWindow fallback, single pending
+ * notification): open Focus for that task on Today (decision 8).
+ * The worker sends multi-pending clicks to plain ./index.html.
+ */
 function handleTaskParam(): void {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('task');
@@ -279,8 +283,11 @@ function handleTaskParam(): void {
   const taskId = Number(raw);
   if (!Number.isInteger(taskId)) return;
   const open = () => {
-    if (useTaskStore.getState().tasks.some((task) => task.id === taskId)) {
-      useUiStore.getState().openEditor(taskId);
+    const task = useTaskStore.getState().tasks.find((t) => t.id === taskId);
+    if (task && !task.completed && !task.archived) {
+      const ui = useUiStore.getState();
+      ui.navigate({ kind: 'today' });
+      ui.setFocusTask(taskId);
     }
   };
   const initialStatus = useTaskStore.getState().status;

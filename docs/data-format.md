@@ -12,14 +12,14 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 
 ## Task 记录
 
-字段集见 `src/domain/types.ts`（29 字段 + 2 个可选字段）。
+字段集见 `src/domain/types.ts`（29 字段 + 可选字段）。
 
 - 项目是名称字符串（空串 = 未分配），无项目实体；标签是字符串数组。
 - 截止以本地墙钟为准：`dueLocalDate` / `dueLocalTime` / `dueTimeZone` 为源，`dueAt` / `dueDate` 为精确时刻镜像；DST 不存在/重复墙钟有确定性处理。
 - 重复字段含 `repeatType`、`repeatInterval`（1–365 天）、`repeatWeekdays`、`repeatPaused` 与链字段；完成时从上次保存的本地日期时间推进。月重复锚点 `repeatAnchorDay`（1–31，缺席时由截止日推导）使短月钳制后回到锚点日；改截止日或重复类型时重新锚定。
-- 提醒字段含 `reminderOffset`（截止前分钟，-1 = 关）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`、`reminderRepeatCount`（缺席 = 0）。重复提醒上限 10 次且不晚于截止后 24 小时；snooze 重置计数。
+- 提醒字段含 `reminderOffset`（截止前分钟，-1 = 关；带截止的新任务默认 15）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`、`reminderRepeatCount`（缺席 = 0），以及单任务声音/振动 opt-in `reminderSound` / `reminderVibration`（仅存 `true`，缺席 = 关；全局开关在 localStorage，默认关、仅显式存为 `true` 才开）。重复提醒上限 10 次且不晚于截止后 24 小时；snooze 重置计数，并把计划 `focusDate` 推迟到 snooze 目标的本地日期。
 - 今日计划为设备本地日期 `focusDate`；完成/归档各有布尔与时间戳。
-- 未知字段原样 round-trip。两个可选字段缺席时不写出；5.3.0 读取时忽略它们，任务本身不受影响。
+- 未知字段原样 round-trip。可选字段缺席时不写出；5.3.0 读取时忽略它们，任务本身不受影响。
 
 ## 任务备份（格式 2.4）
 

@@ -38,6 +38,43 @@ test.describe('settings', () => {
     await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
   });
 
+  // Decision 5: sound/vibration are off by default (fresh profile),
+  // labelled as all-tasks; an explicit on persists across reload.
+  test('reminder sound/vibration default off, explicit on persists', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '体验' }).click();
+    const sound = page.getByRole('switch', { name: '提醒声音（所有任务）' });
+    const vibration = page.getByRole('switch', { name: '提醒振动（所有任务）' });
+    await expect(sound).toHaveAttribute('aria-checked', 'false');
+    await expect(vibration).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(/默认关闭/).first()).toBeVisible();
+
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await goSettings(page);
+    await page.getByRole('tab', { name: '体验' }).click();
+    await expect(page.getByRole('switch', { name: '提醒声音（所有任务）' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(page.getByRole('switch', { name: '提醒振动（所有任务）' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  test('help explains the quiet desk and reminder defaults', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '帮助' }).click();
+    await expect(page.getByText(/提前 15 分钟提醒/)).toBeVisible();
+    await expect(page.getByText(/推迟提醒也会把计划推迟/)).toBeVisible();
+    await expect(page.getByText(/回顾简报/)).toBeVisible();
+  });
+
   // Regression: the diagnostics user-agent (long, unbroken) widened
   // the settings grid past the viewport. It now wraps in full inside
   // its row: complete text visible, no sideways scroll.

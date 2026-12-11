@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { capture, goLibrary, gotoApp, main, taskRow } from './helpers';
+import { capture, goLibrary, goToday, gotoApp, main, taskRow } from './helpers';
 
 /**
  * Audit P3 keyboard contracts (behavior suite, chromium + others):
@@ -17,7 +17,15 @@ test.describe('a11y keyboard (audit P3)', () => {
       'Rail "next up" (the Focus entry) is desktop-only',
     );
     await gotoApp(page);
+    // Decisions 1/2: a tomorrow capture waits in the library and the
+    // rail only speaks about today's desk — pick it for today first.
     await capture(page, '明天 10:00 专注键盘任务E2E');
+    await goLibrary(page);
+    await taskRow(page, '专注键盘任务E2E')
+      .getByRole('button', { name: '更多操作' })
+      .click();
+    await page.getByRole('menuitem', { name: /加入今日计划/ }).click();
+    await goToday(page);
     const opener = page.getByRole('button', { name: '开始专注' });
     await expect(opener).toBeVisible();
     await opener.focus();
@@ -30,7 +38,7 @@ test.describe('a11y keyboard (audit P3)', () => {
     // Tab cycles exit → complete → postpone → exit, never escaping.
     const exit = dialog.getByRole('button', { name: '退出专注' });
     const done = dialog.getByRole('button', { name: '完成', exact: true });
-    const snooze = dialog.getByRole('button', { name: '推迟 1 小时', exact: true });
+    const snooze = dialog.getByRole('button', { name: '推迟提醒与计划 1 小时', exact: true });
     await page.keyboard.press('Tab');
     await expect(exit).toBeFocused();
     await page.keyboard.press('Tab');

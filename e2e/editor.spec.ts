@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   capture,
   captureInput,
+  goLibrary,
   gotoApp,
   openEditor,
   taskRow,
@@ -77,5 +78,30 @@ test.describe('editor', () => {
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(taskRow(page, '载入后保存E2E')).toBeVisible();
+  });
+
+  // Decision 5: per-task sound/vibration opt-in in the editor,
+  // off by default, persisted on the task.
+  test('per-task reminder sound opt-in persists, vibration stays off', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '明天 10:00 声音任务E2E');
+    await goLibrary(page);
+    const dialog = await openEditor(page, '声音任务E2E');
+    const sound = dialog.getByRole('switch', { name: '此任务的提醒声音' });
+    const vibration = dialog.getByRole('switch', { name: '此任务的提醒振动' });
+    await expect(sound).toHaveAttribute('aria-checked', 'false');
+    await expect(vibration).toHaveAttribute('aria-checked', 'false');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-checked', 'true');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    const reopened = await openEditor(page, '声音任务E2E');
+    await expect(
+      reopened.getByRole('switch', { name: '此任务的提醒声音' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(
+      reopened.getByRole('switch', { name: '此任务的提醒振动' }),
+    ).toHaveAttribute('aria-checked', 'false');
   });
 });

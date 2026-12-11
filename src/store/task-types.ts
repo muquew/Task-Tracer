@@ -21,6 +21,9 @@ export interface NewTaskFields {
   dueLocalTime?: string | null;
   reminderOffset?: number;
   reminderRepeat?: number;
+  /** Per-task sound/vibration opt-in; only true is stored. */
+  reminderSound?: boolean;
+  reminderVibration?: boolean;
   repeatType?: Task['repeatType'];
   repeatInterval?: number;
   repeatWeekdays?: number[];

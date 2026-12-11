@@ -2,6 +2,24 @@
 
 All notable changes to Task Tracer are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/); versions match `package.json` and the portable ZIP names on the [releases page](https://github.com/muquew/Task-Tracer/releases).
 
+## Unreleased
+
+Today is the desk, the library is the warehouse — and the warehouse does not disturb you. Eleven planning-semantics decisions, no version bump yet:
+
+- Future-dated capture on Today (including `?add=` / share) is planned for that date in the library with an undo toast, instead of landing on today's desk; no-date, today and past-dated captures stay on the desk.
+- The rail's next deadline and overdue list cover only today-planned tasks, with honest labels and a quiet empty state; warehouse deadlines stay in the library.
+- Tomorrow preview and week stats moved out of Today's main flow into a review brief that is collapsed by default.
+- Unfinished tasks from an earlier plan return to the library on a new day (one-time note; due dates and history kept).
+- Deadline reminders still default to 15 minutes before due, but sound and vibration are now off by default — an explicitly stored on-setting is respected, and each task can opt in individually in its editor.
+- The sidebar keeps only the today count; other counts no longer nag from the chrome.
+- Example tasks seed one on today's desk and the rest in the library, teaching the pick flow.
+- Clicking a reminder notification opens Focus for that task (Today when several notifications are pending), and snoozing postpones the plan too — `focusDate` moves to the snoozed day, and every snooze label says “Snooze reminder & plan”.
+- A recurring task's next occurrence (including skips) is auto-planned on its due date.
+- Batch-adding to today beyond 8 planned tasks adds a gentle “today is getting full” hint; it never blocks.
+- The library calendar shows planned days with a hollow-ring marker distinct from the due dot, with a bilingual legend; the day filter matches due-or-planned.
+
+Same database and backup format; the per-task sound/vibration opt-ins are optional fields, absent when off, ignored by older builds.
+
 ## 6.2.0 — 2026-12-11
 
 A full-repository audit round: every finding fixed, no new features.

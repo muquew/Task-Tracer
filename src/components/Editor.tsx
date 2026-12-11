@@ -157,6 +157,9 @@ export function Editor() {
         dueLocalTime: draft.hasDue ? draft.dueTime : null,
         reminderOffset: draft.hasDue ? draft.reminderOffset : -1,
         reminderRepeat: draft.hasDue && draft.reminderOffset !== -1 ? draft.reminderRepeat : -1,
+        reminderSound: draft.hasDue && draft.reminderOffset !== -1 && draft.reminderSound,
+        reminderVibration:
+          draft.hasDue && draft.reminderOffset !== -1 && draft.reminderVibration,
         repeatType: draft.hasDue ? draft.repeatType : 'none',
         repeatInterval: draft.repeatInterval,
         repeatWeekdays: draft.repeatWeekdays,
@@ -185,6 +188,15 @@ export function Editor() {
         ...due,
         reminderOffset: draft.hasDue ? draft.reminderOffset : -1,
         reminderRepeat: draft.hasDue && draft.reminderOffset !== -1 ? draft.reminderRepeat : -1,
+        // Only true is stored; undefined clears the opt-in.
+        reminderSound:
+          draft.hasDue && draft.reminderOffset !== -1 && draft.reminderSound
+            ? true
+            : undefined,
+        reminderVibration:
+          draft.hasDue && draft.reminderOffset !== -1 && draft.reminderVibration
+            ? true
+            : undefined,
         repeatType: draft.hasDue ? draft.repeatType : 'none',
         repeatInterval: draft.repeatInterval,
         repeatWeekdays: draft.repeatWeekdays,

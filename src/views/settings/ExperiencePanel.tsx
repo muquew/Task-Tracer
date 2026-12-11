@@ -23,7 +23,10 @@ export function ExperiencePanel({ ctx }: { ctx: SettingsState }) {
         />
       </div>
       <div className={styles.row}>
-        <span>{s.sound}</span>
+        <span>
+          {s.sound}
+          <small>{s.soundHint}</small>
+        </span>
         <Switch
           checked={reminderSound}
           label={s.sound}
@@ -31,7 +34,10 @@ export function ExperiencePanel({ ctx }: { ctx: SettingsState }) {
         />
       </div>
       <div className={styles.row}>
-        <span>{s.vibration}</span>
+        <span>
+          {s.vibration}
+          <small>{s.vibrationHint}</small>
+        </span>
         <Switch
           checked={reminderVibration}
           label={s.vibration}

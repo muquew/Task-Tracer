@@ -135,8 +135,13 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       project: fields.project ?? '',
       tags: fields.tags ?? [],
       ...due,
+      // Decision 5: a dated task still gets the 15-minute deadline
+      // reminder by default; sound/vibration stay off unless the
+      // task explicitly opts in (absent field = off).
       reminderOffset: fields.reminderOffset ?? (fields.dueLocalDate ? 15 : -1),
       reminderRepeat: fields.reminderRepeat ?? -1,
+      ...(fields.reminderSound === true ? { reminderSound: true } : {}),
+      ...(fields.reminderVibration === true ? { reminderVibration: true } : {}),
       repeatType: fields.repeatType ?? 'none',
       repeatInterval: fields.repeatInterval ?? 1,
       repeatWeekdays: fields.repeatWeekdays ?? [],
@@ -327,10 +332,16 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
         Date.now(),
         task.snoozedUntil ? Date.parse(task.snoozedUntil) : 0,
       );
+      const target = new Date(base + minutes * 60_000);
+      // Decision 8: snoozing postpones the plan too — focusDate
+      // moves to the snooze target's local date, so a task snoozed
+      // past midnight leaves today's desk and is planned for the
+      // day it will remind again. Labels say so everywhere.
       await updateTaskImpl(
         id,
         {
-          snoozedUntil: new Date(base + minutes * 60_000).toISOString(),
+          snoozedUntil: target.toISOString(),
+          focusDate: localDateKey(target),
           reminderRepeatCount: undefined,
         },
         minutes === 60 ? s().snoozedToast : `${s().snooze} · ${minutes} ${s().minutes}`,

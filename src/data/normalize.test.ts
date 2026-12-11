@@ -224,6 +224,37 @@ describe('optional 6.0.0 fields (repeatAnchorDay / reminderRepeatCount)', () => 
   });
 });
 
+describe('per-task reminder sound/vibration opt-in (decision 5)', () => {
+  it('load keeps only literal true; false/invalid drop to absent', () => {
+    const { tasks } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, reminderSound: true, reminderVibration: true }),
+        canonicalTask({ id: 2, reminderSound: false, reminderVibration: 'yes' }),
+        canonicalTask({ id: 3 }),
+      ],
+      opts,
+    );
+    expect(tasks[0]?.reminderSound).toBe(true);
+    expect(tasks[0]?.reminderVibration).toBe(true);
+    expect(tasks[1] && 'reminderSound' in tasks[1]).toBe(false);
+    expect(tasks[1] && 'reminderVibration' in tasks[1]).toBe(false);
+    expect(tasks[2] && 'reminderSound' in tasks[2]).toBe(false);
+  });
+
+  it('import whitelists true opt-ins and drops everything else', () => {
+    const [on, off] = normalizeImportedTasks(
+      [
+        canonicalTask({ id: 1, reminderSound: true, reminderVibration: 1 }),
+        canonicalTask({ id: 2, reminderSound: false }),
+      ],
+      opts,
+    );
+    expect(on?.reminderSound).toBe(true);
+    expect(on && 'reminderVibration' in on).toBe(false);
+    expect(off && 'reminderSound' in off).toBe(false);
+  });
+});
+
 describe('normalizeImportedTasks (§6.3)', () => {
   it('whitelists to exactly 29 fields, dropping unknown fields', () => {
     const [task] = normalizeImportedTasks(

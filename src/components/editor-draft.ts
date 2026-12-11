@@ -15,6 +15,9 @@ export interface Draft {
   dueTime: string;
   reminderOffset: number;
   reminderRepeat: number;
+  /** Per-task sound/vibration opt-in (decision 5), default off. */
+  reminderSound: boolean;
+  reminderVibration: boolean;
   repeatType: RepeatType;
   repeatInterval: number;
   repeatWeekdays: number[];
@@ -97,6 +100,8 @@ export function parseStoredDraft(raw: string | null): Draft | null {
     dueTime: asString(record.dueTime, '23:59') || '23:59',
     reminderOffset: asFiniteNumber(record.reminderOffset, 15),
     reminderRepeat: asFiniteNumber(record.reminderRepeat, -1),
+    reminderSound: record.reminderSound === true,
+    reminderVibration: record.reminderVibration === true,
     repeatType: (REPEAT_TYPES.has(record.repeatType as string)
       ? record.repeatType
       : 'none') as RepeatType,

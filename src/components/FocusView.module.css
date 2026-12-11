@@ -78,6 +78,7 @@
 .actions {
   margin-top: 38px;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: center;
 }

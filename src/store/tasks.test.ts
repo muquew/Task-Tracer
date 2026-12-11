@@ -16,12 +16,12 @@ function makeTask(id: number, overrides: Record<string, unknown> = {}): Task {
 }
 
 /** Fresh store module + fresh IndexedDB + download capture, loaded & ready. */
-async function freshStore() {
+async function freshStore(presetStorage: Record<string, string> = {}) {
   vi.resetModules();
   downloads = [];
   globalThis.indexedDB = new IDBFactory();
   vi.stubGlobal('window', { setTimeout, clearTimeout });
-  const storage = new Map<string, string>();
+  const storage = new Map<string, string>(Object.entries(presetStorage));
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
@@ -411,5 +411,81 @@ describe('example tasks (decision 7)', () => {
     // Second call is a no-op (non-empty store).
     expect(await useTaskStore.getState().addExampleTasks()).toBe(false);
     expect(useTaskStore.getState().tasks).toHaveLength(3);
+  });
+});
+
+describe('reminder sound/vibration defaults (decision 5)', () => {
+  it('fresh store is quiet; dated task still defaults to 15-min reminder', async () => {
+    const useTaskStore = await freshStore();
+    expect(useTaskStore.getState().reminderSound).toBe(false);
+    expect(useTaskStore.getState().reminderVibration).toBe(false);
+    const created = await useTaskStore.getState().createTask({
+      name: 'Dated',
+      dueLocalDate: localKey(1),
+      dueLocalTime: '10:00',
+    });
+    expect(created?.reminderOffset).toBe(15);
+    expect(created && 'reminderSound' in created).toBe(false);
+    expect(created && 'reminderVibration' in created).toBe(false);
+  });
+
+  it('explicitly stored global on is respected; stored off stays off', async () => {
+    const on = await freshStore({ reminderSound: 'true', reminderVibration: 'true' });
+    expect(on.getState().reminderSound).toBe(true);
+    expect(on.getState().reminderVibration).toBe(true);
+    const off = await freshStore({ reminderSound: 'false', reminderVibration: 'false' });
+    expect(off.getState().reminderSound).toBe(false);
+    expect(off.getState().reminderVibration).toBe(false);
+  });
+
+  it('per-task opt-in is stored only when true', async () => {
+    const useTaskStore = await freshStore();
+    const created = await useTaskStore.getState().createTask({
+      name: 'Loud',
+      dueLocalDate: localKey(1),
+      dueLocalTime: '10:00',
+      reminderSound: true,
+      reminderVibration: false,
+    });
+    expect(created?.reminderSound).toBe(true);
+    expect(created && 'reminderVibration' in created).toBe(false);
+  });
+});
+
+describe('snooze postpones reminder and plan (decision 8)', () => {
+  const localDateOf = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  it('focusDate moves to the snooze target local date, toast says so', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([
+      makeTask(1, { focusDate: localKey(0) }),
+      makeTask(2, { focusDate: null }),
+    ]);
+    // 25 hours always lands on a later local date than today.
+    await useTaskStore.getState().snooze(1, 25 * 60);
+    const snoozed = useTaskStore.getState().tasks.find((task) => task.id === 1);
+    expect(snoozed?.snoozedUntil).toBeTruthy();
+    expect(snoozed?.focusDate).toBe(localDateOf(snoozed?.snoozedUntil as string));
+    expect(snoozed?.focusDate).not.toBe(localKey(0)); // off today's desk
+    const { useToastStore } = await import('./toast');
+    expect(useToastStore.getState().toast?.message).toMatch(/Snooze reminder & plan|推迟提醒与计划/);
+
+    await useTaskStore.getState().snooze(2, 10);
+    const unplanned = useTaskStore.getState().tasks.find((task) => task.id === 2);
+    expect(unplanned?.focusDate).toBe(localDateOf(unplanned?.snoozedUntil as string));
+  });
+
+  it('undo restores the pre-snooze plan', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1, { focusDate: localKey(0) })]);
+    await useTaskStore.getState().snooze(1, 25 * 60);
+    expect(useTaskStore.getState().tasks[0]?.focusDate).not.toBe(localKey(0));
+    await useTaskStore.getState().undo();
+    expect(useTaskStore.getState().tasks[0]?.focusDate).toBe(localKey(0));
+    expect(useTaskStore.getState().tasks[0]?.snoozedUntil).toBeNull();
   });
 });

@@ -17,6 +17,14 @@ import type { Task } from './types';
  *   even if the ordinary trigger is still in the future (menu snooze).
  *   A snooze delivery resets the repeat budget: the user asked for it.
  * - one-time reminders dedupe through persisted lastReminderAt.
+ * - deadline reminders still default to 15 minutes before due
+ *   (task creation), but sound/vibration are quiet by default
+ *   (decision 5): the global toggles count only when explicitly
+ *   stored on, and a task may opt in individually in the editor.
+ * - clicking a reminder notification opens Focus for that task;
+ *   with other notifications still pending it opens Today instead
+ *   of guessing which one matters (decision 8). Snoozing moves
+ *   the plan (focusDate) to the snooze target's local date.
  */
 
 /** Repeat deliveries allowed after the first reminder. */
@@ -144,4 +152,48 @@ export function nextReminderWakeAt(tasks: readonly Task[], now: number): number 
     if (next === null || at < next) next = at;
   }
   return next;
+}
+
+/**
+ * Global sound/vibration preference (decision 5): default OFF.
+ * Only an explicitly stored 'true' counts as on — a missing key
+ * (new user, or an existing user who never touched the toggle,
+ * whose old default was on) and any other value read as off.
+ * An explicit stored 'false' stays off, as before.
+ */
+export function storedReminderAlertEnabled(raw: string | null): boolean {
+  return raw === 'true';
+}
+
+/**
+ * Whether one delivery makes noise / vibrates: the global toggle
+ * (all tasks) OR this task's own editor opt-in. Both default off,
+ * so a fresh setup is silent until the user asks otherwise.
+ */
+export function reminderAlertEnabled(
+  globalEnabled: boolean,
+  taskOptIn: boolean | undefined,
+): boolean {
+  return globalEnabled || taskOptIn === true;
+}
+
+export type NotificationClickDestination =
+  | { kind: 'focus'; taskId: number }
+  | { kind: 'today' };
+
+/**
+ * Where a reminder-notification click lands (decision 8): Focus
+ * for that task when it is the only pending notification and the
+ * task is still active; Today when other notifications are also
+ * pending (don't guess), or the task is gone/completed/archived.
+ * `otherPendingCount` excludes the clicked notification itself.
+ */
+export function notificationClickDestination(
+  task: Task | undefined,
+  otherPendingCount: number,
+): NotificationClickDestination {
+  if (!task || task.completed || task.archived || otherPendingCount > 0) {
+    return { kind: 'today' };
+  }
+  return { kind: 'focus', taskId: task.id };
 }

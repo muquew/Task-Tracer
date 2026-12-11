@@ -3,6 +3,9 @@ import type { Task } from './types';
 import {
   dueReminders,
   nextReminderAt,
+  notificationClickDestination,
+  reminderAlertEnabled,
+  storedReminderAlertEnabled,
   nextReminderWakeAt,
   reminderKey,
   reminderRepeatCountAfterDelivery,
@@ -166,6 +169,46 @@ describe('reminder engine', () => {
     ];
     expect(nextReminderWakeAt(tasks, NOW)).toBe(Date.parse('2026-12-11T05:30:00.000Z'));
     expect(reminderKey(tasks[4] as Task)).toContain('5|2026-12-11T06:00:00.000Z|15|-1');
+  });
+});
+
+describe('reminder sound/vibration defaults (decision 5)', () => {
+  it('global toggle is off unless explicitly stored on', () => {
+    expect(storedReminderAlertEnabled(null)).toBe(false);
+    expect(storedReminderAlertEnabled('false')).toBe(false);
+    expect(storedReminderAlertEnabled('true')).toBe(true);
+    expect(storedReminderAlertEnabled('yes')).toBe(false);
+    expect(storedReminderAlertEnabled('')).toBe(false);
+  });
+
+  it('delivery is quiet by default; global or per-task opt-in enables', () => {
+    expect(reminderAlertEnabled(false, undefined)).toBe(false);
+    expect(reminderAlertEnabled(false, false)).toBe(false);
+    expect(reminderAlertEnabled(true, undefined)).toBe(true);
+    expect(reminderAlertEnabled(false, true)).toBe(true);
+  });
+
+  it('dated tasks still remind 15 minutes before due by default offset', () => {
+    expect(nextReminderAt(task({ reminderOffset: 15 }), NOW)).toBe(
+      Date.parse('2026-12-11T05:45:00.000Z'),
+    );
+  });
+});
+
+describe('notification click destination (decision 8)', () => {
+  it('single pending opens Focus for that task', () => {
+    expect(notificationClickDestination(task(), 0)).toEqual({ kind: 'focus', taskId: 1 });
+  });
+
+  it('multiple pending opens Today instead of guessing', () => {
+    expect(notificationClickDestination(task(), 1)).toEqual({ kind: 'today' });
+    expect(notificationClickDestination(task(), 3)).toEqual({ kind: 'today' });
+  });
+
+  it('gone, completed or archived tasks open Today', () => {
+    expect(notificationClickDestination(undefined, 0)).toEqual({ kind: 'today' });
+    expect(notificationClickDestination(task({ completed: true }), 0)).toEqual({ kind: 'today' });
+    expect(notificationClickDestination(task({ archived: true }), 0)).toEqual({ kind: 'today' });
   });
 });
 

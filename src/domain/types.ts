@@ -27,9 +27,10 @@ export interface Subtask {
 }
 
 /** The 29-field task record, always fully present on v5.3.0 records,
- * plus two optional 6.0.0 fields (repeatAnchorDay, reminderRepeatCount).
+ * plus optional fields added since (repeatAnchorDay,
+ * reminderRepeatCount, reminderSound, reminderVibration).
  * Optional fields are absent when unset, so 5.3.0 backups round-trip
- * byte-identical and 5.3.0 reads 6.0.0 records ignoring them. */
+ * byte-identical and 5.3.0 reads newer records ignoring them. */
 export interface Task {
   id: number;
   name: string;
@@ -64,6 +65,12 @@ export interface Task {
   /** Repeat deliveries already made (first delivery excluded); absent = 0.
    * Repeats stop after 10 or 24h past due, whichever comes first. */
   reminderRepeatCount?: number | undefined;
+  /** Per-task reminder sound opt-in (decision 5); only `true` is
+   * stored, absent = off. The global setting can also enable sound
+   * for every task — either one turns this task's chime on. */
+  reminderSound?: boolean | undefined;
+  /** Per-task reminder vibration opt-in; same contract as above. */
+  reminderVibration?: boolean | undefined;
   subtasks: Subtask[];
   completed: boolean;
   completedAt: string | null;

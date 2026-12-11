@@ -81,7 +81,12 @@ import {
 } from './store/selectors';
 import { useUiStore } from './store/ui';
 import { showToast, useToastStore } from './store/toast';
-import { dueReminders, nextReminderWakeAt } from './domain/reminders';
+import {
+  dueReminders,
+  nextReminderWakeAt,
+  notificationClickDestination,
+  reminderAlertEnabled,
+} from './domain/reminders';
 import {
   FolderIcon,
   InboxIcon,
@@ -93,6 +98,32 @@ import {
 } from './components/icons';
 import sheet from './components/Sheet.module.css';
 import styles from './App.module.css';
+
+/**
+ * System notifications delivered this session and not yet clicked.
+ * The service worker reports its own pending count on click (it can
+ * see notifications from earlier sessions); this set covers the
+ * in-page Notification path and older workers without a count.
+ */
+const pendingNotificationTaskIds = new Set<number>();
+
+/**
+ * Decision 8: a reminder click opens Focus for that task, or Today
+ * when other notifications are still pending / the task is no
+ * longer active. Always lands on Today underneath, so leaving
+ * Focus returns to the desk.
+ */
+function openReminderDestination(taskId: number, otherPendingCount: number): void {
+  const task = useTaskStore.getState().tasks.find((t) => t.id === taskId);
+  const destination = notificationClickDestination(task, otherPendingCount);
+  const ui = useUiStore.getState();
+  ui.closeEditor();
+  ui.setPaletteOpen(false);
+  ui.navigate({ kind: 'today' });
+  ui.setFocusTask(destination.kind === 'focus' ? destination.taskId : null);
+  if (destination.kind === 'today') pendingNotificationTaskIds.clear();
+  else pendingNotificationTaskIds.delete(taskId);
+}
 
 function isField(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -277,10 +308,12 @@ export default function App() {
         if (!recorded || cancelled) continue;
         const strings = stringsFor(useLanguageStore.getState().language);
         showToast(`${strings.reminderDue}: ${candidate.task.name}`, {
-          actionLabel: strings.edit,
-          onAction: () => useUiStore.getState().openEditor(candidate.task.id),
+          actionLabel: strings.startFocus,
+          onAction: () => openReminderDestination(candidate.task.id, 0),
         });
-        if (state.reminderSound) {
+        // Decision 5: quiet unless the global toggle (explicitly
+        // stored on) or this task's own opt-in says otherwise.
+        if (reminderAlertEnabled(state.reminderSound, candidate.task.reminderSound)) {
           try {
             const ctx = new AudioContext();
             const osc = ctx.createOscillator();
@@ -296,7 +329,10 @@ export default function App() {
             /* sound is best-effort */
           }
         }
-        if (state.reminderVibration && 'vibrate' in navigator) {
+        if (
+          reminderAlertEnabled(state.reminderVibration, candidate.task.reminderVibration) &&
+          'vibrate' in navigator
+        ) {
           navigator.vibrate([200, 100, 200]);
         }
         if (
@@ -313,12 +349,20 @@ export default function App() {
             const registration = await navigator.serviceWorker?.getRegistration();
             if (registration) {
               await registration.showNotification(strings.reminderDue, options);
+              pendingNotificationTaskIds.add(candidate.task.id);
             } else {
               const notification = new Notification(strings.reminderDue, options);
+              pendingNotificationTaskIds.add(candidate.task.id);
               notification.onclick = () => {
                 window.focus();
-                useUiStore.getState().openEditor(candidate.task.id);
+                const otherPending = [...pendingNotificationTaskIds].filter(
+                  (id) => id !== candidate.task.id,
+                ).length;
+                openReminderDestination(candidate.task.id, otherPending);
                 notification.close();
+              };
+              notification.onclose = () => {
+                pendingNotificationTaskIds.delete(candidate.task.id);
               };
             }
           } catch {
@@ -344,15 +388,25 @@ export default function App() {
     };
   }, [status]);
 
-  // Service-worker notificationclick interface (full SW lands in M6):
-  // the worker posts { type: 'task-tracer:notification-click', taskId }.
+  // Service-worker notificationclick: the worker posts
+  // { type: 'task-tracer:notification-click', taskId, pendingCount },
+  // where pendingCount is the other notifications still showing.
+  // Older workers omit it; fall back to this session's tracked set.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; taskId?: number } | null;
+      const data = event.data as {
+        type?: string;
+        taskId?: number;
+        pendingCount?: number;
+      } | null;
       if (data?.type === 'task-tracer:notification-click' && typeof data.taskId === 'number') {
         window.focus();
-        useUiStore.getState().openEditor(data.taskId);
+        const otherPending =
+          typeof data.pendingCount === 'number' && Number.isFinite(data.pendingCount)
+            ? Math.max(0, data.pendingCount)
+            : [...pendingNotificationTaskIds].filter((id) => id !== data.taskId).length;
+        openReminderDestination(data.taskId, otherPending);
       }
     };
     navigator.serviceWorker.addEventListener('message', onMessage);

@@ -495,6 +495,15 @@ export function normalizeLoadedTasks(
         changed = true;
       }
     }
+    // Per-task sound/vibration opt-in: only literal true is stored;
+    // false/invalid/undefined all mean off and are dropped so the
+    // field stays absent-when-off (old backups round-trip).
+    for (const key of ['reminderSound', 'reminderVibration'] as const) {
+      if (key in normalized && normalized[key] !== true) {
+        if (normalized[key] !== undefined) changed = true;
+        delete normalized[key];
+      }
+    }
 
     const focusDate = normalizeFocusDate(normalized.focusDate);
     if (normalized.focusDate !== focusDate) {
@@ -595,6 +604,8 @@ function normalizeImportedTask(
           ),
         }
       : {}),
+    ...(task.reminderSound === true ? { reminderSound: true } : {}),
+    ...(task.reminderVibration === true ? { reminderVibration: true } : {}),
     repeatSourceId: normalizeReferenceId(task.repeatSourceId),
     repeatCreatedFrom: normalizeReferenceId(task.repeatCreatedFrom),
     nextRepeatTaskId: normalizeReferenceId(task.nextRepeatTaskId),

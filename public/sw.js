@@ -20,8 +20,11 @@
  *    (plus when a client-version report resolves an unknown client),
  *    never during install, and unrelated caches are preserved;
  *  - notificationclick focuses an existing window and posts
- *    { type: 'task-tracer:notification-click', taskId }, else opens
- *    ./?task=<id> (or ./index.html without a task).
+ *    { type: 'task-tracer:notification-click', taskId, pendingCount }
+ *    (pendingCount = other notifications still showing; the page
+ *    opens Focus for the task, or Today when several are pending),
+ *    else opens ./?task=<id> — or ./index.html (Today) when other
+ *    notifications are pending or there is no task.
  *
  * Difference from v5: a new worker does NOT skipWaiting on install
  * when an older worker is active. It waits; the page shows an update
@@ -135,10 +138,20 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
   const taskId = event.notification.data?.taskId;
+  const clickedTag = event.notification.tag;
+  event.notification.close();
   event.waitUntil(
     (async () => {
+      // Other notifications still showing (decision 8): with
+      // several pending, the click lands on Today, not one Focus.
+      let pendingCount = 0;
+      try {
+        const showing = await self.registration.getNotifications();
+        pendingCount = showing.filter((n) => n.tag !== clickedTag).length;
+      } catch {
+        pendingCount = 0;
+      }
       const clientList = await self.clients.matchAll({
         type: 'window',
         includeUncontrolled: true,
@@ -151,6 +164,7 @@ self.addEventListener('notificationclick', (event) => {
           const focused = await client.focus();
           (focused ?? client).postMessage({
             type: 'task-tracer:notification-click',
+            pendingCount,
             ...(typeof taskId === 'number' ? { taskId } : {}),
           });
           return;
@@ -158,7 +172,9 @@ self.addEventListener('notificationclick', (event) => {
       }
       if (self.clients.openWindow) {
         await self.clients.openWindow(
-          typeof taskId === 'number' ? `./?task=${taskId}` : './index.html',
+          typeof taskId === 'number' && pendingCount === 0
+            ? `./?task=${taskId}`
+            : './index.html',
         );
       }
     })(),
