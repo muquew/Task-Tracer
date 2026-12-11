@@ -264,7 +264,17 @@ export function Editor() {
         repeatInterval: draft.repeatInterval,
         repeatWeekdays: draft.repeatWeekdays,
         repeatPaused: draft.repeatPaused,
-        ...(reminderChanged ? { snoozedUntil: null, lastReminderAt: null } : {}),
+        // Manual due-date or repeat-type change re-anchors monthly repeat;
+        // untouched monthly tasks keep their anchor across clamped months.
+        repeatAnchorDay:
+          draft.hasDue && draft.repeatType === 'monthly'
+            ? draft.dueDate !== original.dueLocalDate || original.repeatType !== 'monthly'
+              ? Number(draft.dueDate.slice(8, 10))
+              : original.repeatAnchorDay
+            : undefined,
+        ...(reminderChanged
+          ? { snoozedUntil: null, lastReminderAt: null, reminderRepeatCount: undefined }
+          : {}),
       },
       draft.baselineRevision,
       s.savedToast,

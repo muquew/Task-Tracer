@@ -5,14 +5,46 @@ import type { Task } from '../data/types';
  * (Notification, sound, vibration, conditional persistence) live in the
  * store/engine layer so this can be unit-tested with a fake clock.
  *
- * Semantics preserved from v5.3.0:
+ * Semantics:
  * - reminderOffset is minutes before dueAt; exactly -1 means off, while
  *   other negative values (e.g. -2.5) mean after the due instant.
- * - reminderRepeat > 0 re-reminds that many minutes after lastReminderAt.
+ * - reminderRepeat > 0 re-reminds that many minutes after lastReminderAt,
+ *   capped: at most MAX_REMINDER_REPEATS repeat deliveries and never
+ *   past dueAt + REMINDER_REPEAT_WINDOW_MS, whichever comes first
+ *   (6.0.0 change; v5.3.0 repeated forever). The task itself stays and
+ *   shows overdue as usual — only the nagging stops.
  * - snoozedUntil defers delivery; once it passes, the reminder is due
  *   even if the ordinary trigger is still in the future (menu snooze).
+ *   A snooze delivery resets the repeat budget: the user asked for it.
  * - one-time reminders dedupe through persisted lastReminderAt.
  */
+
+/** Repeat deliveries allowed after the first reminder. */
+export const MAX_REMINDER_REPEATS = 10;
+/** No repeat delivery later than this long past the due instant. */
+export const REMINDER_REPEAT_WINDOW_MS = 24 * 60 * 60_000;
+
+/** Repeat deliveries already made; absent/malformed counts as 0. */
+export function reminderRepeatCount(task: Task): number {
+  const count = task.reminderRepeatCount;
+  return Number.isInteger(count) && (count as number) > 0 ? (count as number) : 0;
+}
+
+/**
+ * Repeat count to persist after a delivery at `deliveredAt` (epoch ms):
+ * first delivery and snooze deliveries reset to 0; each ordinary repeat
+ * increments, clamped at the cap.
+ */
+export function reminderRepeatCountAfterDelivery(task: Task, deliveredAt: number): number {
+  const snoozedUntil = parseTime(task.snoozedUntil);
+  const lastReminderAt = parseTime(task.lastReminderAt);
+  const snoozeDelivery =
+    snoozedUntil !== null &&
+    snoozedUntil <= deliveredAt &&
+    (lastReminderAt === null || lastReminderAt < snoozedUntil);
+  if (snoozeDelivery || lastReminderAt === null) return 0;
+  return Math.min(reminderRepeatCount(task) + 1, MAX_REMINDER_REPEATS);
+}
 
 export interface ReminderCandidate {
   task: Task;
@@ -74,7 +106,13 @@ export function nextReminderAt(task: Task, now: number): number | null {
   }
   if (lastReminderAt !== null) {
     if (Number.isFinite(task.reminderRepeat) && task.reminderRepeat > 0) {
-      return lastReminderAt + task.reminderRepeat * 60_000;
+      if (reminderRepeatCount(task) >= MAX_REMINDER_REPEATS) return null;
+      const candidate = lastReminderAt + task.reminderRepeat * 60_000;
+      // Window binds both the scheduled instant and a late wake-up:
+      // reopening the app days later must not revive stale repeats.
+      if (candidate > dueAt + REMINDER_REPEAT_WINDOW_MS) return null;
+      if (now > dueAt + REMINDER_REPEAT_WINDOW_MS) return null;
+      return candidate;
     }
     return null;
   }

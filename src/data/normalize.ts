@@ -6,8 +6,9 @@
  * Two deliberately different paths:
  * - load normalization (§2.8) repairs stored records in place and preserves
  *   unknown fields (top-level and on subtasks);
- * - import normalization (§6.3) is a whitelist producing exactly the 29
- *   canonical fields and dropping everything else.
+ * - import normalization (§6.3) is a whitelist producing the 29 canonical
+ *   fields (plus the two optional 6.0.0 fields when valid) and dropping
+ *   everything else.
  */
 import type { RepeatType, Subtask, Task } from './types';
 import {
@@ -16,7 +17,8 @@ import {
   normalizeTaskTags,
   renameProjectQuery as domainRenameProjectQuery,
 } from '../domain/task-input';
-import { createTaskDates } from '../domain/task-dates';
+import { createTaskDates, normalizeRepeatAnchorDay } from '../domain/task-dates';
+import { MAX_REMINDER_REPEATS } from '../domain/reminders';
 import { createUniqueNumericId } from '../domain/ids';
 
 export { createUniqueNumericId } from '../domain/ids';
@@ -471,6 +473,30 @@ export function normalizeLoadedTasks(
       normalized.repeatPaused = repeatPaused;
       changed = true;
     }
+    // Optional 6.0.0 fields: absent stays absent (5.3.0 round-trip);
+    // present-but-invalid is dropped, never repaired into a guess.
+    if ('repeatAnchorDay' in normalized) {
+      const anchor = normalizeRepeatAnchorDay(normalized.repeatAnchorDay);
+      if (anchor === null || repeatType !== 'monthly') {
+        // undefined is how patches clear the field; it is absent-equivalent
+        // and must not trigger a load write-back (revision bump).
+        if (normalized.repeatAnchorDay !== undefined) changed = true;
+        delete normalized.repeatAnchorDay;
+      } else if (normalized.repeatAnchorDay !== anchor) {
+        normalized.repeatAnchorDay = anchor;
+        changed = true;
+      }
+    }
+    if ('reminderRepeatCount' in normalized) {
+      const count = normalized.reminderRepeatCount;
+      if (!Number.isInteger(count) || (count as number) <= 0) {
+        if (count !== undefined) changed = true;
+        delete normalized.reminderRepeatCount;
+      } else if ((count as number) > MAX_REMINDER_REPEATS) {
+        normalized.reminderRepeatCount = MAX_REMINDER_REPEATS;
+        changed = true;
+      }
+    }
 
     const focusDate = normalizeFocusDate(normalized.focusDate);
     if (normalized.focusDate !== focusDate) {
@@ -559,6 +585,18 @@ function normalizeImportedTask(
     // Import substitutes [1] unconditionally (load uses the due weekday).
     repeatWeekdays: repeatType === 'weekly-days' ? (weekdays.length ? weekdays : [1]) : [],
     repeatPaused: normalizeBoolean(task.repeatPaused),
+    ...(repeatType === 'monthly' && normalizeRepeatAnchorDay(task.repeatAnchorDay) !== null
+      ? { repeatAnchorDay: normalizeRepeatAnchorDay(task.repeatAnchorDay) as number }
+      : {}),
+    ...(Number.isInteger(task.reminderRepeatCount) &&
+    (task.reminderRepeatCount as number) > 0
+      ? {
+          reminderRepeatCount: Math.min(
+            MAX_REMINDER_REPEATS,
+            task.reminderRepeatCount as number,
+          ),
+        }
+      : {}),
     repeatSourceId: normalizeReferenceId(task.repeatSourceId),
     repeatCreatedFrom: normalizeReferenceId(task.repeatCreatedFrom),
     nextRepeatTaskId: normalizeReferenceId(task.nextRepeatTaskId),

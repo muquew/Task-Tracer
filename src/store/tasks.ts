@@ -9,7 +9,11 @@ import {
   type SavedViewsMergePlan,
 } from '../data/saved-views';
 import { buildDiagnostics, type BackupCoverage } from '../domain/settings';
-import { reminderKey, type ReminderCandidate } from '../domain/reminders';
+import {
+  reminderKey,
+  reminderRepeatCountAfterDelivery,
+  type ReminderCandidate,
+} from '../domain/reminders';
 import { parseQuickAddInput, type QuickAddResult } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { findExistingRepeatSuccessor, hasRepeat, setCompleted, skipRepeat } from '../domain/recurrence';
@@ -135,6 +139,15 @@ interface TaskState {
 
 export const useTaskStore = create<TaskState>((set, get) => {
   const commitImpl = async (nextTasks: Task[], options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean }) => {
+    // Patches clear optional fields with undefined; strip those keys so
+    // they never reach IndexedDB (a stored undefined reads back as a
+    // load-normalize "change" and bumps the revision under other tabs).
+    nextTasks = nextTasks.map((task) => {
+      if (!Object.values(task).includes(undefined)) return task;
+      return Object.fromEntries(
+        Object.entries(task).filter(([, value]) => value !== undefined),
+      ) as Task;
+    });
     const before = get().tasks;
     // Deletions splice repeat lineage of survivors in memory too (the
     // repository does the same persisted-side); otherwise a dangling
@@ -228,6 +241,9 @@ export const useTaskStore = create<TaskState>((set, get) => {
       repeatInterval: fields.repeatInterval ?? 1,
       repeatWeekdays: fields.repeatWeekdays ?? [],
       repeatPaused: fields.repeatPaused ?? false,
+      ...(fields.repeatType === 'monthly' && fields.dueLocalDate
+        ? { repeatAnchorDay: Number(fields.dueLocalDate.slice(8, 10)) }
+        : {}),
       repeatSourceId: null,
       repeatCreatedFrom: null,
       nextRepeatTaskId: null,
@@ -556,7 +572,10 @@ export const useTaskStore = create<TaskState>((set, get) => {
     );
     await updateTaskImpl(
       id,
-      { snoozedUntil: new Date(base + minutes * 60_000).toISOString() },
+      {
+        snoozedUntil: new Date(base + minutes * 60_000).toISOString(),
+        reminderRepeatCount: undefined,
+      },
       minutes === 60 ? s().snoozedToast : `${s().snooze} · ${minutes} ${s().minutes}`,
     );
   }),
@@ -786,7 +805,15 @@ export const useTaskStore = create<TaskState>((set, get) => {
         revision: session.observedRevision,
         tasks: get().tasks.map((task) =>
           task.id === candidate.task.id
-            ? { ...task, lastReminderAt: deliveredAt, snoozedUntil: null }
+            ? {
+                ...task,
+                lastReminderAt: deliveredAt,
+                snoozedUntil: null,
+                reminderRepeatCount: reminderRepeatCountAfterDelivery(
+                  task,
+                  Date.parse(deliveredAt),
+                ),
+              }
             : task,
         ),
       });

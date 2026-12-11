@@ -40,6 +40,14 @@ export interface RepeatFieldSource extends DueFieldSource {
   readonly repeatInterval?: unknown;
   readonly repeatWeekdays?: unknown;
   readonly repeatPaused?: unknown;
+  readonly repeatAnchorDay?: unknown;
+}
+
+/** Valid monthly anchor day (1–31), or null when absent/malformed. */
+export function normalizeRepeatAnchorDay(value: unknown): number | null {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 31
+    ? (value as number)
+    : null;
 }
 
 /** Normalized repeat rule (data-compat §2.5). */
@@ -50,6 +58,8 @@ export interface RepeatRule {
   /** 0 = Sunday … 6 = Saturday, Monday-first order; only for 'weekly-days'. */
   weekdays: number[];
   paused: boolean;
+  /** Monthly anchor day-of-month; null = derive from the due date. */
+  anchorDay: number | null;
 }
 
 /** Wall-clock parts of an instant in a zone: `YYYY-MM-DD` + `HH:MM` (24h). */
@@ -143,7 +153,8 @@ export interface TaskDates {
   calculateNextRepeatDueFields(task: DueFieldSource, rule: RepeatRule): DueFields;
   getNextWeeklyRepeatDate(date: Date, weekdays: readonly number[]): Date;
   getLastDayOfNextMonth(date: Date): Date;
-  addMonthsClamped(date: Date, months: number): Date;
+  addMonthsClamped(date: Date, months: number, anchorDay?: number): Date;
+  getMonthlyAnchorDay(task: RepeatFieldSource): number;
   getDaysInMonth(year: number, monthIndex: number): number;
 }
 
@@ -480,6 +491,7 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
       interval: normalizeTaskRepeatInterval(type, task.repeatInterval),
       weekdays,
       paused: task.repeatPaused === true,
+      anchorDay: normalizeRepeatAnchorDay(task.repeatAnchorDay),
     };
   }
 
@@ -508,7 +520,7 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
     if (rule.type === 'weekly-days') {
       next = getNextWeeklyRepeatDate(date, rule.weekdays);
     } else if (rule.type === 'monthly') {
-      next = addMonthsClamped(date, 1);
+      next = addMonthsClamped(date, 1, rule.anchorDay ?? undefined);
     } else if (rule.type === 'monthly-last') {
       next = getLastDayOfNextMonth(date);
     } else {
@@ -539,9 +551,18 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
     return next;
   }
 
-  function addMonthsClamped(date: Date, months: number): Date {
+  function getMonthlyAnchorDay(task: RepeatFieldSource): number {
+    const anchor = normalizeRepeatAnchorDay(task.repeatAnchorDay);
+    if (anchor !== null) return anchor;
+    const dateKey = getTaskDueDateKey(task);
+    return dateKey ? Number(dateKey.slice(8, 10)) : 1;
+  }
+
+  function addMonthsClamped(date: Date, months: number, anchorDay?: number): Date {
     const next = new Date(date);
-    const day = next.getUTCDate();
+    // Anchor day survives clamped months (Jan 31 → Feb 28 → Mar 31);
+    // without an anchor the current day is the anchor.
+    const day = normalizeRepeatAnchorDay(anchorDay) ?? next.getUTCDate();
     next.setUTCDate(1);
     next.setUTCMonth(next.getUTCMonth() + months);
     next.setUTCDate(Math.min(day, getDaysInMonth(next.getUTCFullYear(), next.getUTCMonth())));
@@ -590,6 +611,7 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
     getNextWeeklyRepeatDate,
     getLastDayOfNextMonth,
     addMonthsClamped,
+    getMonthlyAnchorDay,
     getDaysInMonth,
   });
 }

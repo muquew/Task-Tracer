@@ -133,6 +133,13 @@ export function setCompleted(
           focusDate: null,
           snoozedUntil: null,
           lastReminderAt: null,
+          // Fresh occurrence, fresh reminder-repeat budget; monthly anchor
+          // survives clamped months (Jan 31 → Feb 28 → Mar 31). Optional
+          // fields are omitted, never undefined, when unset.
+          ...(task.repeatType === 'monthly'
+            ? { repeatAnchorDay: dates.getMonthlyAnchorDay(task) }
+            : { repeatAnchorDay: undefined }),
+          reminderRepeatCount: undefined,
           repeatSourceId: task.repeatSourceId ?? task.id,
           repeatCreatedFrom: task.id,
           nextRepeatTaskId: null,
@@ -170,6 +177,13 @@ export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates)
   return tasks.map((t) => {
     if (t.id !== id || !hasRepeat(t)) return t;
     const rule = dates.getTaskRepeatRule(t);
-    return { ...t, ...dates.calculateNextRepeatDueFields(t, rule), snoozedUntil: null, lastReminderAt: null };
+    return {
+      ...t,
+      ...dates.calculateNextRepeatDueFields(t, rule),
+      snoozedUntil: null,
+      lastReminderAt: null,
+      reminderRepeatCount: undefined,
+      repeatAnchorDay: t.repeatType === 'monthly' ? dates.getMonthlyAnchorDay(t) : undefined,
+    };
   });
 }

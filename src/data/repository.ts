@@ -27,6 +27,7 @@ import {
   type SavedViewOptions,
 } from './saved-views';
 import type { SavedView, Task } from './types';
+import { reminderRepeatCountAfterDelivery } from '../domain/reminders';
 
 export const DB_NAME = 'TaskTrackerDB';
 export const DB_VERSION = 2;
@@ -591,7 +592,15 @@ export class TaskRepository {
         if ((task.lastReminderAt || null) !== expected.lastReminderAt) {
           return { recorded: false, taskRevision: currentRevision };
         }
-        tasks.put({ ...task, lastReminderAt, snoozedUntil: null });
+        tasks.put({
+          ...task,
+          lastReminderAt,
+          snoozedUntil: null,
+          reminderRepeatCount: reminderRepeatCountAfterDelivery(
+            task,
+            Date.parse(lastReminderAt),
+          ),
+        });
         config.put({ key: CONFIG_KEYS.taskRevision, value: currentRevision + 1 });
         return { recorded: true, taskRevision: currentRevision + 1 };
       },
