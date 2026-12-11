@@ -1,3 +1,6 @@
+/* Resting rows are transparent on the page material with hairline
+   separators (v3 baseline). An opaque slab per row stacks rounded
+   rectangles into scalloped notches; material appears on hover only. */
 .row {
   display: flex;
   gap: 14px;
@@ -7,6 +10,8 @@
   border-radius: 13px;
   width: calc(100% + 16px);
   text-align: left;
+  background: transparent;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 .row + .row::before {
   content: '';
@@ -18,7 +23,16 @@
   background: linear-gradient(90deg, transparent, var(--hair) 7%, var(--hair) 93%, transparent);
 }
 .row:hover {
-  background: var(--row-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 250, 0.34));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 5px rgba(84, 70, 50, 0.05),
+    0 8px 20px rgba(84, 70, 50, 0.05);
+}
+:root[data-theme='dark'] .row:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.row:hover::before {
+  opacity: 0;
 }
 .check {
   width: 22px;
@@ -231,8 +245,10 @@
 .selectOn svg {
   opacity: 1;
 }
-.selected {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+.selected,
+.selected:hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .archivedMark {
   width: 22px;
@@ -261,8 +277,20 @@
   border-radius: 13px;
 }
 .swipeWrap .row {
-  background: var(--paper);
   touch-action: pan-y;
+}
+/* Swipe affordances sit behind the (transparent) row: hidden until a
+   drag or reveal actually exposes them. */
+.swipeActions,
+.swipeComplete {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.swipeWrap[data-swipe-open] .swipeActions,
+.swipeWrap[data-swipe-open] .swipeComplete {
+  opacity: 1;
+  pointer-events: auto;
 }
 .swipeActions {
   position: absolute;
@@ -309,6 +337,7 @@
 .row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+  background: var(--row-hover);
 }
 
 .swipeWrap + .swipeWrap .row::before {
@@ -319,10 +348,4 @@
   right: 8px;
   height: 0.5px;
   background: linear-gradient(90deg, transparent, var(--hair) 7%, var(--hair) 93%, transparent);
-}
-.swipeWrap .row:hover {
-  background: color-mix(in srgb, var(--paper) 82%, white);
-}
-:root[data-theme='dark'] .swipeWrap .row:hover {
-  background: color-mix(in srgb, var(--paper) 88%, white);
 }

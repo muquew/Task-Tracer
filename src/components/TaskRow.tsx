@@ -63,6 +63,7 @@ export function TaskRow({
   const dragControls = useDragControls();
   const reducedMotion = useReducedMotion();
   const [revealed, setRevealed] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const color = task.project ? projectColor(task.project) : 'var(--ink3)';
@@ -80,7 +81,7 @@ export function TaskRow({
   };
 
   return (
-    <div className={styles.swipeWrap}>
+    <div className={styles.swipeWrap} data-swipe-open={revealed || dragging || undefined}>
       <div className={styles.swipeActions} aria-hidden={!revealed}>
         <button
           type="button"
@@ -129,7 +130,9 @@ export function TaskRow({
           dragControls.start(e);
         }
       }}
+      onDragStart={() => setDragging(true)}
       onDragEnd={(_, info) => {
+        setDragging(false);
         if (info.offset.x > 84) {
           setRevealed(false);
           void toggleComplete(task.id);
