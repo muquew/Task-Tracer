@@ -119,30 +119,39 @@ jobs:
             echo ""
             echo "Extract the ZIP and serve it over HTTP. Live app: https://todo.muquew.com/"
           } >> release-notes.md
-      # Idempotent and order-safe: notes and assets are swapped while
-      # the release is a draft, and it is published only once both are
-      # in place — a failure mid-run never leaves a public release
-      # whose notes link to a missing/stale ZIP (the old order
-      # uploaded assets first, then edited notes). Re-running for the
-      # same tag converges: draft → notes → assets (--clobber) →
-      # publish, whether or not the release already exists.
+      # Idempotent and order-safe, and a rerun never unpublishes a
+      # live release: draft-first only applies when creating (or
+      # when the existing release is still a draft) — notes/assets
+      # swap while unpublished and it publishes last. An already
+      # published release stays published throughout: assets upload
+      # first, then notes; a failure mid-rerun leaves the previous
+      # live release in place (same tag/version either way).
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           zip="release/task-tracer-${GITHUB_REF_NAME#v}.zip"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" \
-              --draft=true \
-              --title "Task Tracer $GITHUB_REF_NAME" \
-              --notes-file release-notes.md
+          if is_draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$is_draft" = "true" ]; then
+              gh release edit "$GITHUB_REF_NAME" \
+                --draft=true \
+                --title "Task Tracer $GITHUB_REF_NAME" \
+                --notes-file release-notes.md
+              gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
+              gh release edit "$GITHUB_REF_NAME" --draft=false
+            else
+              gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
+              gh release edit "$GITHUB_REF_NAME" \
+                --title "Task Tracer $GITHUB_REF_NAME" \
+                --notes-file release-notes.md
+            fi
           else
             gh release create "$GITHUB_REF_NAME" \
               --draft \
               --title "Task Tracer $GITHUB_REF_NAME" \
               --notes-file release-notes.md \
               --verify-tag
+            gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false
           fi
-          gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false

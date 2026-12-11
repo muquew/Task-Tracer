@@ -14,9 +14,11 @@
  *
  * Usage: npm run build && npm run build:screenshots
  * The script serves dist/ itself on a scratch port; pass a base URL to
- * shoot an already-running preview instead.
+ * shoot an already-running preview instead. The base URL must be
+ * http on localhost: seeding writes synthetic tasks into whatever
+ * origin it is pointed at, so a remote/production URL is refused.
  */
-/* global document, fetch, localStorage, setTimeout -- fetch/setTimeout are Node 22 globals; document/localStorage run in browser context */
+/* global document, fetch, localStorage, setTimeout, URL -- fetch/setTimeout are Node 22 globals; document/localStorage run in browser context */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,6 +31,44 @@ const PORT = 4181;
 
 let server = null;
 let base = process.argv[2];
+if (base) {
+  let parsed;
+  try {
+    parsed = new URL(base);
+  } catch {
+    console.error(`build-screenshots: invalid base URL: ${base}`);
+    process.exit(1);
+  }
+  const localHosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  if (parsed.protocol !== 'http:' || !localHosts.has(parsed.hostname)) {
+    console.error(
+      `build-screenshots: refusing non-local base URL ${base} ` +
+        '(seeding would write synthetic tasks into that origin)',
+    );
+    process.exit(1);
+  }
+  base = parsed.origin;
+}
+
+/** Kill the preview server's whole process group (npx → vite). */
+function killServer() {
+  if (!server?.pid) return;
+  try {
+    process.kill(-server.pid, 'SIGTERM');
+  } catch {
+    server.kill();
+  }
+  server = null;
+}
+process.on('exit', killServer);
+for (const [signal, code] of /** @type {Array<[NodeJS.Signals, number]>} */ (
+  [['SIGINT', 130], ['SIGTERM', 143]]
+)) {
+  process.on(signal, () => {
+    killServer();
+    process.exit(code);
+  });
+}
 if (!base) {
   if (!existsSync(join(root, 'dist/index.html'))) {
     console.error('build-screenshots: dist/ missing — run "npm run build" first.');
@@ -38,7 +78,9 @@ if (!base) {
   server = spawn(
     'npx',
     ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
-    { cwd: root, stdio: 'ignore' },
+    // detached: own process group so killServer reaches vite,
+    // not just the npx wrapper (which would orphan the server).
+    { cwd: root, stdio: 'ignore', detached: true },
   );
   const deadline = Date.now() + 30_000;
   for (;;) {
@@ -49,7 +91,7 @@ if (!base) {
       /* not up yet */
     }
     if (Date.now() > deadline) {
-      server.kill();
+      killServer();
       console.error('build-screenshots: preview server did not start.');
       process.exit(1);
     }
@@ -182,5 +224,5 @@ try {
   await mobile.close();
 } finally {
   await browser.close();
-  server?.kill();
+  killServer();
 }
