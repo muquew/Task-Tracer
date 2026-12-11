@@ -17,6 +17,9 @@ import {
   renameProjectQuery as domainRenameProjectQuery,
 } from '../domain/task-input';
 import { createTaskDates } from '../domain/task-dates';
+import { createUniqueNumericId } from '../domain/ids';
+
+export { createUniqueNumericId } from '../domain/ids';
 
 // Small field normalizers live in the domain layer; re-exported here under
 // their data-layer names so existing imports keep working.
@@ -86,17 +89,6 @@ export function normalizeReferenceId(value: unknown): number | null {
 /** Regex-only (§2.4): impossible dates like 2026-02-30 pass through. */
 export function normalizeFocusDate(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
-}
-
-export function createUniqueNumericId(usedIds: Set<number>, options: NormalizeOptions = {}): number {
-  const now = options.now ?? Date.now;
-  const random = options.random ?? Math.random;
-  let id: number;
-  do {
-    id = now() + Math.floor(random() * 1000000);
-  } while (usedIds.has(id));
-  usedIds.add(id);
-  return id;
 }
 
 export function normalizeUniqueNumericId(

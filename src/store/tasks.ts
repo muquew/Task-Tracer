@@ -32,6 +32,7 @@ import { reminderKey, type ReminderCandidate } from '../domain/reminders';
 import { parseQuickAddInput, type QuickAddResult } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { setCompleted, skipRepeat } from '../domain/recurrence';
+import { createUniqueNumericId } from '../domain/ids';
 import { dates } from '../domain/dates';
 import { stringsFor, useLanguageStore, type Language } from '../i18n/ui';
 import { showToast } from './toast';
@@ -236,6 +237,16 @@ function diffTasks(before: readonly Task[], after: readonly Task[]) {
   });
   const deleteIds = before.filter((t) => !afterIds.has(t.id)).map((t) => t.id);
   return { put, deleteIds };
+}
+
+/** All task + subtask ids currently in use (id minting must avoid both). */
+function usedTaskIds(tasks: readonly Task[]): Set<number> {
+  const used = new Set<number>();
+  for (const task of tasks) {
+    used.add(task.id);
+    for (const subtask of task.subtasks) used.add(subtask.id);
+  }
+  return used;
 }
 
 export const useTaskStore = create<TaskState>((set, get) => ({
@@ -489,8 +500,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       fields.dueLocalDate != null
         ? dates.createDueFields(fields.dueLocalDate, fields.dueLocalTime ?? undefined)
         : dates.clearDueFields();
+    const usedIds = usedTaskIds(tasks);
     const task: Task = {
-      id: tasks.reduce((m, t) => Math.max(m, t.id), 0) + 1,
+      id: createUniqueNumericId(usedIds),
       name: fields.name.trim(),
       description: fields.description ?? '',
       project: fields.project ?? '',
@@ -507,7 +519,15 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       nextRepeatTaskId: null,
       snoozedUntil: null,
       lastReminderAt: null,
-      subtasks: fields.subtasks ?? [],
+      // Keep caller-minted subtask ids only when they collide with nothing;
+      // duplicates / task-id collisions get fresh ids.
+      subtasks: (fields.subtasks ?? []).map((subtask) => {
+        if (Number.isSafeInteger(subtask.id) && !usedIds.has(subtask.id)) {
+          usedIds.add(subtask.id);
+          return subtask;
+        }
+        return { ...subtask, id: createUniqueNumericId(usedIds) };
+      }),
       completed: false,
       completedAt: null,
       archived: false,
@@ -1029,8 +1049,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const today = localDateKey(new Date());
     const names = [strings.exampleTask1, strings.exampleTask2, strings.exampleTask3];
     const now = new Date().toISOString();
+    const usedIds = usedTaskIds(get().tasks);
     const examples: Task[] = names.map((name, index) => ({
-      id: index + 1,
+      id: createUniqueNumericId(usedIds),
       name,
       description: '',
       project: '',

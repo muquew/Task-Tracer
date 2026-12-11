@@ -81,3 +81,41 @@ describe('project rename keeps the full in-memory task set (blocker 1)', () => {
     expect(payload.tasks.map((t) => t.id).sort()).toEqual([1, 2, 3]);
   });
 });
+
+describe('id minting (blocker 2)', () => {
+  const LEGACY_ID = 1_760_000_000_000_000;
+
+  it('createTask beside a legacy-scale id mints a unique safe integer, not max+1', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(LEGACY_ID)]);
+    const created = await useTaskStore.getState().createTask({ name: 'New' });
+    expect(created).not.toBeNull();
+    expect(Number.isSafeInteger(created?.id)).toBe(true);
+    expect(created?.id).not.toBe(LEGACY_ID);
+    expect(created?.id).not.toBe(LEGACY_ID + 1);
+  });
+
+  it('delete-then-create does not reuse the deleted id', async () => {
+    const useTaskStore = await freshStore();
+    const first = await useTaskStore.getState().createTask({ name: 'First' });
+    expect(first).not.toBeNull();
+    await useTaskStore.getState().deleteMany([first?.id as number]);
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+    const second = await useTaskStore.getState().createTask({ name: 'Second' });
+    expect(second?.id).not.toBe(first?.id);
+  });
+
+  it('createTask re-mints colliding subtask ids instead of keeping duplicates', async () => {
+    const useTaskStore = await freshStore();
+    const created = await useTaskStore.getState().createTask({
+      name: 'With subtasks',
+      subtasks: [
+        { id: LEGACY_ID, text: 'a', completed: false },
+        { id: LEGACY_ID, text: 'b', completed: false },
+      ],
+    });
+    const ids = created?.subtasks.map((s) => s.id) ?? [];
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.every((id) => Number.isSafeInteger(id) && id !== created?.id)).toBe(true);
+  });
+});

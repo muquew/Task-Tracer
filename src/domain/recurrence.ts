@@ -6,6 +6,7 @@
  */
 import type { Task } from '../data/types';
 import type { TaskDates } from './task-dates';
+import { createUniqueNumericId, type IdMintOptions } from './ids';
 
 export interface CompleteResult {
   tasks: Task[];
@@ -13,10 +14,13 @@ export interface CompleteResult {
   successors: Task[];
 }
 
-function nextId(tasks: readonly Task[]): number {
-  let max = 0;
-  for (const t of tasks) if (t.id > max) max = t.id;
-  return max + 1;
+function usedIds(tasks: readonly Task[]): Set<number> {
+  const used = new Set<number>();
+  for (const t of tasks) {
+    used.add(t.id);
+    for (const s of t.subtasks) used.add(s.id);
+  }
+  return used;
 }
 
 function maxOrder(tasks: readonly Task[]): number {
@@ -40,6 +44,7 @@ export function setCompleted(
   completed: boolean,
   dates: TaskDates,
   now: Date,
+  idOptions: IdMintOptions = {},
 ): CompleteResult {
   const idSet = new Set(ids);
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -60,13 +65,14 @@ export function setCompleted(
       if (!future) {
         const rule = dates.getTaskRepeatRule(task);
         const due = dates.calculateNextRepeatDueFields(task, rule);
+        const used = usedIds(working);
         const successor: Task = {
           ...task,
-          id: nextId(working),
+          id: createUniqueNumericId(used, idOptions),
           ...due,
-          subtasks: task.subtasks.map((s, i) => ({
+          subtasks: task.subtasks.map((s) => ({
             ...s,
-            id: nextId(working) * 1000 + i + 1,
+            id: createUniqueNumericId(used, idOptions),
             completed: false,
           })),
           completed: false,

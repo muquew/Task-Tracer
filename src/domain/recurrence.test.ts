@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import type { Task } from '../data/types';
+import { setCompleted } from './recurrence';
+import { createTaskDates } from './task-dates';
+
+const dates = createTaskDates({ getCurrentTimeZone: () => 'Asia/Tokyo' });
+const now = new Date('2026-12-11T05:00:00.000Z');
+
+/** Legacy-scale id: nextId*1000 arithmetic overflows the safe-integer range. */
+const LEGACY_ID = 1_760_000_000_000_000;
+
+function task(partial: Partial<Task>): Task {
+  return {
+    id: LEGACY_ID,
+    name: '健身',
+    description: '',
+    project: '',
+    tags: [],
+    ...dates.createDueFields('2026-12-11', '20:00', 'Asia/Tokyo'),
+    reminderOffset: -1,
+    reminderRepeat: -1,
+    repeatType: 'daily',
+    repeatInterval: 1,
+    repeatWeekdays: [],
+    repeatPaused: false,
+    repeatSourceId: null,
+    repeatCreatedFrom: null,
+    nextRepeatTaskId: null,
+    snoozedUntil: null,
+    lastReminderAt: null,
+    subtasks: [
+      { id: LEGACY_ID + 1, text: '热身', completed: true },
+      { id: LEGACY_ID + 2, text: '拉伸', completed: true },
+      { id: LEGACY_ID + 3, text: '放松', completed: false },
+    ],
+    completed: false,
+    completedAt: null,
+    archived: false,
+    archivedAt: null,
+    focusDate: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    order: 10000,
+    ...partial,
+  };
+}
+
+describe('recurrence successor id minting (blocker 2)', () => {
+  it('legacy-scale ids: successor and copied subtask ids are unique safe integers', () => {
+    const t = task({});
+    const { successors } = setCompleted([t], [t.id], true, dates, now);
+    expect(successors).toHaveLength(1);
+    const successor = successors[0] as Task;
+    expect(Number.isSafeInteger(successor.id)).toBe(true);
+    expect(successor.id).not.toBe(t.id);
+    expect(successor.id).not.toBe(t.id + 1);
+    const subtaskIds = successor.subtasks.map((s) => s.id);
+    expect(new Set(subtaskIds).size).toBe(subtaskIds.length);
+    for (const id of subtaskIds) {
+      expect(Number.isSafeInteger(id)).toBe(true);
+      expect(id).not.toBe(successor.id);
+      expect(t.subtasks.map((s) => s.id)).not.toContain(id);
+    }
+    expect(successor.subtasks.every((s) => !s.completed)).toBe(true);
+  });
+
+  it('batch-completing legacy-scale repeats mints distinct successor/subtask ids', () => {
+    const a = task({ id: LEGACY_ID, order: 10000 });
+    const b = task({ id: LEGACY_ID + 100, order: 20000 });
+    const { successors } = setCompleted([a, b], [a.id, b.id], true, dates, now);
+    expect(successors).toHaveLength(2);
+    const allIds = successors.flatMap((s) => [s.id, ...s.subtasks.map((x) => x.id)]);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(allIds.every((id) => Number.isSafeInteger(id))).toBe(true);
+  });
+});

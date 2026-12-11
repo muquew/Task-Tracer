@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import type { RepeatType, Subtask, Task } from '../data/types';
 import { formatTagsInput, normalizeTaskProject, parseTagsInput } from '../domain/task-input';
 import { dates } from '../domain/dates';
+import { createUniqueNumericId } from '../domain/ids';
 import { localDateKey, projectColor, summarizeProjects, useTaskStore } from '../store/tasks';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
@@ -85,6 +86,17 @@ function emptyDraft(
     subtasks: [],
     pendingSubtask: '',
   };
+}
+
+/** Fresh subtask id avoiding every task/subtask id in the store + draft. */
+function mintSubtaskId(tasks: readonly Task[], draftSubtasks: readonly Subtask[]): number {
+  const used = new Set<number>();
+  for (const task of tasks) {
+    used.add(task.id);
+    for (const subtask of task.subtasks) used.add(subtask.id);
+  }
+  for (const subtask of draftSubtasks) used.add(subtask.id);
+  return createUniqueNumericId(used);
 }
 
 function readStoredDraft(): Draft | null {
@@ -205,7 +217,7 @@ export function Editor() {
     const subtasks = [...draft.subtasks];
     if (draft.pendingSubtask.trim()) {
       subtasks.push({
-        id: subtasks.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+        id: mintSubtaskId(tasks, subtasks),
         text: draft.pendingSubtask.trim(),
         completed: false,
       });
@@ -696,7 +708,7 @@ export function Editor() {
                       subtasks: [
                         ...draft.subtasks,
                         {
-                          id: draft.subtasks.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+                          id: mintSubtaskId(tasks, draft.subtasks),
                           text: draft.pendingSubtask.trim(),
                           completed: false,
                         },
