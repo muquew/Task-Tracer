@@ -4,12 +4,11 @@ import styles from './SettingsView.module.css';
 import { SettingsDialogs } from './settings/SettingsDialogs';
 import { useSettingsState } from './settings/useSettingsState';
 import { AppearancePanel } from './settings/AppearancePanel';
-import { CleanupPanel } from './settings/CleanupPanel';
 import { DataPanel } from './settings/DataPanel';
-import { ExperiencePanel } from './settings/ExperiencePanel';
+import { RemindersPanel } from './settings/RemindersPanel';
 import { HelpPanel } from './settings/HelpPanel';
 
-const TABS: SettingsTab[] = ['appearance', 'data', 'experience', 'cleanup', 'help'];
+const TABS: SettingsTab[] = ['appearance', 'reminders', 'data', 'help'];
 
 /**
  * Settings shell: header, tab list, and dialogs. State/handlers live
@@ -19,7 +18,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
   const ctx = useSettingsState(tab);
   const {
     s, closeSettings, tabLabel, openSettings, importState, setImportState,
-    mergeCounts, integrityLabel, submitImport, viewsImport, setViewsImport,
+    mergeCounts, integrityLabel, submitImport,
     confirm, setConfirm, clearWord, setClearWord, historyIds, refreshRecovery,
   } = ctx;
 
@@ -75,8 +74,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
       >
         {tab === 'appearance' && <AppearancePanel ctx={ctx} />}
         {tab === 'data' && <DataPanel ctx={ctx} />}
-        {tab === 'experience' && <ExperiencePanel ctx={ctx} />}
-        {tab === 'cleanup' && <CleanupPanel ctx={ctx} />}
+        {tab === 'reminders' && <RemindersPanel ctx={ctx} />}
         {tab === 'help' && <HelpPanel ctx={ctx} />}
       </section>
 
@@ -86,8 +84,6 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
         mergeCounts={mergeCounts}
         integrityLabel={integrityLabel}
         submitImport={submitImport}
-        viewsImport={viewsImport}
-        setViewsImport={setViewsImport}
         confirm={confirm}
         setConfirm={setConfirm}
         clearWord={clearWord}

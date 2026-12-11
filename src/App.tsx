@@ -70,7 +70,7 @@ function prefetchLazyChunks(): void {
   schedule(next);
 }
 import { NotificationStack } from './components/NotificationStack';
-import { formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
+import { formatLastBackup, formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
 import {
@@ -268,7 +268,7 @@ export default function App() {
       if (!currentBackupFreshness(state).due) return;
       backupToastShown.current = true;
       const strings = stringsFor(useLanguageStore.getState().language);
-      showToast(strings.backupDue, {
+      showToast(formatLastBackup(useLanguageStore.getState().language, currentBackupFreshness(state).daysAgo), {
         actionLabel: strings.exportBackup,
         onAction: () => void state.exportBackup(),
       });
@@ -436,7 +436,7 @@ export default function App() {
         }
         return;
       }
-      if (e.ctrlKey && key === 'm') {
+      if (e.ctrlKey && key === ',') {
         e.preventDefault();
         if (useUiStore.getState().route.kind === 'settings') closeSettings();
         else openSettings('data');

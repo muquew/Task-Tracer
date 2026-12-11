@@ -105,9 +105,6 @@ export function LibraryView() {
   const deleteMany = useTaskStore((st) => st.deleteMany);
   const moveMany = useTaskStore((st) => st.moveMany);
   const reorder = useTaskStore((st) => st.reorder);
-  const saveView = useTaskStore((st) => st.saveView);
-  const savedViews = useTaskStore((st) => st.savedViews);
-  const applySavedView = useUiStore((st) => st.applySavedView);
   const library = useUiStore((st) => st.library);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const openEditor = useUiStore((st) => st.openEditor);
@@ -128,8 +125,6 @@ export function LibraryView() {
   const [shown, setShown] = useState(PAGE);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveName, setMoveName] = useState('');
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [viewName, setViewName] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reorderAnnouncement, setReorderAnnouncement] = useState('');
 
@@ -363,23 +358,6 @@ export function LibraryView() {
           </button>
         ))}
         <span className={styles.spacer} />
-        {savedViews.length > 0 && (
-          <span className={styles.viewsPill}>
-            <SelectField
-              label={s.applySavedView}
-              variant="pill"
-              value=""
-              options={[
-                { value: '', label: s.savedViews },
-                ...savedViews.map((v) => ({ value: v.id, label: v.name })),
-              ]}
-              onChange={(id) => {
-                const view = savedViews.find((v) => v.id === id);
-                if (view) applySavedView(view);
-              }}
-            />
-          </span>
-        )}
         <SelectField
           label={s.projects}
           variant="pill"
@@ -426,9 +404,6 @@ export function LibraryView() {
           }}
         >
           <CheckIcon /> {selectMode ? s.exitSelect : s.select}
-        </button>
-        <button type="button" className={styles.toolBtn} onClick={() => setSaveOpen(true)}>
-          <PlusIcon /> {s.saveView}
         </button>
       </div>
 
@@ -649,60 +624,6 @@ export function LibraryView() {
                 }}
               >
                 {s.confirm}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      <Dialog.Root open={saveOpen} onOpenChange={setSaveOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
-            <div className={sheet.grabber} aria-hidden />
-            <div className={sheet.head}>
-              <Dialog.Title asChild>
-                <h2>{s.saveView}</h2>
-              </Dialog.Title>
-            </div>
-            <div className={sheet.body}>
-              <input
-                className={styles.dialogInput}
-                value={viewName}
-                placeholder={s.viewNamePlaceholder}
-                aria-label={s.viewNamePlaceholder}
-                /* eslint-disable-next-line jsx-a11y/no-autofocus -- save-view dialog opened by the user */
-                autoFocus
-                onChange={(e) => setViewName(e.target.value)}
-              />
-            </div>
-            <div className={sheet.foot}>
-              <button type="button" className={sheet.btn} onClick={() => setSaveOpen(false)}>
-                {s.cancel}
-              </button>
-              <button
-                type="button"
-                className={`${sheet.btn} ${sheet.btnPrimary}`}
-                onClick={async () => {
-                  const name =
-                    viewName.trim() ||
-                    library.searchQuery.trim() ||
-                    `${s.savedViews} ${new Date().toLocaleDateString(language)}`;
-                  const result = await saveView({
-                    name,
-                    searchQuery: library.searchQuery,
-                    filter: library.filter,
-                    projectFilter: library.projectFilter,
-                    sort: library.sort,
-                    viewMode: library.mode,
-                  });
-                  if (result === 'ok') {
-                    setSaveOpen(false);
-                    setViewName('');
-                  }
-                }}
-              >
-                {s.save}
               </button>
             </div>
           </Dialog.Content>

@@ -8,47 +8,37 @@ export interface BackupCoverage {
   taskRevision: number;
 }
 
-type BackupFreshness =
-  | { state: 'empty'; due: false }
-  | { state: 'fresh'; due: false; backedUpAt: number }
-  | { state: 'due-revision'; due: true; backedUpAt: number | null }
-  | { state: 'due-age'; due: true; backedUpAt: number }
-  | { state: 'due-unknown'; due: true; backedUpAt: number | null };
+export interface BackupFreshness {
+  /** Whole days since the last backup; null = never (or unreadable). */
+  daysAgo: number | null;
+  /** Worth a nudge: tasks exist and the backup is missing or ≥7 days old. */
+  due: boolean;
+}
 
 const BACKUP_REMINDER_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Freshness is revision coverage first, age second (v5.3.0 semantics):
- * any task revision after the backed-up snapshot makes a backup due,
- * even minutes later; a matching snapshot still goes due at 7 days.
- * An empty workspace is never due. A lone legacy lastBackupAt without a
- * matching coverage pair is "unknown", hence due when tasks exist.
+ * Freshness is age only: "last backup X days ago". Revision/coverage
+ * bookkeeping still records on export for compatibility, but no
+ * longer drives the reminder — any edit used to make a backup "due"
+ * minutes later, which trained users to ignore it. An empty
+ * workspace is never due.
  */
 export function backupFreshness(input: {
   taskCount: number;
-  taskRevision: number;
   lastBackupAt: string | null;
-  coverage: BackupCoverage | null;
   now: number;
 }): BackupFreshness {
-  const { taskCount, taskRevision, lastBackupAt, coverage, now } = input;
-  if (taskCount === 0) return { state: 'empty', due: false };
+  const { taskCount, lastBackupAt, now } = input;
   const lastTime = lastBackupAt ? Date.parse(lastBackupAt) : NaN;
-  const backedUpAt = Number.isFinite(lastTime) ? lastTime : null;
-  if (!coverage || !Number.isFinite(Date.parse(coverage.date))) {
-    return { state: 'due-unknown', due: true, backedUpAt };
-  }
-  const coverageTime = Date.parse(coverage.date);
-  if (backedUpAt === null || backedUpAt !== coverageTime) {
-    return { state: 'due-unknown', due: true, backedUpAt };
-  }
-  if (coverage.taskRevision !== taskRevision) {
-    return { state: 'due-revision', due: true, backedUpAt };
-  }
-  if (now - coverageTime >= BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000) {
-    return { state: 'due-age', due: true, backedUpAt: coverageTime };
-  }
-  return { state: 'fresh', due: false, backedUpAt: coverageTime };
+  const daysAgo = Number.isFinite(lastTime)
+    ? Math.max(0, Math.floor((now - lastTime) / DAY_MS))
+    : null;
+  return {
+    daysAgo,
+    due: taskCount > 0 && (daysAgo === null || daysAgo >= BACKUP_REMINDER_DAYS),
+  };
 }
 
 interface DiagnosticsInput {

@@ -95,7 +95,8 @@ export type SavedViewFilter =
 
 export type SavedViewSort = 'smart' | 'created-desc' | 'due-asc' | 'alpha-asc' | 'manual';
 
-export type SavedViewMode = 'list' | 'calendar' | 'timeline' | 'stats';
+/** Legacy 'timeline'/'stats' values normalize to 'list' on read. */
+export type SavedViewMode = 'list' | 'calendar';
 
 export type ProjectFilter =
   | { kind: 'all' }

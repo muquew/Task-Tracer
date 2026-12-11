@@ -20,7 +20,9 @@ export interface SavedViewOptions extends NormalizeOptions {
 
 const VALID_FILTERS = new Set<string>(['all', 'active', 'completed', 'archived', 'overdue', 'no-deadline']);
 const VALID_SORTS = new Set<string>(['smart', 'created-desc', 'due-asc', 'alpha-asc', 'manual']);
-const VALID_MODES = new Set<string>(['list', 'calendar', 'timeline', 'stats']);
+// 'timeline'/'stats' are dead legacy modes: anything but 'calendar'
+// (including those) normalizes to 'list' on read.
+const VALID_MODES = new Set<string>(['list', 'calendar']);
 
 /** Canonical decoder for both object and legacy string project filters. */
 function normalizeProjectFilter(value: unknown): ProjectFilter {

@@ -1,10 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import type { ImportConflictAction } from '../../data/backup';
-import type { SavedView } from '../../domain/types';
 import { formatNumber, formatTasksCount, useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore, type ImportPreview } from '../../store/tasks';
 import { XIcon } from '../../components/icons';
-import { isPickerOpen, SelectField } from '../../components/Pickers';
+import { isPickerOpen } from '../../components/Pickers';
 import sheet from '../../components/Sheet.module.css';
 import styles from '../SettingsView.module.css';
 
@@ -13,22 +11,11 @@ export interface ImportDialogState {
   preview: ImportPreview;
   text: string;
   mode: 'replace' | 'merge';
-  conflictDefault: ImportConflictAction;
-  actions: Map<number, ImportConflictAction>;
   riskConfirmed: boolean;
   snapshotDownloaded: boolean;
-  conflictRows: number;
-}
-
-export interface ViewsImportState {
-  incoming: SavedView[];
-  plan: ReturnType<ReturnType<typeof useTaskStore.getState>['prepareSavedViewsImport']>['plan'];
-  reviewedViewsJson: string;
-  text: string;
 }
 
 export type ConfirmState =
-  | { kind: 'delete-view'; view: SavedView }
   | { kind: 'clear-completed' }
   | { kind: 'clear-history' }
   | { kind: 'clear-all' }
@@ -36,9 +23,6 @@ export type ConfirmState =
 
 interface MergeCounts {
   added: number;
-  skipped: number;
-  replaced: number;
-  kept: number;
   after: number;
 }
 
@@ -48,8 +32,6 @@ interface Props {
   mergeCounts: MergeCounts | null;
   integrityLabel: string;
   submitImport: () => Promise<void>;
-  viewsImport: ViewsImportState | null;
-  setViewsImport: (next: ViewsImportState | null) => void;
   confirm: ConfirmState;
   setConfirm: (next: ConfirmState) => void;
   clearWord: string;
@@ -59,8 +41,8 @@ interface Props {
 }
 
 /**
- * The three settings dialogs (task import, saved-views import,
- * destructive confirm). Pure presentation over state owned by
+ * The two settings dialogs (task import, destructive confirm).
+ * Pure presentation over state owned by
  * SettingsView; store actions are called directly for apply steps.
  */
 export function SettingsDialogs({
@@ -69,8 +51,6 @@ export function SettingsDialogs({
   mergeCounts,
   integrityLabel,
   submitImport,
-  viewsImport,
-  setViewsImport,
   confirm,
   setConfirm,
   clearWord,
@@ -163,77 +143,18 @@ export function SettingsDialogs({
                       {s.importMerge}
                     </label>
                   </fieldset>
-                  <div className={styles.selectRow}>
-                    <span>{s.conflictDefault}</span>
-                    <SelectField
-                      label={s.conflictDefault}
-                      variant="value"
-                      value={importState.conflictDefault}
-                      disabled={importState.mode !== 'merge'}
-                      options={[
-                        { value: 'keep', label: s.conflictKeep },
-                        { value: 'skip', label: s.conflictSkip },
-                        { value: 'replace', label: s.conflictReplace },
-                      ]}
-                      onChange={(next) =>
-                        setImportState({
-                          ...importState,
-                          conflictDefault: next as ImportConflictAction,
-                          actions: new Map(),
-                        })
-                      }
-                    />
-                  </div>
+                  {importState.mode === 'merge' &&
+                    importState.preview.conflictIndexes.length > 0 && (
+                      <p className={styles.muted} role="status">
+                        {s.conflictKeepBoth}
+                      </p>
+                    )}
                   {importState.mode === 'merge' && mergeCounts && (
                     <p className={styles.muted} role="status">
-                      +{formatNumber(language, mergeCounts.added)} · {s.conflictSkip}{' '}
-                      {formatNumber(language, mergeCounts.skipped)} · {s.conflictReplace}{' '}
-                      {formatNumber(language, mergeCounts.replaced)} ·{' '}
+                      +{formatNumber(language, mergeCounts.added)} ·{' '}
                       {formatTasksCount(language, mergeCounts.after)}
                     </p>
                   )}
-                  {importState.mode === 'merge' &&
-                    importState.preview.conflictIndexes
-                      .slice(0, importState.conflictRows)
-                      .map((index) => {
-                        const task = importState.preview.parsed.tasks[index];
-                        if (!task) return null;
-                        return (
-                          <div key={index} className={styles.selectRow}>
-                            <span>{task.name}</span>
-                            <SelectField
-                              label={task.name}
-                              variant="value"
-                              value={importState.actions.get(index) ?? importState.conflictDefault}
-                              options={[
-                                { value: 'keep', label: s.conflictKeep },
-                                { value: 'skip', label: s.conflictSkip },
-                                { value: 'replace', label: s.conflictReplace },
-                              ]}
-                              onChange={(next) => {
-                                const actions = new Map(importState.actions);
-                                actions.set(index, next as ImportConflictAction);
-                                setImportState({ ...importState, actions });
-                              }}
-                            />
-                          </div>
-                        );
-                      })}
-                  {importState.mode === 'merge' &&
-                    importState.preview.conflictIndexes.length > importState.conflictRows && (
-                      <button
-                        type="button"
-                        className={styles.textBtn}
-                        onClick={() =>
-                          setImportState({
-                            ...importState,
-                            conflictRows: importState.conflictRows + 100,
-                          })
-                        }
-                      >
-                        {s.showMore}
-                      </button>
-                    )}
                 </div>
                 <div className={sheet.foot}>
                   <button
@@ -277,90 +198,6 @@ export function SettingsDialogs({
       </Dialog.Root>
 
       <Dialog.Root
-        open={viewsImport !== null}
-        onOpenChange={(open) => {
-          if (!open) setViewsImport(null);
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
-            <div className={sheet.grabber} aria-hidden />
-            <div className={sheet.head}>
-              <Dialog.Title>{s.viewsImportTitle}</Dialog.Title>
-              <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
-                <XIcon />
-              </Dialog.Close>
-            </div>
-            {viewsImport && (
-              <>
-                <div className={sheet.body}>
-                  <dl className={styles.stats}>
-                    <div>
-                      <dt>{s.viewsIncoming}</dt>
-                      <dd>{formatNumber(language, viewsImport.incoming.length)}</dd>
-                    </div>
-                    <div>
-                      <dt>{s.viewsAdded}</dt>
-                      <dd>{formatNumber(language, viewsImport.plan.added)}</dd>
-                    </div>
-                    <div>
-                      <dt>{s.viewsDuplicate}</dt>
-                      <dd>{formatNumber(language, viewsImport.plan.duplicate)}</dd>
-                    </div>
-                    <div>
-                      <dt>{s.viewsCapacity}</dt>
-                      <dd>{formatNumber(language, viewsImport.plan.capacity)}</dd>
-                    </div>
-                  </dl>
-                  <ul className={styles.previewList}>
-                    {viewsImport.incoming.map((view) => (
-                      <li key={view.id}>
-                        <span>{view.name}</span>
-                        <small>
-                          {view.filter} · {view.sort}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className={sheet.foot}>
-                  <button type="button" className={sheet.btn} onClick={() => setViewsImport(null)}>
-                    {s.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    className={`${sheet.btn} ${sheet.btnPrimary}`}
-                    disabled={viewsImport.plan.added === 0}
-                    onClick={() =>
-                      void useTaskStore
-                        .getState()
-                        .applySavedViewsImport(viewsImport.incoming, viewsImport.reviewedViewsJson)
-                        .then((result) => {
-                          if (result === 'ok') setViewsImport(null);
-                          else if (result === 'stale') {
-                            try {
-                              const prepared = useTaskStore
-                                .getState()
-                                .prepareSavedViewsImport(viewsImport.text);
-                              setViewsImport({ ...prepared, text: viewsImport.text });
-                            } catch {
-                              setViewsImport(null);
-                            }
-                          }
-                        })
-                    }
-                  >
-                    {s.importViews} {formatNumber(language, viewsImport.plan.added)}
-                  </button>
-                </div>
-              </>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      <Dialog.Root
         open={confirm !== null}
         onOpenChange={(open) => {
           if (!open) setConfirm(null);
@@ -375,9 +212,7 @@ export function SettingsDialogs({
             <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title>
-                {confirm?.kind === 'delete-view'
-                  ? `${s.deleteView}: ${confirm.view.name}`
-                  : confirm?.kind === 'clear-completed'
+                {confirm?.kind === 'clear-completed'
                     ? s.clearCompleted
                     : confirm?.kind === 'clear-history'
                       ? s.clearRecoveryHistory
@@ -420,9 +255,7 @@ export function SettingsDialogs({
                   const current = confirm;
                   setConfirm(null);
                   if (!current) return;
-                  if (current.kind === 'delete-view') {
-                    void useTaskStore.getState().deleteView(current.view.id);
-                  } else if (current.kind === 'clear-completed') {
+                  if (current.kind === 'clear-completed') {
                     void useTaskStore.getState().clearCompleted();
                   } else if (current.kind === 'clear-history') {
                     void useTaskStore
@@ -434,9 +267,7 @@ export function SettingsDialogs({
                   }
                 }}
               >
-                {confirm?.kind === 'delete-view'
-                  ? s.delete
-                  : confirm?.kind === 'clear-completed'
+                {confirm?.kind === 'clear-completed'
                     ? s.clearCompleted
                     : confirm?.kind === 'clear-history'
                       ? s.clearAction

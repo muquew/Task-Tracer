@@ -69,7 +69,7 @@ describe('project rename keeps the full in-memory task set (blocker 1)', () => {
     const preview = useTaskStore
       .getState()
       .prepareImport('in.json', JSON.stringify(createTaskBackup([makeTask(9)], 'backup')));
-    expect(await useTaskStore.getState().applyImport(preview, 'replace', 'keep')).toBe('ok');
+    expect(await useTaskStore.getState().applyImport(preview, 'replace')).toBe('ok');
     expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual([9]);
     await useTaskStore.getState().undo();
     const tasks = useTaskStore.getState().tasks;

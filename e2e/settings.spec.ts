@@ -43,7 +43,7 @@ test.describe('settings', () => {
   test('reminder sound/vibration default off, explicit on persists', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    await page.getByRole('tab', { name: '体验' }).click();
+    await page.getByRole('tab', { name: '提醒' }).click();
     const sound = page.getByRole('switch', { name: '提醒声音（所有任务）' });
     const vibration = page.getByRole('switch', { name: '提醒振动（所有任务）' });
     await expect(sound).toHaveAttribute('aria-checked', 'false');
@@ -55,7 +55,7 @@ test.describe('settings', () => {
     await page.reload();
     await expect(captureInput(page)).toBeEnabled();
     await goSettings(page);
-    await page.getByRole('tab', { name: '体验' }).click();
+    await page.getByRole('tab', { name: '提醒' }).click();
     await expect(page.getByRole('switch', { name: '提醒声音（所有任务）' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -75,14 +75,47 @@ test.describe('settings', () => {
     await expect(page.getByText(/回顾简报/)).toBeVisible();
   });
 
-  // Regression: the diagnostics user-agent (long, unbroken) widened
-  // the settings grid past the viewport. It now wraps in full inside
-  // its row: complete text visible, no sideways scroll.
-  test('help tab shows full user-agent without horizontal overflow', async ({ page }) => {
+  // Settings is four pages: 外观 / 提醒 / 数据 / 帮助. Cleanup lives
+  // in 数据; recovery points and diagnostics fold at its bottom;
+  // no CSV or saved-views entries anywhere.
+  test('four tabs; cleanup in data, recovery + diagnostics folded', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
-    await page.getByRole('tab', { name: '帮助' }).click();
-    await expect(page.getByRole('heading', { name: '诊断信息' })).toBeVisible();
+    for (const name of ['外观', '提醒', '数据', '帮助']) {
+      await expect(page.getByRole('tab', { name })).toBeVisible();
+    }
+    await expect(page.getByRole('tab', { name: '体验' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: '清理' })).toHaveCount(0);
+
+    await page.getByRole('tab', { name: '数据' }).click();
+    await expect(page.getByRole('button', { name: '导出备份 JSON' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /导出 CSV/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /保存视图/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '清理' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '清除全部数据' })).toBeVisible();
+    // Folded: summaries visible, contents hidden until opened.
+    await expect(page.getByText('暂无恢复点')).toBeHidden();
+    await page.locator('summary:visible', { hasText: '恢复点' }).click();
+    await expect(page.getByText('暂无恢复点')).toBeVisible();
+  });
+
+  test('Ctrl+, toggles settings', async ({ page }) => {
+    await gotoApp(page);
+    await page.keyboard.press('Control+,');
+    await expect(page.getByRole('tablist', { name: '设置与数据' })).toBeVisible();
+    await page.keyboard.press('Control+,');
+    await expect(page.getByRole('tablist', { name: '设置与数据' })).toHaveCount(0);
+  });
+
+  // Regression: the diagnostics user-agent (long, unbroken) widened
+  // the settings grid past the viewport. It now wraps in full inside
+  // its row (folded at the data page bottom): complete text visible,
+  // no sideways scroll.
+  test('data tab diagnostics show full user-agent without horizontal overflow', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '数据' }).click();
+    await page.locator('summary:visible', { hasText: '诊断信息' }).click();
     const ua = page.getByTestId('diagnostics-user-agent');
     await expect(ua).toHaveText(await page.evaluate(() => navigator.userAgent));
     const overflow = await page.evaluate(() => {
@@ -96,6 +129,7 @@ test.describe('settings', () => {
     });
     expect(overflow).toEqual([]);
   });
+
 });
 
 test.describe('offline / persistence', () => {

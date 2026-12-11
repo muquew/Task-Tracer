@@ -94,38 +94,31 @@ describe('isActive / isOverdue', () => {
 });
 
 describe('currentBackupFreshness', () => {
-  const base = { tasks: [makeTask(1)], revision: 3, lastBackupAt: null, backupCoverage: null };
-
-  it('no tasks: empty, never due', () => {
-    expect(currentBackupFreshness({ ...base, tasks: [] })).toEqual({
-      state: 'empty',
+  it('no tasks: never due', () => {
+    expect(currentBackupFreshness({ tasks: [], lastBackupAt: null })).toEqual({
+      daysAgo: null,
       due: false,
     });
   });
 
-  it('tasks but no backup coverage: due-unknown', () => {
-    expect(currentBackupFreshness(base).state).toBe('due-unknown');
-    expect(currentBackupFreshness(base).due).toBe(true);
+  it('tasks but never backed up: due', () => {
+    expect(currentBackupFreshness({ tasks: [makeTask(1)], lastBackupAt: null })).toEqual({
+      daysAgo: null,
+      due: true,
+    });
   });
 
-  it('coverage at current revision, recent: fresh', () => {
-    const date = new Date().toISOString();
-    const result = currentBackupFreshness({
-      ...base,
-      lastBackupAt: Date.parse(date),
-      backupCoverage: { date, taskRevision: 3 },
-    });
-    expect(result).toEqual({ state: 'fresh', due: false, backedUpAt: Date.parse(date) });
+  it('backed up just now: 0 days, fresh', () => {
+    expect(
+      currentBackupFreshness({ tasks: [makeTask(1)], lastBackupAt: Date.now() }),
+    ).toEqual({ daysAgo: 0, due: false });
   });
 
-  it('coverage behind current revision: due-revision', () => {
-    const date = new Date().toISOString();
+  it('backed up eight days ago: due by age alone', () => {
     const result = currentBackupFreshness({
-      ...base,
-      lastBackupAt: Date.parse(date),
-      backupCoverage: { date, taskRevision: 2 },
+      tasks: [makeTask(1)],
+      lastBackupAt: Date.now() - 8 * 86400_000,
     });
-    expect(result.state).toBe('due-revision');
-    expect(result.due).toBe(true);
+    expect(result).toEqual({ daysAgo: 8, due: true });
   });
 });

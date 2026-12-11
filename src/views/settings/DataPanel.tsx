@@ -1,18 +1,22 @@
-import { formatTasksCount } from '../../i18n/ui';
+import { formatLastBackup, formatTasksCount } from '../../i18n/ui';
 import { DownloadIcon } from '../../components/icons';
 import styles from '../SettingsView.module.css';
 import { formatBytes } from './controls';
 import type { SettingsState } from './useSettingsState';
 
-/** Settings "data" tab markup; state lives in useSettingsState. */
+/**
+ * Settings "data" tab: backup/import, storage, cleanup, and the
+ * folded recovery-points and diagnostics sections at the bottom.
+ * State lives in useSettingsState.
+ */
 export function DataPanel({ ctx }: { ctx: SettingsState }) {
   const {
-    s, readingFile, readToken, setReadingFile, freshness, lastBackupAt, language,
-    unavailable, store, importInput, viewsInput, onImportFile, onViewsFile,
+    s, readingFile, readToken, setReadingFile, freshness, language, tasks,
+    unavailable, store, importInput, onImportFile,
     storageInfo, refreshStorage, recoveryLoaded, recovery, selectedPoint,
     setSelectedPoint, setRestoreConfirmed, setPreviewRows, selectedRecovery,
     previewRows, restoreConfirmed, revision, historyIds, refreshRecovery,
-    setConfirm,
+    setConfirm, setClearWord, completedCount, diagnostics,
   } = ctx;
   return (
   <>
@@ -25,7 +29,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
           </span>
           <button
             type="button"
-            className={styles.button}
+            className={styles.textBtn}
             onClick={() => {
               readToken.current += 1;
               setReadingFile(null);
@@ -39,19 +43,9 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
     <div className={styles.group}>
       <div className={styles.row}>
         <span>
-          {freshness.state === 'empty'
+          {tasks.length === 0
             ? s.backupEmpty
-            : freshness.state === 'fresh'
-              ? s.backupFresh
-            : freshness.state === 'due-unknown'
-              ? s.backupUnknown
-              : s.backupDue}
-          <small>
-            {s.lastBackup} ·{' '}
-            {lastBackupAt
-              ? new Date(lastBackupAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
-              : s.never}
-          </small>
+            : formatLastBackup(language, freshness.daysAgo)}
         </span>
         <span className={freshness.due ? styles.dueDot : styles.freshDot} aria-hidden />
       </div>
@@ -68,41 +62,11 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </button>
       <button
         type="button"
-        className={`${styles.actionRow} ${styles.downloadRow}`}
-        disabled={unavailable}
-        onClick={() => void store.getState().exportCsv()}
-      >
-        {s.exportCsv}
-        <span className={styles.downloadIcon} aria-hidden>
-          <DownloadIcon />
-        </span>
-      </button>
-      <button
-        type="button"
-        className={`${styles.actionRow} ${styles.downloadRow}`}
-        disabled={unavailable}
-        onClick={() => void store.getState().exportSavedViews()}
-      >
-        {s.exportViews}
-        <span className={styles.downloadIcon} aria-hidden>
-          <DownloadIcon />
-        </span>
-      </button>
-      <button
-        type="button"
         className={styles.actionRow}
         disabled={unavailable}
         onClick={() => importInput.current?.click()}
       >
         {s.importBackup}
-      </button>
-      <button
-        type="button"
-        className={styles.actionRow}
-        disabled={unavailable}
-        onClick={() => viewsInput.current?.click()}
-      >
-        {s.importViews}
       </button>
       <button
         type="button"
@@ -122,17 +86,6 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
         aria-label={s.importBackup}
         onChange={(e) => {
           void onImportFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
-      <input
-        ref={viewsInput}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        aria-label={s.importViews}
-        onChange={(e) => {
-          void onViewsFile(e.target.files?.[0]);
           e.target.value = '';
         }}
       />
@@ -169,110 +122,205 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </div>
     </div>
 
-    <h2 className={styles.sectionTitle}>{s.recoveryPoints}</h2>
+    <h2 className={styles.sectionTitle}>{s.cleanup}</h2>
     <div className={styles.group}>
-      {recoveryLoaded && recovery.length === 0 && (
+      <div className={styles.row}>
+        <span id="cleanup-status">
+          {completedCount > 0
+            ? formatTasksCount(language, completedCount)
+            : s.nothingToClean}
+        </span>
+      </div>
+      <button
+        type="button"
+        className={styles.actionRow}
+        disabled={unavailable || completedCount === 0}
+        aria-disabled={unavailable || completedCount === 0}
+        aria-describedby="cleanup-status"
+        onClick={() => void store.getState().archiveCompleted()}
+      >
+        {s.archiveCompleted}
+      </button>
+      <button
+        type="button"
+        className={`${styles.actionRow} ${styles.dangerText}`}
+        disabled={unavailable || completedCount === 0}
+        aria-disabled={unavailable || completedCount === 0}
+        aria-describedby="cleanup-status"
+        onClick={() => setConfirm({ kind: 'clear-completed' })}
+      >
+        {s.clearCompleted}
+      </button>
+      <button
+        type="button"
+        className={`${styles.actionRow} ${styles.dangerText}`}
+        disabled={unavailable}
+        onClick={() => {
+          setClearWord('');
+          setConfirm({ kind: 'clear-all' });
+        }}
+      >
+        {s.clearAllData}
+      </button>
+    </div>
+
+    <details className={styles.fold}>
+      <summary>{s.recoveryPoints}</summary>
+      <div className={styles.group}>
+        {recoveryLoaded && recovery.length === 0 && (
+          <div className={styles.row}>
+            <span className={styles.muted}>{s.noRecoveryPoints}</span>
+          </div>
+        )}
+        {recovery.map((point) => (
+          <div key={point.id} className={styles.recoveryRow}>
+            <label>
+              <input
+                type="radio"
+                name="recovery-point"
+                checked={selectedPoint === point.id}
+                disabled={unavailable}
+                onChange={() => {
+                  setSelectedPoint(point.id);
+                  setRestoreConfirmed(false);
+                  setPreviewRows(100);
+                }}
+              />
+              <span>
+                {new Date(point.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
+                <small>
+                  {formatTasksCount(language, point.tasks.length)}
+                </small>
+              </span>
+            </label>
+            <button
+              type="button"
+              className={styles.textBtn}
+              onClick={() => store.getState().exportRecoveryPoint(point)}
+            >
+              {s.exportRecoveryPoint}
+            </button>
+          </div>
+        ))}
+        {selectedRecovery && (
+          <div className={styles.recoveryDetail}>
+            <details>
+              <summary>
+                {formatTasksCount(language, selectedRecovery.tasks.length)}
+              </summary>
+              <ul className={styles.previewList}>
+                {selectedRecovery.tasks.slice(0, previewRows).map((task) => (
+                  <li key={task.id}>
+                    <span>{task.name}</span>
+                    <small>{task.completed ? s.completed : s.inProgress}</small>
+                  </li>
+                ))}
+              </ul>
+              {selectedRecovery.tasks.length > previewRows && (
+                <button
+                  type="button"
+                  className={styles.textBtn}
+                  onClick={() => setPreviewRows((n) => n + 100)}
+                >
+                  {s.showMore}
+                </button>
+              )}
+            </details>
+            <label className={styles.checkRow}>
+              <input
+                type="checkbox"
+                checked={restoreConfirmed}
+                onChange={(e) => setRestoreConfirmed(e.target.checked)}
+              />
+              {s.confirmRestore}
+            </label>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={!restoreConfirmed || unavailable}
+              aria-disabled={!restoreConfirmed || unavailable}
+              onClick={() =>
+                void store
+                  .getState()
+                  .restoreRecoveryPoint(selectedRecovery.id, revision, historyIds)
+                  .then((result) => {
+                    if (result === 'ok') {
+                      setSelectedPoint(null);
+                      setRestoreConfirmed(false);
+                      void refreshRecovery();
+                    } else {
+                      void refreshRecovery();
+                    }
+                  })
+              }
+            >
+              {s.restore}
+            </button>
+          </div>
+        )}
+        {recovery.length > 0 && (
+          <button
+            type="button"
+            className={`${styles.actionRow} ${styles.dangerText}`}
+            disabled={unavailable}
+            onClick={() => setConfirm({ kind: 'clear-history' })}
+          >
+            {s.clearRecoveryHistory}
+          </button>
+        )}
+      </div>
+    </details>
+
+    <details className={styles.fold}>
+      <summary>{s.diagnostics}</summary>
+      <div className={styles.group}>
         <div className={styles.row}>
-          <span className={styles.muted}>{s.noRecoveryPoints}</span>
+          <span>{s.diagnosticsVersion}</span>
+          <span className={styles.value}>{diagnostics?.appVersion ?? '—'}</span>
         </div>
-      )}
-      {recovery.map((point) => (
-        <div key={point.id} className={styles.recoveryRow}>
-          <label>
-            <input
-              type="radio"
-              name="recovery-point"
-              checked={selectedPoint === point.id}
-              disabled={unavailable}
-              onChange={() => {
-                setSelectedPoint(point.id);
-                setRestoreConfirmed(false);
-                setPreviewRows(100);
-              }}
-            />
-            <span>
-              {new Date(point.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
-              <small>
-                {formatTasksCount(language, point.tasks.length)}
-              </small>
-            </span>
-          </label>
-          <button
-            type="button"
-            className={styles.textBtn}
-            onClick={() => store.getState().exportRecoveryPoint(point)}
-          >
-            {s.exportRecoveryPoint}
-          </button>
+        <div className={`${styles.row} ${styles.uaRow}`}>
+          <span>{s.diagnosticsBrowser}</span>
+          <span className={styles.uaValue} data-testid="diagnostics-user-agent">
+            {diagnostics?.browser.userAgent ?? '—'}
+          </span>
         </div>
-      ))}
-      {selectedRecovery && (
-        <div className={styles.recoveryDetail}>
-          <details>
-            <summary>
-              {formatTasksCount(language, selectedRecovery.tasks.length)}
-            </summary>
-            <ul className={styles.previewList}>
-              {selectedRecovery.tasks.slice(0, previewRows).map((task) => (
-                <li key={task.id}>
-                  <span>{task.name}</span>
-                  <small>{task.completed ? s.completed : s.inProgress}</small>
-                </li>
-              ))}
-            </ul>
-            {selectedRecovery.tasks.length > previewRows && (
-              <button
-                type="button"
-                className={styles.textBtn}
-                onClick={() => setPreviewRows((n) => n + 100)}
-              >
-                {s.showMore}
-              </button>
-            )}
-          </details>
-          <label className={styles.checkRow}>
-            <input
-              type="checkbox"
-              checked={restoreConfirmed}
-              onChange={(e) => setRestoreConfirmed(e.target.checked)}
-            />
-            {s.confirmRestore}
-          </label>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            disabled={!restoreConfirmed || unavailable}
-            aria-disabled={!restoreConfirmed || unavailable}
-            onClick={() =>
-              void store
-                .getState()
-                .restoreRecoveryPoint(selectedRecovery.id, revision, historyIds)
-                .then((result) => {
-                  if (result === 'ok') {
-                    setSelectedPoint(null);
-                    setRestoreConfirmed(false);
-                    void refreshRecovery();
-                  } else {
-                    void refreshRecovery();
-                  }
-                })
-            }
-          >
-            {s.restore}
-          </button>
+        <div className={styles.row}>
+          <span>{s.diagnosticsOnline}</span>
+          <span className={styles.value}>
+            {diagnostics ? (diagnostics.browser.online ? s.online : s.offline) : '—'}
+          </span>
         </div>
-      )}
-      {recovery.length > 0 && (
+        <div className={styles.row}>
+          <span>{s.diagnosticsStorage}</span>
+          <span className={styles.value}>
+            {diagnostics
+              ? diagnostics.storage.available
+                ? s.available
+                : s.unavailable
+              : '—'}
+          </span>
+        </div>
         <button
           type="button"
-          className={`${styles.actionRow} ${styles.dangerText}`}
-          disabled={unavailable}
-          onClick={() => setConfirm({ kind: 'clear-history' })}
+          className={styles.actionRow}
+          disabled={!diagnostics}
+          onClick={() => {
+            if (!diagnostics) return;
+            const blob = new Blob([JSON.stringify(diagnostics, null, 2)], {
+              type: 'application/json',
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `task-tracer-diagnostics-${diagnostics.appVersion}.json`;
+            a.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
         >
-          {s.clearRecoveryHistory}
+          {s.exportDiagnostics}
         </button>
-      )}
-    </div>
+      </div>
+    </details>
   </>
   );
 }

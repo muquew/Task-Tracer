@@ -38,7 +38,6 @@ export function Palette() {
   const planMany = useTaskStore((st) => st.planMany);
   const exportBackup = useTaskStore((st) => st.exportBackup);
   const openSettings = useUiStore((st) => st.openSettings);
-  const exportSavedViews = useTaskStore((st) => st.exportSavedViews);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -139,28 +138,8 @@ export function Palette() {
         key: 'cmd-settings',
         group: s.paletteCommands,
         label: s.settingsData,
-        hint: 'Ctrl+M',
+        hint: 'Ctrl+,',
         icon: <SlidersIcon />,
-        run: () => {
-          close();
-          openSettings('data');
-        },
-      },
-      {
-        key: 'cmd-export-views',
-        group: s.paletteCommands,
-        label: s.exportViews,
-        icon: <ArchiveIcon />,
-        run: () => {
-          close();
-          void exportSavedViews();
-        },
-      },
-      {
-        key: 'cmd-import-views',
-        group: s.paletteCommands,
-        label: s.importViews,
-        icon: <ArchiveIcon />,
         run: () => {
           close();
           openSettings('data');
@@ -188,7 +167,7 @@ export function Palette() {
       },
     ].filter((c) => match(c.label) || c.key === 'cmd-new');
     return [...taskItems, ...projectItems, ...commands];
-  }, [query, tasks, s, language, navigate, openEditor, planMany, exportBackup, exportSavedViews, openSettings, setOpen]);
+  }, [query, tasks, s, language, navigate, openEditor, planMany, exportBackup, openSettings, setOpen]);
 
   useEffect(() => {
     setIndex(0);

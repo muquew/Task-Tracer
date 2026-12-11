@@ -112,7 +112,6 @@
 }
 .row,
 .actionRow,
-.viewRow,
 .recoveryRow {
   display: flex;
   align-items: center;
@@ -125,7 +124,6 @@
 }
 .row + .row,
 .actionRow,
-.viewRow + .viewRow,
 .recoveryRow + .recoveryRow {
   border-top: 0.5px solid var(--hair);
 }
@@ -134,7 +132,6 @@
   border-top: 0;
 }
 .row small,
-.viewName small,
 .recoveryRow small {
   display: block;
   color: var(--ink3);
@@ -316,32 +313,6 @@ a.actionRow {
   font-size: 14.5px;
   font-weight: 540;
 }
-.viewName {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.rowTools {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-.rowTools > button:not(.textBtn) {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  color: var(--ink2);
-}
-.rowTools > button:hover:not(:disabled) {
-  background: var(--fill);
-}
-.renameForm {
-  display: flex;
-  gap: 6px;
-  width: 100%;
-  align-items: center;
-}
-.renameForm input,
 .clearField input {
   flex: 1;
   min-width: 0;
@@ -413,19 +384,6 @@ kbd {
   gap: 7px;
   font-weight: 540;
 }
-.selectRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 9px 0;
-  border-top: 0.5px solid var(--hair);
-  font-size: 14.5px;
-}
-.selectRow span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .clearField {
   display: grid;
   gap: 9px;
@@ -441,14 +399,8 @@ kbd {
   }
   .row,
   .actionRow,
-  .viewRow,
   .recoveryRow {
     padding-inline: 15px;
-  }
-  .viewRow {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 5px;
   }
   .stats {
     grid-template-columns: repeat(2, 1fr);
@@ -456,7 +408,6 @@ kbd {
 }
 
 @media (pointer: coarse) {
-  .renameForm input,
   .clearField input {
     font-size: 16px;
   }
@@ -526,4 +477,35 @@ kbd {
 }
 .actionRow:disabled {
   cursor: not-allowed;
+}
+
+/* Folded sections (recovery points, diagnostics) at the data page
+   bottom: summary reads as a section title, content is a group. */
+.fold > summary {
+  display: flex;
+  align-items: baseline;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin: 12px 4px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-top: 1.8px solid var(--ink3);
+  border-right: 1.8px solid var(--ink3);
+  transform: rotate(45deg);
+  opacity: 0.75;
+}
+.fold[open] > summary::after {
+  transform: rotate(135deg);
 }

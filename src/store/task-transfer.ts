@@ -2,23 +2,13 @@ import type { SavedView, Task } from '../domain/types';
 import { TaskConflictError, type RecoveryCheckpoint } from '../data/repository';
 import { normalizeLoadedTasks, sanitizeDanglingReferences } from '../data/normalize';
 import {
-  createSavedViewsBackup,
   createTaskBackup,
-  exportTasksCsv,
   normalizeTaskNameForCompare,
-  parseSavedViewsBackup,
-  parseSavedViewsBackupJson,
-  parseTaskBackup,
   parseTaskBackupJson,
-  SAVED_VIEWS_MAX_BYTES,
   TASK_BACKUP_MAX_BYTES,
-  savedViewsBackupFilename,
   taskBackupFilename,
-  tasksCsvFilename,
-  type ImportConflictAction,
 } from '../data/backup';
-export { SAVED_VIEWS_MAX_BYTES, TASK_BACKUP_MAX_BYTES };
-import { planSavedViewsMerge } from '../data/saved-views';
+export { TASK_BACKUP_MAX_BYTES };
 import { buildDiagnostics } from '../domain/settings';
 import { useLanguageStore } from '../i18n/ui';
 import { showToast } from './toast';
@@ -88,32 +78,6 @@ export function createTransferActions({ get, set }: TransferHost) {
       showToast(s().backupExported);
     },
 
-    exportCsv: async () => {
-      try {
-        const repo = await ensureRepository();
-        const snapshot = await repo.readTaskSnapshot();
-        const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
-        const date = new Date().toISOString();
-        downloadText(tasksCsvFilename(date), exportTasksCsv(tasks), 'text/csv;charset=utf-8');
-        showToast(s().csvExported);
-      } catch {
-        showToast(s().storageUnavailable, { tone: 'error' });
-      }
-    },
-
-    exportSavedViews: async () => {
-      try {
-        const repo = await ensureRepository();
-        const views = await repo.getSavedViews();
-        const payload = createSavedViewsBackup(views);
-        downloadText(savedViewsBackupFilename(payload.date), JSON.stringify(payload, null, 2));
-        set({ savedViews: views });
-        showToast(s().viewsExported);
-      } catch {
-        showToast(s().importFailed, { tone: 'error' });
-      }
-    },
-
     prepareImport: (fileName: string, text: string): ImportPreview => {
       const zh = useLanguageStore.getState().language === 'zh-CN';
       const parsed = parseTaskBackupJson(text, {
@@ -172,8 +136,6 @@ export function createTransferActions({ get, set }: TransferHost) {
     applyImport: queuedWrite(async (
         preview: ImportPreview,
         mode: 'replace' | 'merge',
-        conflictDefault: ImportConflictAction,
-        conflictActions?: ReadonlyMap<number, ImportConflictAction>,
       ): Promise<ImportApplyResult> => {
       if (session.observedRevision !== preview.reviewedRevision) {
         await get().load();
@@ -188,8 +150,8 @@ export function createTransferActions({ get, set }: TransferHost) {
           mode === 'replace'
             ? await repo.replaceAll(sanitizeDanglingReferences(preview.parsed.tasks), preview.reviewedRevision)
             : await repo.mergeImport(preview.parsed.tasks, preview.reviewedRevision, {
-                conflictDefault,
-                ...(conflictActions ? { conflictActions } : {}),
+                // Same-name conflicts keep both; no strategy picker.
+                conflictDefault: 'keep',
               });
         session.observedRevision = receipt.taskRevision;
         session.undoEntry = { beforeTasks, beforeViews, afterRevision: session.observedRevision };
@@ -211,50 +173,6 @@ export function createTransferActions({ get, set }: TransferHost) {
           showToast(s().staleImport, { tone: 'error' });
           return 'stale';
         }
-        showToast(s().importFailed, { tone: 'error' });
-        return 'failed';
-      }
-    }),
-
-    prepareSavedViewsImport: (text: string) => {
-      const incoming = parseSavedViewsBackupJson(text);
-      return {
-        incoming,
-        plan: planSavedViewsMerge(get().savedViews, incoming),
-        reviewedViewsJson: JSON.stringify(get().savedViews),
-      };
-    },
-
-    applySavedViewsImport: queuedWrite(async (
-        incoming: SavedView[],
-        reviewedViewsJson: string,
-      ): Promise<'ok' | 'stale' | 'failed'> => {
-      try {
-        const repo = await ensureRepository();
-        let stale = false;
-        let skippedOverCap = 0;
-        const views = await repo.updateSavedViews((current) => {
-          if (JSON.stringify(current) !== reviewedViewsJson) {
-            stale = true;
-            return current;
-          }
-          const plan = planSavedViewsMerge(current, incoming);
-          skippedOverCap = plan.capacity;
-          return plan.views;
-        });
-        set({ savedViews: views });
-        if (stale) {
-          showToast(s().staleImport, { tone: 'error' });
-          return 'stale';
-        }
-        // Never silently drop views over the 12 cap: name the count.
-        showToast(
-          skippedOverCap > 0
-            ? s().viewsImportedTruncated.replace('{count}', String(skippedOverCap))
-            : s().viewsImported,
-        );
-        return 'ok';
-      } catch {
         showToast(s().importFailed, { tone: 'error' });
         return 'failed';
       }
@@ -379,21 +297,5 @@ export function createTransferActions({ get, set }: TransferHost) {
       });
     },
 
-    seedDevFixture: queuedWrite(async () => {
-      if (!import.meta.env.DEV) return;
-      const [richFixture, viewsFixture] = await Promise.all([
-        fetch('/src/data/fixtures/task-backup-rich-5.3.0.json').then((r) => r.json() as Promise<unknown>),
-        fetch('/src/data/fixtures/saved-views-5.3.0.json').then((r) => r.json() as Promise<unknown>),
-      ]);
-      const repo = await ensureRepository();
-      const parsed = parseTaskBackup(richFixture);
-      const receipt = await repo.replaceAll(parsed.tasks, session.observedRevision);
-      session.observedRevision = receipt.taskRevision;
-      const views = parseSavedViewsBackup(viewsFixture);
-      await repo.updateSavedViews(() => views);
-      session.undoEntry = null;
-      set({ canUndo: false });
-      await get().load();
-    }),
   };
 }

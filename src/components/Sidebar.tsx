@@ -1,58 +1,41 @@
-import { useState, type CSSProperties } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
-import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
+import type { CSSProperties } from 'react';
+import { formatLastBackup, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
 import { currentBackupFreshness, isActive, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import {
-  CalendarIcon,
   LogoIcon,
-  ClockIcon,
-  FlagIcon,
   InboxIcon,
   SearchIcon,
   SlidersIcon,
   SunIcon,
-  XIcon,
 } from './icons';
 import styles from './Sidebar.module.css';
-import sheet from './Sheet.module.css';
 
+/**
+ * Sidebar: today / library / projects / search / settings. Nothing
+ * else — warehouse anxiety (overdue presets, saved views) does not
+ * hang here; the desk is the only count shown.
+ */
 export function Sidebar() {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
-  const savedViews = useTaskStore((st) => st.savedViews);
-  const deleteView = useTaskStore((st) => st.deleteView);
-  const revision = useTaskStore((st) => st.revision);
   const lastBackupAt = useTaskStore((st) => st.lastBackupAt);
-  const backupCoverage = useTaskStore((st) => st.backupCoverage);
-  const [deletingView, setDeletingView] = useState<{ id: string; name: string } | null>(null);
   const route = useUiStore((st) => st.route);
   const navigate = useUiStore((st) => st.navigate);
-  const setLibrary = useUiStore((st) => st.setLibrary);
-  const applySavedView = useUiStore((st) => st.applySavedView);
   const openSettings = useUiStore((st) => st.openSettings);
   const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
   const status = useTaskStore((st) => st.status);
 
-  const now = new Date();
-  const todayKey = localDateKey(now);
+  const todayKey = localDateKey(new Date());
   // Decision 6: the desk shows its count; the warehouse stays quiet
   // (no library total, no overdue tally, no other sidebar badges).
   const todayCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
   const projects = summarizeProjects(tasks);
-
-  const preset = (patch: Parameters<typeof setLibrary>[0]) => {
-    setLibrary({
-      searchQuery: '',
-      projectFilter: { kind: 'all' },
-      dayFilter: null,
-      mode: 'list',
-      ...patch,
-    });
-    navigate({ kind: 'library' });
-  };
+  const freshness = currentBackupFreshness({ tasks, lastBackupAt });
+  const backupLabel =
+    tasks.length === 0 ? s.backupEmpty : formatLastBackup(language, freshness.daysAgo);
 
   return (
     <aside className={styles.sidebar}>
@@ -115,51 +98,6 @@ export function Sidebar() {
         </>
       )}
 
-      <div className={styles.sideLabel}>{s.savedViews}</div>
-      <button
-        type="button"
-        className={styles.saved}
-        onClick={() => preset({ filter: 'overdue' })}
-      >
-        <ClockIcon />
-        {s.overdue}
-      </button>
-      <button
-        type="button"
-        className={styles.saved}
-        onClick={() => preset({ filter: 'active', searchQuery: 'due:week' })}
-      >
-        <CalendarIcon />
-        {s.dueThisWeek}
-      </button>
-      <button
-        type="button"
-        className={styles.saved}
-        onClick={() => preset({ filter: 'no-deadline' })}
-      >
-        <FlagIcon />
-        {s.noDeadline}
-      </button>
-      {savedViews.map((v) => (
-        <div key={v.id} className={styles.savedRow}>
-          <button type="button" className={styles.saved} onClick={() => applySavedView(v)}>
-            <FlagIcon />
-            <span>
-              {v.name}
-              {v.searchQuery && <small className={styles.savedMeta}>{v.searchQuery}</small>}
-            </span>
-          </button>
-          <button
-            type="button"
-            className={styles.savedDelete}
-            aria-label={`${s.deleteView}: ${v.name}`}
-            onClick={() => setDeletingView({ id: v.id, name: v.name })}
-          >
-            <XIcon />
-          </button>
-        </div>
-      ))}
-
       <div className={styles.sideFoot}>
         <button
           type="button"
@@ -179,73 +117,20 @@ export function Sidebar() {
         >
           <SlidersIcon />
           {s.settingsData}
-          <kbd className={styles.kbd}>Ctrl+M</kbd>
+          <kbd className={styles.kbd}>Ctrl+,</kbd>
         </button>
         <button
           type="button"
           className={styles.backup}
-          title={
-            currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
-              ? s.backupDue
-              : s.backedUp
-          }
+          title={backupLabel}
           onClick={() => openSettings('data')}
         >
           <span
-            className={`${styles.backupDot} ${
-              currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
-                ? styles.backupDotStale
-                : ''
-            }`}
+            className={`${styles.backupDot} ${freshness.due ? styles.backupDotStale : ''}`}
           />
-          {currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
-            ? s.backupDue
-            : s.backedUp}
+          {backupLabel}
         </button>
       </div>
-      <Dialog.Root
-        open={deletingView !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeletingView(null);
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content
-            className={`${sheet.sheet} ${sheet.confirmSheet}`}
-            aria-describedby={undefined}
-          >
-            <div className={sheet.grabber} aria-hidden />
-            <div className={sheet.head}>
-              <Dialog.Title>
-                {s.deleteView}: {deletingView?.name}
-              </Dialog.Title>
-              <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
-                <XIcon />
-              </Dialog.Close>
-            </div>
-            <div className={sheet.body}>
-              <p className={sheet.confirmBody}>{s.deleteConfirmBody}</p>
-            </div>
-            <div className={sheet.foot}>
-              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog */}
-              <button type="button" className={sheet.btn} autoFocus onClick={() => setDeletingView(null)}>
-                {s.cancel}
-              </button>
-              <button
-                type="button"
-                className={`${sheet.btn} ${sheet.btnDanger}`}
-                onClick={() => {
-                  if (deletingView) void deleteView(deletingView.id);
-                  setDeletingView(null);
-                }}
-              >
-                {s.delete}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
     </aside>
   );
 }

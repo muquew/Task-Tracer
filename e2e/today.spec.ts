@@ -144,11 +144,13 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
     await expect(rail.getByText(/今日计划逾期/)).toContainText('0 件');
 
-    // Sidebar badges: today count only — library/overdue/etc. bare.
+    // Sidebar: today/library/projects/search/settings only — no
+    // overdue presets, no saved-views section, today count only.
     await expect(page.getByRole('button', { name: '任务库', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '逾期', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '本周截止', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '无截止日期', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '逾期', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '本周截止', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '无截止日期', exact: true })).toHaveCount(0);
+    await expect(page.getByText('保存视图', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^今天\s*0$/ })).toBeVisible();
 
     // Desk tasks do surface: overdue planned today + next due today.
@@ -187,12 +189,12 @@ test.describe('example tasks (decision 7)', () => {
       main(page).getByRole('article', { name: /示例：我在任务库里等待/ }),
     ).toHaveCount(0);
     await expect(
-      main(page).getByRole('article', { name: /示例：其余先放下/ }),
+      main(page).getByRole('article', { name: /示例：挑选后才会来到今天/ }),
     ).toHaveCount(0);
 
     await goLibrary(page);
     await expect(taskRow(page, '示例：这一件在今天的桌面上')).toBeVisible();
-    await expect(taskRow(page, '示例：我在任务库里等待，需要时为今天挑选我')).toBeVisible();
-    await expect(taskRow(page, '示例：其余先放下，挑选后才会来到今天')).toBeVisible();
+    await expect(taskRow(page, '示例：我在任务库里等待')).toBeVisible();
+    await expect(taskRow(page, '示例：挑选后才会来到今天')).toBeVisible();
   });
 });

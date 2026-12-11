@@ -2,17 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecoveryCheckpoint } from '../../data/repository';
 import { useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore } from '../../store/tasks';
-import { SAVED_VIEWS_MAX_BYTES, TASK_BACKUP_MAX_BYTES } from '../../store/task-transfer';
+import { TASK_BACKUP_MAX_BYTES } from '../../store/task-transfer';
 import { currentBackupFreshness } from '../../store/selectors';
 import { useThemeStore } from '../../store/theme';
 import { showToast } from '../../store/toast';
 import { useUiStore, type SettingsTab } from '../../store/ui';
 import { useInstallPrompt } from '../../pwa';
-import type {
-  ConfirmState,
-  ImportDialogState,
-  ViewsImportState,
-} from './SettingsDialogs';
+import type { ConfirmState, ImportDialogState } from './SettingsDialogs';
 
 /**
  * All settings state and handlers, shared by the tab panels and the
@@ -24,10 +20,8 @@ export function useSettingsState(tab: SettingsTab) {
   const language = useLanguageStore((st) => st.language);
   const status = useTaskStore((st) => st.status);
   const tasks = useTaskStore((st) => st.tasks);
-  const savedViews = useTaskStore((st) => st.savedViews);
   const revision = useTaskStore((st) => st.revision);
   const lastBackupAt = useTaskStore((st) => st.lastBackupAt);
-  const backupCoverage = useTaskStore((st) => st.backupCoverage);
   const accent = useTaskStore((st) => st.accent);
   const notificationsEnabled = useTaskStore((st) => st.notificationsEnabled);
   const reminderSound = useTaskStore((st) => st.reminderSound);
@@ -40,12 +34,7 @@ export function useSettingsState(tab: SettingsTab) {
   const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
   const unavailable = status !== 'ready';
 
-  const freshness = currentBackupFreshness({
-    tasks,
-    revision,
-    lastBackupAt,
-    backupCoverage,
-  });
+  const freshness = currentBackupFreshness({ tasks, lastBackupAt });
   const completedCount = tasks.filter((t) => t.completed && !t.archived).length;
 
   const [recovery, setRecovery] = useState<RecoveryCheckpoint[]>([]);
@@ -63,12 +52,9 @@ export function useSettingsState(tab: SettingsTab) {
   > | null>(null);
 
   const [importState, setImportState] = useState<ImportDialogState | null>(null);
-  const [viewsImport, setViewsImport] = useState<ViewsImportState | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [clearWord, setClearWord] = useState('');
-  const [renamingView, setRenamingView] = useState<{ id: string; name: string } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
-  const viewsInput = useRef<HTMLInputElement>(null);
   const readToken = useRef(0);
   const [readingFile, setReadingFile] = useState<string | null>(null);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
@@ -77,13 +63,11 @@ export function useSettingsState(tab: SettingsTab) {
   const tabLabel = (value: SettingsTab) =>
     value === 'appearance'
       ? s.appearance
-      : value === 'data'
-        ? s.data
-        : value === 'experience'
-          ? s.experience
-          : value === 'cleanup'
-            ? s.cleanup
-            : s.help;
+      : value === 'reminders'
+        ? s.reminders
+        : value === 'data'
+          ? s.data
+          : s.help;
 
   const refreshRecovery = useCallback(async () => {
     if (unavailable) return;
@@ -121,7 +105,7 @@ export function useSettingsState(tab: SettingsTab) {
   }, [refreshRecovery, refreshStorage]);
 
   useEffect(() => {
-    if (tab !== 'help') return;
+    if (tab !== 'data') return;
     let cancelled = false;
     void store
       .getState()
@@ -153,11 +137,8 @@ export function useSettingsState(tab: SettingsTab) {
         preview,
         text,
         mode: 'replace',
-        conflictDefault: 'keep',
-        actions: new Map(),
         riskConfirmed: false,
         snapshotDownloaded: false,
-        conflictRows: 100,
       });
     } catch {
       if (token === readToken.current) showToast(s.importFailed, { tone: 'error' });
@@ -166,52 +147,12 @@ export function useSettingsState(tab: SettingsTab) {
     }
   };
 
-  const onViewsFile = async (file: File | undefined) => {
-    if (!file) return;
-    const token = ++readToken.current;
-    setReadingFile(file.name);
-    try {
-      if (file.size > SAVED_VIEWS_MAX_BYTES) throw new Error('saved views too large');
-      const text = await file.text();
-      if (token !== readToken.current) return;
-      const prepared = store.getState().prepareSavedViewsImport(text);
-      setViewsImport({ ...prepared, text });
-    } catch {
-      if (token === readToken.current) showToast(s.importFailed, { tone: 'error' });
-    } finally {
-      if (token === readToken.current) setReadingFile(null);
-    }
-  };
-
+  // Merge keeps both sides of a same-name conflict; there is no
+  // strategy picker, so the counts are just "all of them, appended".
   const mergeCounts = useMemo(() => {
     if (!importState) return null;
-    const { preview, conflictDefault, actions } = importState;
-    let added = 0;
-    let skipped = 0;
-    let replaced = 0;
-    let kept = 0;
-    preview.parsed.tasks.forEach((_, index) => {
-      if (!preview.conflictIndexes.includes(index)) {
-        added += 1;
-        return;
-      }
-      const action = actions.get(index) ?? conflictDefault;
-      if (action === 'skip') skipped += 1;
-      else if (action === 'replace') {
-        replaced += 1;
-        added += 1;
-      } else {
-        kept += 1;
-        added += 1;
-      }
-    });
-    return {
-      added,
-      skipped,
-      replaced,
-      kept,
-      after: preview.currentCount - replaced + added,
-    };
+    const added = importState.preview.parsed.tasks.length;
+    return { added, after: importState.preview.currentCount + added };
   }, [importState]);
 
   const submitImport = async () => {
@@ -229,7 +170,6 @@ export function useSettingsState(tab: SettingsTab) {
           ...importState,
           preview: rebuilt,
           mode: 'replace',
-          actions: new Map(),
           snapshotDownloaded: true,
         });
         showToast(s.staleImport, { tone: 'error' });
@@ -240,7 +180,7 @@ export function useSettingsState(tab: SettingsTab) {
     }
     const result = await store
       .getState()
-      .applyImport(preview, mode, importState.conflictDefault, importState.actions);
+      .applyImport(preview, mode);
     if (result === 'ok') {
       setImportState(null);
       void refreshRecovery();
@@ -250,7 +190,6 @@ export function useSettingsState(tab: SettingsTab) {
         ...importState,
         preview: rebuilt,
         mode: 'replace',
-        actions: new Map(),
         riskConfirmed: false,
         snapshotDownloaded: false,
       });
@@ -288,18 +227,18 @@ export function useSettingsState(tab: SettingsTab) {
           : s.integrityUnavailable;
 
   return {
-    s, language, tasks, savedViews, revision, lastBackupAt, accent,
+    s, language, tasks, revision, lastBackupAt, accent,
     notificationsEnabled, reminderSound, reminderVibration, store,
     themePreference, setThemePreference, closeSettings, openSettings,
     setPaletteOpen, unavailable, freshness, completedCount, recovery,
     recoveryLoaded, selectedPoint, setSelectedPoint, restoreConfirmed,
     setRestoreConfirmed, previewRows, setPreviewRows, storageInfo,
-    diagnostics, importState, setImportState, viewsImport, setViewsImport,
-    confirm, setConfirm, clearWord, setClearWord, renamingView,
-    setRenamingView, importInput, viewsInput, readToken, readingFile,
+    diagnostics, importState, setImportState,
+    confirm, setConfirm, clearWord, setClearWord,
+    importInput, readToken, readingFile,
     setReadingFile, updateStatus, setUpdateStatus, canInstall,
     promptInstall, tabLabel, refreshRecovery, selectedRecovery,
-    historyIds, onImportFile, onViewsFile, mergeCounts, submitImport,
+    historyIds, onImportFile, mergeCounts, submitImport,
     toggleNotifications, integrityLabel, refreshStorage,
   };
 }

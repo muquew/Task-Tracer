@@ -1,6 +1,4 @@
-import type { SavedView, SavedViewInput, Task } from '../domain/types';
-import type { ImportConflictAction } from '../data/backup';
-import type { SavedViewsMergePlan } from '../data/saved-views';
+import type { SavedView, Task } from '../domain/types';
 import type { buildDiagnostics, BackupCoverage } from '../domain/settings';
 import type { ReminderCandidate } from '../domain/reminders';
 import type { QuickAddResult } from '../domain/task-input';
@@ -15,13 +13,15 @@ import type {
 /**
  * The task store's full public shape: state fields plus every action.
  * Implementation is split across task-core (task mutations),
- * task-lifecycle (load/settings/undo/cleanup), task-views (saved
- * views), and task-transfer (backup/import/recovery); tasks.ts
+ * task-lifecycle (load/settings/undo/cleanup), and task-transfer
+ * (backup/import/recovery); tasks.ts
  * assembles them. This interface is the contract they all satisfy.
  */
 export interface TaskState {
   status: LoadStatus;
   tasks: Task[];
+  /** Legacy saved views: retained for data round-trip compatibility
+   * (load/undo/project-rename/clear-all), no UI entry points. */
   savedViews: SavedView[];
   revision: number;
   lastBackupAt: number | null;
@@ -79,31 +79,15 @@ export interface TaskState {
   skip: (id: number) => Promise<void>;
   reorder: (orderedIds: number[]) => Promise<void>;
   renameProject: (previous: string, next: string) => Promise<'ok' | 'exists' | 'conflict'>;
-  saveView: (view: SavedViewInput) => Promise<'ok' | 'limit'>;
-  deleteView: (id: string) => Promise<void>;
-  renameView: (id: string, name: string) => Promise<void>;
-  reorderView: (id: string, direction: -1 | 1) => Promise<void>;
   exportBackup: () => Promise<void>;
   exportEmergencyBackup: () => void;
-  exportCsv: () => Promise<void>;
-  exportSavedViews: () => Promise<void>;
   prepareImport: (fileName: string, text: string) => ImportPreview;
   downloadPreImportSnapshot: () => Promise<void>;
+  /** Merge keeps both sides of a same-name conflict. */
   applyImport: (
     preview: ImportPreview,
     mode: 'replace' | 'merge',
-    conflictDefault: ImportConflictAction,
-    conflictActions?: ReadonlyMap<number, ImportConflictAction>,
   ) => Promise<ImportApplyResult>;
-  prepareSavedViewsImport: (text: string) => {
-    incoming: SavedView[];
-    plan: SavedViewsMergePlan;
-    reviewedViewsJson: string;
-  };
-  applySavedViewsImport: (
-    incoming: SavedView[],
-    reviewedViewsJson: string,
-  ) => Promise<'ok' | 'stale' | 'failed'>;
   getRecoveryPoints: () => Promise<import('../data/repository').RecoveryCheckpoint[]>;
   restoreRecoveryPoint: (
     id: string,
@@ -120,7 +104,6 @@ export interface TaskState {
   addExampleTasks: () => Promise<boolean>;
   deliverReminder: (candidate: ReminderCandidate) => Promise<boolean>;
   collectDiagnostics: () => Promise<ReturnType<typeof buildDiagnostics>>;
-  seedDevFixture: () => Promise<void>;
 }
 
 /**

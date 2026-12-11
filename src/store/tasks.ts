@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { createCoreActions } from './task-core';
 import { createLifecycleActions } from './task-lifecycle';
 import { createTransferActions } from './task-transfer';
-import { createViewActions } from './task-views';
 import { storedReminderAlertEnabled } from '../domain/reminders';
 import { session } from './task-session';
 import { readLocal } from './task-io';
@@ -13,7 +12,7 @@ export type { ImportApplyResult, ImportPreview, LoadStatus, NewTaskFields } from
 /**
  * The task store, assembled from action slices (see task-state.ts for
  * the public shape): task-core (mutations), task-lifecycle (load,
- * settings, undo, cleanup), task-views (saved views), task-transfer
+ * settings, undo, cleanup), task-transfer
  * (backup/import/recovery/diagnostics).
  */
 export const useTaskStore = create<TaskState>((set, get) => {
@@ -40,7 +39,6 @@ export const useTaskStore = create<TaskState>((set, get) => {
 
     ...createLifecycleActions({ get, set, commitImpl: core.commitImpl }),
     ...core.actions,
-    ...createViewActions({ get, set }),
     ...createTransferActions({ get, set }),
   };
 });

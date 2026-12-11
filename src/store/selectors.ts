@@ -1,5 +1,5 @@
 import type { Task } from '../domain/types';
-import { backupFreshness, type BackupCoverage } from '../domain/settings';
+import { backupFreshness } from '../domain/settings';
 import { dates } from '../domain/dates';
 
 /**
@@ -59,15 +59,11 @@ export function isOverdue(t: Task, now: Date): boolean {
 
 export function currentBackupFreshness(state: {
   tasks: Task[];
-  revision: number;
   lastBackupAt: number | null;
-  backupCoverage: BackupCoverage | null;
 }) {
   return backupFreshness({
     taskCount: state.tasks.length,
-    taskRevision: state.revision,
     lastBackupAt: state.lastBackupAt ? new Date(state.lastBackupAt).toISOString() : null,
-    coverage: state.backupCoverage,
     now: Date.now(),
   });
 }

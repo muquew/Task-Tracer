@@ -22,7 +22,7 @@ Whatever the day throws at you, one line is enough —
 
 <br clear="all">
 
-<img align="right" src="docs/assets/library.webp" alt="Task library with search, filters, and saved views" width="56%">
+<img align="right" src="docs/assets/library.webp" alt="Task library with search and filters" width="56%">
 
 <h3>09:00 · Plan today</h3>
 

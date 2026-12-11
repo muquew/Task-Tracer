@@ -22,7 +22,7 @@
 
 <br clear="all">
 
-<img align="right" src="docs/assets/library.webp" alt="任务库：搜索、筛选与保存视图" width="56%">
+<img align="right" src="docs/assets/library.webp" alt="任务库：搜索与筛选" width="56%">
 
 <h3>09:00 · 计划今天</h3>
 

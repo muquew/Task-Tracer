@@ -215,38 +215,31 @@ describe('notification click destination (decision 8)', () => {
 describe('backup freshness', () => {
   const date = '2026-12-10T05:00:00.000Z';
   it('empty workspace is never due', () => {
-    expect(
-      backupFreshness({ taskCount: 0, taskRevision: 9, lastBackupAt: null, coverage: null, now: NOW }),
-    ).toEqual({ state: 'empty', due: false });
+    expect(backupFreshness({ taskCount: 0, lastBackupAt: null, now: NOW })).toEqual({
+      daysAgo: null,
+      due: false,
+    });
   });
-  it('revision mismatch is due regardless of age', () => {
-    expect(
-      backupFreshness({
-        taskCount: 3,
-        taskRevision: 10,
-        lastBackupAt: date,
-        coverage: { date, taskRevision: 9 },
-        now: NOW,
-      }).state,
-    ).toBe('due-revision');
+  it('never backed up with tasks is due', () => {
+    expect(backupFreshness({ taskCount: 3, lastBackupAt: null, now: NOW })).toEqual({
+      daysAgo: null,
+      due: true,
+    });
   });
-  it('matching coverage goes due at seven days', () => {
-    const input = {
-      taskCount: 3,
-      taskRevision: 9,
-      lastBackupAt: date,
-      coverage: { date, taskRevision: 9 },
-    };
-    expect(backupFreshness({ ...input, now: NOW }).state).toBe('fresh');
-    expect(backupFreshness({ ...input, now: Date.parse(date) + 7 * 86400_000 }).state).toBe(
-      'due-age',
-    );
-  });
-  it('legacy date without coverage is unknown and due', () => {
+  it('age only: recent backup is fresh, seven days is due', () => {
+    expect(backupFreshness({ taskCount: 3, lastBackupAt: date, now: NOW })).toEqual({
+      daysAgo: 1,
+      due: false,
+    });
     expect(
-      backupFreshness({ taskCount: 1, taskRevision: 1, lastBackupAt: date, coverage: null, now: NOW })
-        .state,
-    ).toBe('due-unknown');
+      backupFreshness({ taskCount: 3, lastBackupAt: date, now: Date.parse(date) + 7 * 86400_000 }),
+    ).toEqual({ daysAgo: 7, due: true });
+  });
+  it('unreadable date counts as never; future date clamps to today', () => {
+    expect(backupFreshness({ taskCount: 1, lastBackupAt: 'junk', now: NOW }).daysAgo).toBeNull();
+    expect(
+      backupFreshness({ taskCount: 1, lastBackupAt: '2026-12-12T05:00:00.000Z', now: NOW }),
+    ).toEqual({ daysAgo: 0, due: false });
   });
 });
 

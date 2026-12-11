@@ -2,17 +2,17 @@
  * Backup / export file formats (§5) and task-import semantics (§6).
  *
  * Task backup: version "2.4" JSON envelope + FNV-1a checksum (checksum.ts).
- * Saved views: separate "1.1" file. CSV: one-way export (§5.4).
+ * Saved views: separate "1.1" file, retained for data round-trip
+ * compatibility (no UI entry points).
  *
- * createTaskBackup / exportTasksCsv are pure payload builders like the
- * legacy ones: pass load-normalized tasks (normalizeLoadedTasks), as the
- * legacy export path does.
+ * createTaskBackup is a pure payload builder like the legacy one:
+ * pass load-normalized tasks (normalizeLoadedTasks), as the legacy
+ * export path does.
  */
 import { createChecksum } from './checksum';
 import {
   normalizeImportedTasks,
   normalizeUniqueNumericId,
-  normalizeProject,
   sanitizeDanglingReferences,
   ORDER_STEP,
   type NormalizeOptions,
@@ -394,7 +394,14 @@ export function parseSavedViewsBackup(data: unknown): SavedView[] {
       invalid();
     }
     const snapshot = normalizeSavedViewSnapshot(view);
-    if (snapshot.filter !== view.filter || snapshot.sort !== view.sort || snapshot.viewMode !== view.viewMode) {
+    // Legacy 'timeline'/'stats' viewModes normalize to 'list' on read
+    // instead of rejecting the file; other enums stay strict.
+    const legacyMode = view.viewMode === 'timeline' || view.viewMode === 'stats';
+    if (
+      snapshot.filter !== view.filter ||
+      snapshot.sort !== view.sort ||
+      (!legacyMode && snapshot.viewMode !== view.viewMode)
+    ) {
       invalid();
     }
     incoming.push({
@@ -417,48 +424,4 @@ export function parseSavedViewsBackupJson(text: string): SavedView[] {
     throw new SavedViewsFormatError('Saved-views file is not valid JSON');
   }
   return parseSavedViewsBackup(data);
-}
-
-// ---------------------------------------------------------------------------
-// CSV export (§5.4, one-way)
-// ---------------------------------------------------------------------------
-
-function quoteCsvCell(value: unknown): string {
-  let text = String(value ?? '');
-  if (/^[\s\uFEFF\u200B\u2060]*[=+@-]/u.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
-/** UTF-8 BOM, CRLF, every cell quoted, formula-injection prefixing. */
-export function exportTasksCsv(tasks: readonly Task[]): string {
-  const columns = [
-    'id', 'name', 'description', 'project', 'tags', 'status', 'due_at', 'due_local_date',
-    'due_local_time', 'due_time_zone', 'completed_at', 'created_at', 'repeat_type',
-    'repeat_interval', 'repeat_weekdays', 'repeat_paused', 'subtasks',
-  ];
-  const rows = tasks.map((task) => [
-    task.id,
-    task.name,
-    task.description,
-    normalizeProject(task.project),
-    JSON.stringify(task.tags || []),
-    task.archived ? 'archived' : task.completed ? 'completed' : 'active',
-    task.dueAt || '',
-    task.dueLocalDate || '',
-    task.dueLocalTime || '',
-    task.dueTimeZone || '',
-    task.completedAt || '',
-    task.createdAt || '',
-    task.repeatType || 'none',
-    task.repeatInterval || 1,
-    JSON.stringify(task.repeatWeekdays || []),
-    Boolean(task.repeatPaused),
-    JSON.stringify(task.subtasks || []),
-  ]);
-  const csv = [columns, ...rows].map((row) => row.map(quoteCsvCell).join(',')).join('\r\n') + '\r\n';
-  return `\uFEFF${csv}`;
-}
-
-export function tasksCsvFilename(date: string): string {
-  return `task-tracer-tasks-${date.replace(/[:.]/g, '-')}.csv`;
 }

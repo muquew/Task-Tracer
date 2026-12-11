@@ -374,8 +374,7 @@
     display: none;
   }
   .chip,
-  .toolBtn,
-  .viewsPill {
+  .toolBtn {
     flex: none;
     white-space: nowrap;
   }
@@ -437,16 +436,5 @@
   .search input,
   .dialogInput {
     font-size: 16px;
-  }
-}
-
-/* Saved views live in the sidebar on desktop; on mobile the sidebar
-   is hidden, so the library filter row carries them instead. */
-.viewsPill {
-  display: none;
-}
-@media (max-width: 760px) {
-  .viewsPill {
-    display: inline-flex;
   }
 }

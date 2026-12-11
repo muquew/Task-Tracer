@@ -47,7 +47,6 @@ export function TodayView() {
   const status = useTaskStore((st) => st.status);
   const returnedNoteCount = useTaskStore((st) => st.returnedNoteCount);
   const dismissReturnedNote = useTaskStore((st) => st.dismissReturnedNote);
-  const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
   const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
@@ -235,13 +234,6 @@ export function TodayView() {
                   onClick={() => void addExampleTasks()}
                 >
                   {s.addExampleTasks}
-                </button>
-              </div>
-            )}
-            {import.meta.env.DEV && tasks.length === 0 && (
-              <div>
-                <button type="button" className={styles.seedButton} onClick={() => void seedDevFixture()}>
-                  {s.seedDevData}
                 </button>
               </div>
             )}

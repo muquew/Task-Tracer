@@ -4,7 +4,6 @@ import {
   createChecksum,
   createSavedViewsBackup,
   createTaskBackup,
-  exportTasksCsv,
   parseSavedViewsBackup,
   parseSavedViewsBackupJson,
   parseTaskBackup,
@@ -255,6 +254,26 @@ describe('saved-views file (§5.3)', () => {
     expect(() => parseSavedViewsBackupJson('x'.repeat(1024 * 1024 + 1))).toThrow(SavedViewsFormatError);
   });
 
+  it('legacy timeline/stats viewModes normalize to list on read', () => {
+    const stored = normalizeSavedViews([
+      { id: 'v1', name: 'T', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'timeline' },
+      { id: 'v2', name: 'S', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'stats' },
+      { id: 'v3', name: 'C', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'calendar' },
+    ]);
+    expect(stored.map((v) => v.viewMode)).toEqual(['list', 'list', 'calendar']);
+
+    const file = {
+      app: 'Task Tracer', type: 'saved-views', version: '1.1',
+      date: '2026-12-11T00:00:00.000Z',
+      savedViews: [{
+        id: 'v1', name: 'T', searchQuery: '', filter: 'all',
+        projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'timeline',
+      }],
+    };
+    expect(parseSavedViewsBackup({ ...file, checksum: createChecksum(file) })[0]?.viewMode)
+      .toBe('list');
+  });
+
   it('merge plan: duplicates skipped, fresh ids, capacity 12', () => {
     const incoming = parseSavedViewsBackup(fixture('saved-views-5.3.0.json'));
     const first = planSavedViewsMerge([], incoming, opts);
@@ -272,26 +291,6 @@ describe('saved-views file (§5.3)', () => {
     const overflow = planSavedViewsMerge(full, incoming, opts);
     expect(overflow).toMatchObject({ added: 0, capacity: 2 });
     expect(overflow.views).toHaveLength(12);
-  });
-});
-
-describe('CSV export (§5.4)', () => {
-  it('BOM, CRLF, quoted cells, formula-injection prefix, status precedence', () => {
-    const tasks = normalizeImportedTasks(
-      [
-        { id: 1, name: '=SUM(A1)', project: 'Work', tags: ['a,b'], completed: true, archived: true },
-        { id: 2, name: 'Say "hi"', subtasks: [{ id: 3, text: 'sub', completed: false }] },
-      ],
-      opts,
-    );
-    const csv = exportTasksCsv(tasks);
-    expect(csv.startsWith('\uFEFF"id","name"')).toBe(true);
-    expect(csv.endsWith('\r\n')).toBe(true);
-    expect(csv).toContain(`"'=SUM(A1)"`);
-    expect(csv).toContain('"archived"'); // archived wins over completed
-    expect(csv).toContain('"Say ""hi"""');
-    expect(csv).toContain('""a,b""'); // tags JSON inside quoted cell
-    expect(csv.split('\r\n')).toHaveLength(4); // header + 2 rows + trailing
   });
 });
 

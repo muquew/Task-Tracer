@@ -50,15 +50,6 @@ export function CalendarIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function FlagIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base(props)}>
-      <path d="M5.5 21.5v-17" />
-      <path d="M5.5 5c3.2-1.8 6.3 1.6 9.5 0 1.4-.7 2.7-.6 3.5-.2v8.4c-.8-.4-2.1-.5-3.5.2-3.2 1.6-6.3-1.8-9.5 0" />
-    </svg>
-  );
-}
-
 export function FlagFilledIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>

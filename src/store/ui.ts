@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewSort } from '../domain/types';
+import type { ProjectFilter, SavedViewFilter, SavedViewSort } from '../domain/types';
 
-export type SettingsTab = 'appearance' | 'data' | 'experience' | 'cleanup' | 'help';
+export type SettingsTab = 'appearance' | 'reminders' | 'data' | 'help';
 
 type Route =
   | { kind: 'today' }
@@ -43,7 +43,6 @@ interface UiState {
   requestCapture: (request: Omit<CaptureRequest, 'nonce'>) => void;
   clearCaptureRequest: () => void;
   setLibrary: (patch: Partial<LibraryState>) => void;
-  applySavedView: (view: SavedView) => void;
   openEditor: (
     target: number | 'new',
     prefill?: UiState['editorPrefill'],
@@ -90,26 +89,6 @@ export const useUiStore = create<UiState>((set) => ({
     })),
   clearCaptureRequest: () => set({ captureRequest: null }),
   setLibrary: (patch) => set((st) => ({ library: { ...st.library, ...patch } })),
-  applySavedView: (view) =>
-    set((st) => ({
-      route: { kind: 'library' },
-      library: {
-        ...st.library,
-        searchQuery: view.searchQuery,
-        filter: view.filter,
-        projectFilter:
-          typeof view.projectFilter === 'string'
-            ? view.projectFilter === 'all'
-              ? { kind: 'all' }
-              : view.projectFilter === '__none__'
-                ? { kind: 'unassigned' }
-                : { kind: 'project', name: view.projectFilter }
-            : view.projectFilter,
-        sort: view.sort,
-        mode: view.viewMode === 'calendar' ? 'calendar' : 'list',
-        dayFilter: null,
-      },
-    })),
   openEditor: (target, prefill) => set({ editor: target, editorPrefill: prefill ?? null }),
   closeEditor: () => set({ editor: null, editorPrefill: null }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
