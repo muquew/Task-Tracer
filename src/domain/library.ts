@@ -22,7 +22,16 @@ interface LibraryQuery {
   sort: SavedViewSort;
 }
 
+const namesCache = new WeakMap<readonly Task[], TaskInputNames>();
+
+/**
+ * Known project/tag names for grammar resolution. Cached by task-set
+ * identity: capture parsing runs per keystroke and must not rescan
+ * every task's project/tags each time. Callers treat it as read-only.
+ */
 export function taskInputNames(tasks: readonly Task[]): TaskInputNames {
+  const cached = namesCache.get(tasks);
+  if (cached) return cached;
   const projects = new Set<string>();
   const tags = new Set<string>();
   for (const t of tasks) {
@@ -30,7 +39,9 @@ export function taskInputNames(tasks: readonly Task[]): TaskInputNames {
     if (p) projects.add(p);
     for (const tag of normalizeTaskTags(t.tags)) tags.add(tag);
   }
-  return { projects: [...projects], tags: [...tags] };
+  const names = { projects: [...projects], tags: [...tags] };
+  namesCache.set(tasks, names);
+  return names;
 }
 
 function relativeDateKey(dates: TaskDates, now: Date, offsetDays: number): string {
@@ -93,17 +104,38 @@ function matchesCompleted(task: Task, value: string, dates: TaskDates, now: Date
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && key === value;
 }
 
-function searchText(task: Task): string {
-  return [
-    task.name,
-    task.description,
-    task.project,
-    ...normalizeTaskTags(task.tags),
-    ...task.subtasks.map((s) => String(s.text || '').trim()).filter(Boolean),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+interface PreparedSearch {
+  text: string;
+  project: string;
+  tags: string[];
+}
+
+/**
+ * Per-task search haystack, precomputed once per task object
+ * (tasks are immutable snapshots) instead of rebuilt for every
+ * query term on every keystroke.
+ */
+const searchCache = new WeakMap<Task, PreparedSearch>();
+function preparedSearch(task: Task): PreparedSearch {
+  const cached = searchCache.get(task);
+  if (cached) return cached;
+  const tags = normalizeTaskTags(task.tags);
+  const prepared: PreparedSearch = {
+    text: [
+      task.name,
+      task.description,
+      task.project,
+      ...tags,
+      ...task.subtasks.map((s) => String(s.text || '').trim()).filter(Boolean),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase(),
+    project: normalizeTaskProject(task.project).toLowerCase(),
+    tags: tags.map((tag) => tag.toLowerCase()),
+  };
+  searchCache.set(task, prepared);
+  return prepared;
 }
 
 function matchesParsedSearch(
@@ -112,10 +144,9 @@ function matchesParsedSearch(
   dates: TaskDates,
   now: Date,
 ): boolean {
-  const project = normalizeTaskProject(task.project).toLowerCase();
-  const tags = normalizeTaskTags(task.tags).map((t) => t.toLowerCase());
+  const { text, project, tags } = preparedSearch(task);
   return (
-    query.terms.every((token) => searchText(task).includes(token)) &&
+    query.terms.every((token) => text.includes(token)) &&
     query.projects.every((value) =>
       matchesSearchAlias(value, ['none', 'unassigned', '未分组'])
         ? !project

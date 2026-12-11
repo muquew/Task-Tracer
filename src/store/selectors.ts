@@ -37,7 +37,12 @@ export interface ProjectSummary {
   totalCount: number;
 }
 
+const summaryCache = new WeakMap<readonly Task[], ProjectSummary[]>();
+
+/** Project summaries, cached by task-set identity (read-only result). */
 export function summarizeProjects(tasks: Task[]): ProjectSummary[] {
+  const cached = summaryCache.get(tasks);
+  if (cached) return cached;
   const map = new Map<string, ProjectSummary>();
   for (const t of tasks) {
     if (!t.project || t.archived) continue;
@@ -49,9 +54,11 @@ export function summarizeProjects(tasks: Task[]): ProjectSummary[] {
     else entry.activeCount += 1;
     map.set(t.project, entry);
   }
-  return [...map.values()].sort(
+  const summaries = [...map.values()].sort(
     (a, b) => b.activeCount - a.activeCount || a.name.localeCompare(b.name),
   );
+  summaryCache.set(tasks, summaries);
+  return summaries;
 }
 
 export function isActive(t: Task): boolean {

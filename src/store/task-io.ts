@@ -37,7 +37,10 @@ export function diffTasks(before: readonly Task[], after: readonly Task[]) {
   const afterIds = new Set(after.map((t) => t.id));
   const put = after.filter((t) => {
     const prev = beforeById.get(t.id);
-    return !prev || JSON.stringify(prev) !== JSON.stringify(t);
+    // Reference fast path: untouched tasks keep object identity
+    // through every store action, so only edited tasks pay the
+    // JSON comparison.
+    return !prev || (prev !== t && JSON.stringify(prev) !== JSON.stringify(t));
   });
   const deleteIds = before.filter((t) => !afterIds.has(t.id)).map((t) => t.id);
   return { put, deleteIds };

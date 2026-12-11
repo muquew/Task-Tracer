@@ -55,6 +55,8 @@ export function Palette() {
   }, [open]);
 
   const items = useMemo<Item[]>(() => {
+    // Closed overlay: no item computation on every task change.
+    if (!open) return [];
     const q = query.trim().toLowerCase();
     const match = (text: string) => !q || text.toLowerCase().includes(q);
     const close = () => setOpen(false);
@@ -218,6 +220,7 @@ export function Palette() {
     ].filter((c) => match(c.label) || (c.hint ? match(c.hint) : false) || c.key === 'cmd-new');
     return [...taskItems, ...projectItems, ...commands];
   }, [
+    open,
     query,
     tasks,
     s,

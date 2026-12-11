@@ -66,7 +66,7 @@ function prefetchLazyChunks(): void {
 }
 import { NotificationStack } from './components/NotificationStack';
 import { CaptureSheet } from './components/CaptureSheet';
-import { formatLastBackup, formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
+import { formatLastBackup, formatNumber, formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { readLocal, writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
 import {
@@ -702,9 +702,25 @@ function ProjectSheet({
   const tasks = useTaskStore((st) => st.tasks);
   const navigate = useUiStore((st) => st.navigate);
   const projectColors = useProjectColorStore((st) => st.colors);
-  const projects = summarizeProjects(tasks);
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(50);
+  // Closed sheet: no summary/filter work on every task change.
+  const projects = open ? summarizeProjects(tasks) : [];
+  const needle = query.trim().toLowerCase();
+  const visibleProjects = needle
+    ? projects.filter((p) => p.name.toLowerCase().includes(needle))
+    : projects;
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setQuery('');
+          setShown(50);
+        }
+        onOpenChange(next);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className={sheet.overlay} />
         <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
@@ -718,13 +734,25 @@ function ProjectSheet({
             </Dialog.Close>
           </div>
           <div className={sheet.body}>
+            {projects.length > 12 && (
+              <input
+                className={styles.projectSearch}
+                value={query}
+                placeholder={s.searchPlaceholder}
+                aria-label={s.searchPlaceholder}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setShown(50);
+                }}
+              />
+            )}
             {projects.length === 0 ? (
               <div className={styles.projectEmpty}>
                 <b>{s.noProjects}</b>
                 <span>{s.noProjectsHint}</span>
               </div>
             ) : (
-              projects.map((p) => (
+              visibleProjects.slice(0, shown).map((p) => (
                 <button
                   key={p.name}
                   type="button"
@@ -744,6 +772,22 @@ function ProjectSheet({
                   </span>
                 </button>
               ))
+            )}
+            {visibleProjects.length > shown && (
+              <button
+                type="button"
+                className={styles.projectRow}
+                onClick={() => setShown((n) => n + 50)}
+              >
+                <span className={styles.projectName}>
+                  {s.showMore} · {formatNumber(language, visibleProjects.length - shown)}
+                </span>
+              </button>
+            )}
+            {projects.length > 0 && visibleProjects.length === 0 && (
+              <div className={styles.projectEmpty}>
+                <b>{s.noMatches}</b>
+              </div>
             )}
           </div>
         </Dialog.Content>

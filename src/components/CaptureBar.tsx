@@ -84,10 +84,13 @@ export function CaptureBar({
     return () => window.removeEventListener('beforeunload', guard);
   }, [value]);
 
+  // Names memo: parsing runs per keystroke; the known-name scan
+  // only reruns when the task set itself changes.
+  const names = useMemo(() => taskInputNames(tasks), [tasks]);
   const parsed = useMemo(() => {
     if (!value.trim()) return null;
-    return parseQuickAddInput(value, { names: taskInputNames(tasks), now: new Date(), dates });
-  }, [value, tasks]);
+    return parseQuickAddInput(value, { names, now: new Date(), dates });
+  }, [value, names]);
 
   const hasMeta = Boolean(parsed && (parsed.date || parsed.project || parsed.tags.length > 0));
 

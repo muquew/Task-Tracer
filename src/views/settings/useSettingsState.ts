@@ -69,8 +69,13 @@ export function useSettingsState(tab: SettingsTab) {
           ? s.data
           : s.helpAbout;
 
-  const refreshRecovery = useCallback(async () => {
+  // Lazy: recovery history is up to 10 full task-set checkpoints;
+  // loading it on every settings open (any tab) clones megabytes for
+  // a folded section. It loads when the fold first opens (force),
+  // and refreshes after import/restore only once already loaded.
+  const refreshRecovery = useCallback(async (force = false) => {
     if (unavailable) return;
+    if (!force && !recoveryLoaded) return;
     try {
       const points = await store.getState().getRecoveryPoints();
       setRecovery(points);
@@ -79,7 +84,7 @@ export function useSettingsState(tab: SettingsTab) {
       setRecovery([]);
       setRecoveryLoaded(true);
     }
-  }, [store, unavailable]);
+  }, [store, unavailable, recoveryLoaded]);
 
   const refreshStorage = useCallback(async () => {
     try {
@@ -100,9 +105,8 @@ export function useSettingsState(tab: SettingsTab) {
   }, []);
 
   useEffect(() => {
-    void refreshRecovery();
     void refreshStorage();
-  }, [refreshRecovery, refreshStorage]);
+  }, [refreshStorage]);
 
   useEffect(() => {
     if (tab !== 'data') return;

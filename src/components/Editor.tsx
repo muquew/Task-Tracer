@@ -126,7 +126,10 @@ export function Editor() {
     return undefined;
   }, [draft, dirty]);
 
-  const projects = useMemo(() => summarizeProjects(tasks), [tasks]);
+  const projects = useMemo(
+    () => (editor === null ? [] : summarizeProjects(tasks)),
+    [editor, tasks],
+  );
 
   if (editor === null || !draft) return null;
 

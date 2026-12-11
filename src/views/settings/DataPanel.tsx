@@ -167,7 +167,12 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </button>
     </div>
 
-    <details className={styles.fold}>
+    <details
+      className={styles.fold}
+      onToggle={(e) => {
+        if (e.currentTarget.open) void refreshRecovery(true);
+      }}
+    >
       <summary>{s.recoveryPoints}</summary>
       <div className={styles.group}>
         {recoveryLoaded && recovery.length === 0 && (
@@ -192,7 +197,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
               <span>
                 {new Date(point.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
                 <small>
-                  {formatTasksCount(language, point.tasks.length)}
+                  {formatTasksCount(language, Array.isArray(point.tasks) ? point.tasks.length : 0)}
                 </small>
               </span>
             </label>
@@ -209,17 +214,17 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
           <div className={styles.recoveryDetail}>
             <details>
               <summary>
-                {formatTasksCount(language, selectedRecovery.tasks.length)}
+                {formatTasksCount(language, Array.isArray(selectedRecovery.tasks) ? selectedRecovery.tasks.length : 0)}
               </summary>
               <ul className={styles.previewList}>
-                {selectedRecovery.tasks.slice(0, previewRows).map((task) => (
+                {(Array.isArray(selectedRecovery.tasks) ? selectedRecovery.tasks : []).slice(0, previewRows).map((task) => (
                   <li key={task.id}>
                     <span>{task.name}</span>
                     <small>{task.completed ? s.completed : s.inProgress}</small>
                   </li>
                 ))}
               </ul>
-              {selectedRecovery.tasks.length > previewRows && (
+              {Array.isArray(selectedRecovery.tasks) && selectedRecovery.tasks.length > previewRows && (
                 <button
                   type="button"
                   className={styles.textBtn}

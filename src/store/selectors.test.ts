@@ -122,3 +122,11 @@ describe('currentBackupFreshness', () => {
     expect(result).toEqual({ daysAgo: 8, due: true });
   });
 });
+
+describe('summarizeProjects cache', () => {
+  it('memoizes by task-set identity', () => {
+    const tasks = [makeTask(1, { project: 'A' }), makeTask(2, { project: 'B' })];
+    expect(summarizeProjects(tasks)).toBe(summarizeProjects(tasks));
+    expect(summarizeProjects([...tasks])).not.toBe(summarizeProjects(tasks));
+  });
+});

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { formatLastBackup, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
@@ -37,6 +37,8 @@ export function Sidebar() {
   // (no library total, no overdue tally, no other sidebar badges).
   const todayCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
   const projects = summarizeProjects(tasks);
+  // Cap the rendered project list; the palette searches the rest.
+  const [shownProjects, setShownProjects] = useState(12);
   const freshness = currentBackupFreshness({ tasks, lastBackupAt });
   const backupLabel =
     tasks.length === 0 ? s.backupEmpty : formatLastBackup(language, freshness.daysAgo);
@@ -77,7 +79,7 @@ export function Sidebar() {
       {projects.length > 0 && (
         <>
           <div className={styles.sideLabel}>{s.projects}</div>
-          {projects.map((p) => (
+          {projects.slice(0, shownProjects).map((p) => (
             <button
               key={p.name}
               type="button"
@@ -106,6 +108,17 @@ export function Sidebar() {
               </span>
             </button>
           ))}
+          {projects.length > shownProjects && (
+            <button
+              type="button"
+              className={styles.proj}
+              onClick={() => setShownProjects((n) => n + 24)}
+            >
+              <span className={styles.projName}>
+                {s.showMore} · {formatNumber(language, projects.length - shownProjects)}
+              </span>
+            </button>
+          )}
         </>
       )}
 

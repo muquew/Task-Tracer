@@ -65,3 +65,28 @@ describe('library query at 5,000 tasks', () => {
     expect(elapsed).toBeLessThan(500);
   });
 });
+
+describe('search precompute caches', () => {
+  it('taskInputNames is memoized by task-set identity', async () => {
+    const { taskInputNames } = await import('./library');
+    const tasks = [makeTask(1, { project: 'Lab', tags: ['Work'] })];
+    expect(taskInputNames(tasks)).toBe(taskInputNames(tasks));
+    expect(taskInputNames([...tasks])).not.toBe(taskInputNames(tasks));
+    expect(taskInputNames(tasks)).toEqual({ projects: ['Lab'], tags: ['Work'] });
+  });
+
+  it('repeated multi-term search stays correct through the haystack cache', () => {
+    const tasks = [
+      makeTask(1, {
+        name: 'Alpha report', description: 'quarterly numbers', project: 'Lab',
+        tags: ['Work'], subtasks: [{ id: 50, text: 'check totals', completed: false }],
+      }),
+      makeTask(2, { name: 'Alpha other', project: 'Home' }),
+    ];
+    const q = (searchQuery: string) =>
+      queryLibrary(tasks, { ...base, searchQuery }, dates, NOW, 'en').map((t) => t.id);
+    expect(q('alpha quarterly totals')).toEqual([1]);
+    expect(q('alpha quarterly totals')).toEqual([1]);
+    expect(q('alpha project:home')).toEqual([2]);
+  });
+});

@@ -138,16 +138,20 @@ export function LibraryView() {
     [tasks, library, now, language],
   );
   // Calendar day filter (decision 11): due that day OR planned that day.
-  const dayResults = library.dayFilter
-    ? results.filter(
-        (t) => t.dueLocalDate === library.dayFilter || t.focusDate === library.dayFilter,
-      )
-    : results;
+  const dayResults = useMemo(
+    () =>
+      library.dayFilter
+        ? results.filter(
+            (t) => t.dueLocalDate === library.dayFilter || t.focusDate === library.dayFilter,
+          )
+        : results,
+    [results, library.dayFilter],
+  );
   const counts = useMemo(
     () => filterCounts(tasks, library.projectFilter, dates, now),
     [tasks, library.projectFilter, now],
   );
-  const projects = summarizeProjects(tasks);
+  const projects = useMemo(() => summarizeProjects(tasks), [tasks]);
   // A project is this library filtered to it — header carries the
   // rename + color controls, no separate project page / stats.
   const projectName =

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
@@ -30,15 +30,30 @@ export function ChooseTasks() {
   const setOpen = useUiStore((st) => st.setChooseOpen);
   const tasks = useTaskStore((st) => st.tasks);
   const [shown, setShown] = useState(PAGE);
+  const [shownCarryover, setShownCarryover] = useState(PAGE);
 
+  useEffect(() => {
+    if (open) {
+      setShown(PAGE);
+      setShownCarryover(PAGE);
+    }
+  }, [open]);
+
+  // Closed overlay: skip the filter/sort work on every task change.
   const todayKey = localDateKey(new Date());
-  const carryover = tasks
-    .filter((t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey)
-    .sort(byDue);
-  const candidates = tasks
-    .filter((t) => isActive(t) && t.focusDate !== todayKey && !(t.focusDate && t.focusDate < todayKey))
-    .sort(byDue);
-  const plannedCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
+  const carryover = open
+    ? tasks
+        .filter((t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey)
+        .sort(byDue)
+    : [];
+  const candidates = open
+    ? tasks
+        .filter((t) => isActive(t) && t.focusDate !== todayKey && !(t.focusDate && t.focusDate < todayKey))
+        .sort(byDue)
+    : [];
+  const plannedCount = open
+    ? tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length
+    : 0;
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -69,7 +84,7 @@ export function ChooseTasks() {
                     {formatTaskCount(language, carryover.length)}
                   </span>
                 </div>
-                {carryover.map((t, index) => (
+                {carryover.slice(0, shownCarryover).map((t, index) => (
                   <TaskRow
                     key={t.id}
                     tabStop={index === 0}
@@ -79,6 +94,15 @@ export function ChooseTasks() {
                     picker
                   />
                 ))}
+                {carryover.length > shownCarryover && (
+                  <button
+                    type="button"
+                    className={styles.more}
+                    onClick={() => setShownCarryover((n) => n + PAGE)}
+                  >
+                    {s.showMore} · {formatNumber(language, carryover.length - shownCarryover)}
+                  </button>
+                )}
               </section>
             )}
             {candidates.length > 0 && (

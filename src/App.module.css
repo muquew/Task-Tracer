@@ -166,6 +166,17 @@
 .skeleton i:nth-child(3) {
   width: 72%;
 }
+.projectSearch {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  color: var(--ink);
+  font-size: var(--text-base);
+}
 .projectRow {
   display: flex;
   align-items: center;
