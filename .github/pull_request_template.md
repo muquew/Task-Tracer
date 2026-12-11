@@ -13,9 +13,9 @@ List the checks actually run and their results; explain checks not run. Use synt
 
 ## Compatibility and remaining risks
 
-Describe effects on stored tasks, imports, recurrence, offline use, or upgrades when relevant; otherwise write "No data-format change." The data-compatibility red lines are in [CONTRIBUTING.md](../CONTRIBUTING.md) and [docs/data-format.md](../docs/data-format.md).
+Describe effects on stored tasks, imports, recurrence, offline use, or upgrades when relevant; otherwise write "No data-format change." The data-compatibility red lines are in [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/data-format.md](../docs/data-format.md).
 
 - [ ] New UI strings exist in both `zh` and `en` (`src/i18n/ui.ts`)
 - [ ] No hard-coded colors — design tokens from `src/styles/tokens.css` only
 - [ ] Screenshots in `docs/assets/` regenerated if a captured screen visibly changed
-- [ ] Version, `package.json`, and CHANGELOG kept aligned if this is a release change
+- [ ] Version, `package.json`, and docs/CHANGELOG.md kept aligned if this is a release change

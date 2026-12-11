@@ -4,7 +4,8 @@
  * plus its .sha256 sidecar (same format as the legacy releases).
  *
  * Payload = dist/, plus
- * LICENSE / README.md / README_zh_cn.md / THIRD_PARTY_NOTICES.md, a
+ * LICENSE / README.md / README_zh_cn.md / docs/THIRD_PARTY_NOTICES.md
+ * (shipped at the ZIP root as THIRD_PARTY_NOTICES.md), a
  * standalone vercel.json (framework/build/install empty, output ".",
  * same security + cache headers as the hosted config), and an
  * integrity.json with per-file SHA-256 — mirroring the v5.3.0 story.
@@ -62,9 +63,13 @@ for (const full of walk(dist)) {
   if (rel === 'integrity.json' || rel === 'vercel.json') continue; // regenerated below
   payload.set(rel, readFileSync(full));
 }
-for (const name of ['LICENSE', 'README.md', 'README_zh_cn.md', 'THIRD_PARTY_NOTICES.md']) {
+for (const name of ['LICENSE', 'README.md', 'README_zh_cn.md']) {
   const full = join(root, name);
   if (existsSync(full)) payload.set(name, readFileSync(full));
+}
+{
+  const notices = join(root, 'docs', 'THIRD_PARTY_NOTICES.md');
+  if (existsSync(notices)) payload.set('THIRD_PARTY_NOTICES.md', readFileSync(notices));
 }
 
 // Standalone deployment config: serve the extracted app directly, with

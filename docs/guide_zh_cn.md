@@ -99,5 +99,5 @@ completed:week   completed:2026-12-11
 ## 反馈与许可
 
 - [报告问题或提出建议](https://github.com/muquew/Task-Tracer/issues/new/choose)：请附应用版本、浏览器／系统与复现步骤，并使用示例任务。设置 → 帮助可导出诊断报告（仅版本与存储状态，不含任务内容）——分享前请先检查，永不要发布个人备份。
-- 安全问题：见 [参与贡献 → Security](../CONTRIBUTING.md#security)。
-- [LICENSE](../LICENSE)：个人非商业使用。商业使用需事先取得 **muquew** 的书面许可。分发许可副本时请保留 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+- 安全问题：见 [参与贡献 → Security](../.github/CONTRIBUTING.md#security)。
+- [LICENSE](../LICENSE)：个人非商业使用。商业使用需事先取得 **muquew** 的书面许可。分发许可副本时请保留 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

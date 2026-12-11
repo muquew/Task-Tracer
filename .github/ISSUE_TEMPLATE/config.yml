@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/muquew/Task-Tracer/blob/main/docs/guide.md
     about: Read backup, recovery and reporting guidance before troubleshooting storage problems.
   - name: Security reporting / 安全问题报告
-    url: https://github.com/muquew/Task-Tracer/blob/main/CONTRIBUTING.md#security
+    url: https://github.com/muquew/Task-Tracer/blob/main/.github/CONTRIBUTING.md#security
     about: Follow the private reporting guidance; do not post vulnerabilities or personal backups publicly.

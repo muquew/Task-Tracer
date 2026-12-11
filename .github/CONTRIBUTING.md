@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-User guide: [docs/guide.md](docs/guide.md) · Data contract: [docs/data-format.md](docs/data-format.md)
+User guide: [docs/guide.md](../docs/guide.md) · Data contract: [docs/data-format.md](../docs/data-format.md)
 
 ## Commands
 
@@ -99,7 +99,7 @@ Every user-visible string exists in both the `zh` and `en` tables in `src/i18n/u
 - One toast live region; the action button sits outside it.
 - Respect `prefers-reduced-motion` (MotionConfig + CSS) and forced-colors.
 - Check narrow viewports (mobile bottom bar, editor sheet) and 44px touch targets for row actions.
-- Copy discipline: no business-rule platitudes in the UI. Rules are expressed through control constraints, field validation, confirmations, and failure feedback — not standing explanatory text. See AGENTS.md.
+- Copy discipline: no business-rule platitudes in the UI. Rules are expressed through control constraints, field validation, confirmations, and failure feedback — not standing explanatory text. See [docs/AGENTS.md](../docs/AGENTS.md).
 
 ## Design baseline
 
@@ -121,11 +121,11 @@ Report vulnerabilities privately via the repository's **Security → Report a vu
 
 1. Work in local commits, one finished capability block per commit (Conventional Commits). Local commits need no approval.
 2. **Never push or merge `main` without Jason's approval.** Vercel auto-deploys `main` to https://todo.muquew.com/ — merging is releasing.
-3. Keep app version, `package.json` version, and the CHANGELOG entry (with release date) aligned.
-4. After Jason approves the push, tag the release `v<version>` and push the tag: `.github/workflows/release.yml` runs checks, builds the portable ZIP + SHA-256, and creates the GitHub Release with notes from the CHANGELOG section. ZIPs are Release assets only — never commit them, never overwrite a published asset.
+3. Keep app version, `package.json` version, and the docs/CHANGELOG.md entry (with release date) aligned.
+4. After Jason approves the push, tag the release `v<version>` and push the tag: `.github/workflows/release.yml` runs checks, builds the portable ZIP + SHA-256, and creates the GitHub Release with notes from the docs/CHANGELOG.md section. ZIPs are Release assets only — never commit them, never overwrite a published asset.
 5. Confirm the Vercel deployment succeeded, open the production site, verify the new version loads, existing local data is intact, and quick capture / backup export still work.
 6. Do not rewrite published git history. No credentials, private sessions, or personal data in the repo, tests, or site output.
 
 ## License of contributions
 
-Task Tracer is personal non-commercial software (see [LICENSE](LICENSE)); commercial use requires muquew's prior written permission. By submitting a contribution you agree it may be distributed under the same license terms as the project. Third-party notices (Tabler Icons MIT, Geist OFL, bundled libraries) are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and ship in the portable ZIP.
+Task Tracer is personal non-commercial software (see [LICENSE](../LICENSE)); commercial use requires muquew's prior written permission. By submitting a contribution you agree it may be distributed under the same license terms as the project. Third-party notices (Tabler Icons MIT, Geist OFL, bundled libraries) are in [docs/THIRD_PARTY_NOTICES.md](../docs/THIRD_PARTY_NOTICES.md) and ship in the portable ZIP.

@@ -99,5 +99,5 @@ Personal non-commercial use is free, including self-hosting for yourself. Commer
 ## Feedback and license
 
 - [Report a bug or suggest a feature](https://github.com/muquew/Task-Tracer/issues/new/choose): include app version, browser/OS, and steps to reproduce, using synthetic tasks. Settings → Help can export a diagnostic report (versions and storage status only, no task content) — review it before sharing, and never post personal backups.
-- Security issues: see [Contributing → Security](../CONTRIBUTING.md#security).
-- [LICENSE](../LICENSE): personal non-commercial use. Commercial use requires prior written permission from **muquew**. Preserve [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) when redistributing permitted copies.
+- Security issues: see [Contributing → Security](../.github/CONTRIBUTING.md#security).
+- [LICENSE](../LICENSE): personal non-commercial use. Commercial use requires prior written permission from **muquew**. Preserve [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when redistributing permitted copies.
