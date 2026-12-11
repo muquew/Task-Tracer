@@ -484,7 +484,7 @@
 }
 
 /* Tap targets >=44px hit area; 320px EN. */
-.check, .selectBox, .actBtn, .title { position: relative; }
+.check, .selectBox, .actBtn:not(.planBtn), .title { position: relative; }
 @media (pointer: coarse) {
   .check::after, .selectBox::after { content: ''; position: absolute; inset: -11px; }
   .actBtn::after { content: ''; position: absolute; inset: -7px; }
