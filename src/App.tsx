@@ -582,7 +582,7 @@ export default function App() {
           <button
             type="button"
             className={styles.bbItem}
-            aria-label={s.commandPalette}
+            aria-label={`${s.paletteShort} · ${s.commandPalette}`}
             disabled={status !== 'ready'}
             onClick={() => setPaletteOpen(true)}
           >

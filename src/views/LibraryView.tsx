@@ -536,7 +536,7 @@ export function LibraryView() {
                 <button
                   type="button"
                   className={`${styles.groupHead} ${styles.groupHeadBtn}`}
-                  aria-label={`${s.openProject}「${project}」`}
+                  title={s.openProject}
                   onClick={() => navigate({ kind: 'project', name: project })}
                 >
                   <i className={styles.pdot} style={{ background: projectColor(project) }} />

@@ -19,6 +19,8 @@ test.describe('custom pickers', () => {
   test('date/time fields show localized values; Esc closes only the panel', async ({ page }) => {
     await gotoApp(page);
     await capture(page, '明天 10:00 选择器任务E2E');
+    // Decision 1: future capture waits in the library, off the desk.
+    await goLibrary(page);
     const dialog = await openEditor(page, '选择器任务E2E');
 
     // No native mm/dd/yyyy or AM/PM anywhere in the zh editor.

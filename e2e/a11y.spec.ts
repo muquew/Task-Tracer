@@ -58,8 +58,21 @@ async function scan(page: Page, label: string): Promise<void> {
 
 async function seedZh(page: Page): Promise<void> {
   await gotoApp(page);
+  // Decisions 1/2: the tomorrow capture waits in the library; pick
+  // it for today so Today's desk (and the rail next-up / Focus
+  // opener) actually carries it.
   await capture(page, '明天 10:00 无障碍任务一 #检查 /项目甲');
   await capture(page, '无障碍任务二');
+  // Pick it through the choose sheet (the row menu does not open
+  // reliably under mobile Firefox touch emulation).
+  await page.getByRole('button', { name: /为今天挑选/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet
+    .getByRole('article', { name: '无障碍任务一', exact: true })
+    .getByRole('button', { name: '加入今日计划' })
+    .click();
+  await sheet.getByRole('button', { name: '关闭' }).click();
+  await expect(sheet).toBeHidden();
   await expect(taskRow(page, '无障碍任务一')).toBeVisible();
 }
 
@@ -67,7 +80,7 @@ async function seedZh(page: Page): Promise<void> {
 async function scanZhSurfaces(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await scan(page, `zh ${theme} Today`);
   // FocusView (audit P3): aria-modal dialog, entered via Rail next-up
-  // (seeded task is due tomorrow). Desktop-only surface.
+  // (seeded task is planned today, due tomorrow). Desktop-only surface.
   const focusOpener = page.getByRole('button', { name: '开始专注' });
   if (await focusOpener.isVisible().catch(() => false)) {
     await focusOpener.click();
