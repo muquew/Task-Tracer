@@ -48,7 +48,7 @@ export default function App() {
         </button>
         <button type="button" className={styles.bbItem}>
           <SlidersIcon />
-          {s.settingsData}
+          {s.settingsShort}
         </button>
       </nav>
     </div>
