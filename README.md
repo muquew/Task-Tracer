@@ -12,10 +12,10 @@
 
 </div>
 
-| ◎ **Today**<br>Plan, next up, brief | ✎ **Quick capture**<br>One line: date, `#tag`, `/project` | ☰ **Library**<br>Search, filters, saved views |
+| **Today**<br>Plan, next up, brief | **Quick capture**<br>One line: date, `#tag`, `/project` | **Library**<br>Search, filters, saved views |
 | --- | --- | --- |
-| ▦ **Calendar**<br>Month view by due date | ↻ **Recurrence**<br>Daily to month-end, with pause | ◷ **Reminders**<br>Offset, snooze, capped repeats |
-| ⌘ **Command palette**<br>Jump anywhere, keyboard-first | ◐ **Focus**<br>One task, nothing else | ⤓ **Your data**<br>On-device, JSON backup, undo |
+| **Calendar**<br>Month view by due date | **Recurrence**<br>Daily to month-end, with pause | **Reminders**<br>Offset, snooze, capped repeats |
+| **Command palette**<br>Jump anywhere, keyboard-first | **Focus**<br>One task, nothing else | **Your data**<br>On-device, JSON backup, undo |
 
 | Library | Calendar |
 | --- | --- |
