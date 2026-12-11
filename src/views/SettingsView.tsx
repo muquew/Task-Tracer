@@ -22,7 +22,8 @@ function formatBytes(bytes: number | null): string {
   if (bytes === null) return '—';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
 function Switch({
@@ -428,8 +429,10 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
             <div className={styles.group}>
               <div className={styles.row}>
                 <span>
-                  {freshness.state === 'fresh' || freshness.state === 'empty'
-                    ? s.backupFresh
+                  {freshness.state === 'empty'
+                    ? s.backupEmpty
+                    : freshness.state === 'fresh'
+                      ? s.backupFresh
                     : freshness.state === 'due-unknown'
                       ? s.backupUnknown
                       : s.backupDue}
