@@ -62,7 +62,9 @@ export function Sidebar() {
         >
           <TodayIcon />
           {s.today}
-          <span className={styles.count}>{formatNumber(language, todayCount)}</span>
+          {todayCount > 0 && (
+            <span className={styles.count}>{formatNumber(language, todayCount)}</span>
+          )}
         </button>
         <button
           type="button"

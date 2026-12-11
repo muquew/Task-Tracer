@@ -177,7 +177,7 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(page.getByRole('button', { name: '本周截止', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '无截止日期', exact: true })).toHaveCount(0);
     await expect(page.getByText('保存视图', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^今天\s*0$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: '今天', exact: true })).toBeVisible();
 
     // Desk tasks surface in the main column: next-up strip there,
     // rail still brief only (count, not a second list).
