@@ -4,11 +4,18 @@ Describe the user-visible problem and the resulting behavior. Link the relevant 
 
 ## Validation
 
-List the checks actually run and their results. Explain checks not run. Use synthetic task data; do not attach personal exports or browser profiles.
+List the checks actually run and their results; explain checks not run. Use synthetic task data — do not attach personal exports or browser profiles.
 
-- Use `npm run check` for static checks and `npm run styles:check` when styles change.
-- Use `npm run test:report` for the full suite with `dist/check-results.json`; use `npm run test:browsers -- --browser chromium --group capture` for a targeted browser group, changing the engine and group as needed. State the actual scope; targeted runs do not represent the complete matrix.
+- `npm run check` — typecheck + lint + unit tests + 5.3.0 round-trip proof
+- `npm run build` — production build
+- `npm run test:e2e` / `npm run test:a11y` — behavior suite / axe audit (Chromium), when UI behavior changes
+- Manual walkthrough in zh + en, keyboard, and a narrow viewport, when the UI changes (a green test run does not replace looking at the UI)
 
 ## Compatibility and remaining risks
 
-Describe effects on stored tasks, imports, recurrence, offline use or upgrades when relevant. For other changes, write “No data-format change.” See [Development](../README.md#development-and-contributions) for setup and checks. Keep app/cache versions and translations aligned; regenerate CSP hashes after inline-script changes.
+Describe effects on stored tasks, imports, recurrence, offline use, or upgrades when relevant; otherwise write "No data-format change." The data-compatibility red lines are in [CONTRIBUTING.md](../CONTRIBUTING.md) and [docs/data-format.md](../docs/data-format.md).
+
+- [ ] New UI strings exist in both `zh` and `en` (`src/i18n/ui.ts`)
+- [ ] No hard-coded colors — design tokens from `src/styles/tokens.css` only
+- [ ] Screenshots in `docs/assets/` regenerated if a captured screen visibly changed
+- [ ] Version, `package.json`, and CHANGELOG kept aligned if this is a release change

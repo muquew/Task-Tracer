@@ -1,4 +1,6 @@
-# Development
+# Contributing
+
+Development guide: [docs/development.md](docs/development.md). Architecture: [docs/architecture.md](docs/architecture.md). Data contract: [docs/data-format.md](docs/data-format.md).
 
 Task Tracer 6.0.0: React 19 + Vite + TypeScript, local-first PWA, no backend. Requires Node.js 22+.
 
@@ -12,17 +14,17 @@ npm run dev
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm run build` | `tsc -b && vite build` → production build in `dist/` |
+| `npm run build` | Typecheck + Vite build + service-worker generation → `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`, node env, fake-indexeddb) |
 | `npm run test:watch` | Vitest in watch mode |
-| `npm run typecheck` | `tsc -b --noEmit` |
+| `npm run typecheck` | `tsc -b --noEmit` + e2e config |
 | `npm run lint` | ESLint over the repo |
 | `npm run test:roundtrip` | 5.3.0 fixtures import → store → export, zero field differences |
 | `npm run check` | typecheck + lint + unit tests + round-trip proof |
 | `npm run test:a11y` | axe-core audit, serious/critical gate (needs Chromium, like e2e) |
-
-`npm run test:e2e` 运行 Playwright 行为套件。
+| `npm run test:e2e` | Playwright behavior suite (Chromium; `npx playwright install chromium` first) |
+| `npm run build:release` | Production build + portable ZIP with SHA-256 |
 
 Before handing work over: `npm run typecheck && npm run lint && npm test && npm run build` all green, plus a manual walkthrough (below). A green test run does not replace looking at the UI.
 
@@ -75,3 +77,18 @@ Visual baseline is the approved v3 mockup: Apple direction, warm paper backgroun
 3. After Jason approves the merge: confirm the Vercel deployment succeeded, open the production site, verify the new version loads, existing local data is intact, and quick capture / backup export still work.
 4. Portable ZIP releases ship with a SHA-256 file; never overwrite already-published download bytes or checksums. Keep app version, `package.json` version, and CHANGELOG entry aligned.
 5. Do not rewrite published git history. No credentials, private sessions, or personal data in the repo, tests, or site output.
+
+## Commit style
+
+Conventional Commits, one finished capability block per commit (`feat(today): …`, `fix(data): …`, `docs(readme): …`). Keep unrelated changes in separate commits. Local commits need no approval; **pushing or merging `main` always needs Jason's approval** (merge = deploy).
+
+## Design principles
+
+- Visual baseline v3: Apple direction, warm paper, ink/gray text, single pine-green accent, glass materials, fine grain. Drift from the baseline needs Jason's sign-off.
+- Copy discipline: the UI shows only what helps the current task. No business-rule platitudes as standing text — rules live in control constraints, field validation, confirmations, and failure feedback.
+- Information architecture is settled: Today (plan + brief) / Library (list + calendar) / project pages / command palette / settings. Do not restore the removed Projects overview, standalone Review, or Timeline screens.
+- Local-first is the product: no accounts, no server calls with user data, no analytics, no third-party requests. A feature that needs a backend needs a different product.
+
+## License of contributions
+
+Task Tracer is personal non-commercial software (see [LICENSE](LICENSE)); commercial use requires muquew's prior written permission. By submitting a contribution you agree it may be distributed under the same license terms as the project.

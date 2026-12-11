@@ -12,7 +12,7 @@ body:
     attributes:
       label: App version / 应用版本
       description: Include the release version or source commit if known; write unknown if unavailable.
-      placeholder: "Example: 4.4, commit abc1234, or unknown"
+      placeholder: "Example: 6.0.0, commit abc1234, or unknown"
     validations:
       required: true
   - type: input
