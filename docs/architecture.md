@@ -2,6 +2,19 @@
 
 Task Tracer 6.0.0 是浏览器本地优先的静态 PWA：React 19 + Vite + TypeScript 构建，产物为纯静态文件，没有后端服务。数据在 IndexedDB，与 5.3.0 完全兼容（同一数据库、同一备份格式），重写只换界面与代码结构，不换数据。
 
+```mermaid
+flowchart LR
+    subgraph UI["Views & components"]
+        Today[Today] --- Library[Library / Calendar] --- Project[Project pages]
+        Palette[Command palette] --- Editor[Editor] --- Settings[Settings]
+    end
+    UI --> Store["Zustand stores<br/>tasks · ui · theme · toast"]
+    Store --> Domain["domain/<br/>capture & search grammar · dates · recurrence · reminders"]
+    Store --> Data["data/<br/>IndexedDB repository · backup 2.4 · saved views"]
+    Data --> IDB[("IndexedDB<br/>TaskTrackerDB v2")]
+    SW["Service worker<br/>precache · offline shell · update prompt"] -.-> UI
+```
+
 ## 技术栈
 
 | 层 | 选型 | 说明 |
