@@ -1,0 +1,583 @@
+import { useEffect, useMemo, useState } from 'react';
+import { LayoutGroup, Reorder, useDragControls } from 'motion/react';
+import * as Dialog from '@radix-ui/react-dialog';
+import type { SavedViewFilter, SavedViewSort, Task } from '../data/types';
+import { filterCounts, queryLibrary } from '../domain/library';
+import { dates } from '../domain/dates';
+import {
+  isOverdue,
+  localDateKey,
+  projectColor,
+  summarizeProjects,
+  useTaskStore,
+} from '../store/tasks';
+import { useUiStore } from '../store/ui';
+import { useLanguageStore, useStrings } from '../i18n/ui';
+import { TaskRow } from '../components/TaskRow';
+import { CaptureBar } from '../components/CaptureBar';
+import { CalendarView } from './CalendarView';
+import {
+  ArchiveIcon,
+  CalendarIcon,
+  CheckIcon,
+  GripIcon,
+  ListIcon,
+  PlusIcon,
+  SearchIcon,
+  TargetIcon,
+  TrashIcon,
+  XIcon,
+} from '../components/icons';
+import sheet from '../components/Sheet.module.css';
+import styles from './LibraryView.module.css';
+
+const PAGE = 100;
+
+const FILTERS: { value: SavedViewFilter; key: string }[] = [
+  { value: 'active', key: 'filterActive' },
+  { value: 'all', key: 'filterAll' },
+  { value: 'completed', key: 'filterCompleted' },
+  { value: 'archived', key: 'filterArchived' },
+  { value: 'overdue', key: 'filterOverdue' },
+  { value: 'no-deadline', key: 'filterNoDeadline' },
+];
+
+const SORTS: { value: SavedViewSort; key: string }[] = [
+  { value: 'smart', key: 'sortSmart' },
+  { value: 'due-asc', key: 'sortDue' },
+  { value: 'created-desc', key: 'sortCreated' },
+  { value: 'alpha-asc', key: 'sortAlpha' },
+  { value: 'manual', key: 'sortManual' },
+];
+
+function DraggableRow({ task, children }: { task: Task; children: React.ReactNode }) {
+  const controls = useDragControls();
+  const s = useStrings();
+  return (
+    <Reorder.Item value={task.id} dragListener={false} dragControls={controls} as="div">
+      <div className={styles.dragWrap}>
+        <button
+          type="button"
+          className={styles.grip}
+          aria-label={s.dragToReorder}
+          onPointerDown={(e) => controls.start(e)}
+        >
+          <GripIcon />
+        </button>
+        <div className={styles.dragBody}>{children}</div>
+      </div>
+    </Reorder.Item>
+  );
+}
+
+export function LibraryView() {
+  const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
+  const tasks = useTaskStore((st) => st.tasks);
+  const completeMany = useTaskStore((st) => st.completeMany);
+  const planMany = useTaskStore((st) => st.planMany);
+  const archiveMany = useTaskStore((st) => st.archiveMany);
+  const deleteMany = useTaskStore((st) => st.deleteMany);
+  const moveMany = useTaskStore((st) => st.moveMany);
+  const reorder = useTaskStore((st) => st.reorder);
+  const saveView = useTaskStore((st) => st.saveView);
+  const library = useUiStore((st) => st.library);
+  const setLibrary = useUiStore((st) => st.setLibrary);
+  const openEditor = useUiStore((st) => st.openEditor);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [shown, setShown] = useState(PAGE);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveName, setMoveName] = useState('');
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [viewName, setViewName] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  // Refresh "now" whenever task data changes so overdue bands stay honest.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => new Date(), [tasks]);
+  const todayKey = localDateKey(now);
+  const results = useMemo(
+    () => queryLibrary(tasks, library, dates, now, language),
+    [tasks, library, now, language],
+  );
+  const dayResults = library.dayFilter
+    ? results.filter((t) => t.dueLocalDate === library.dayFilter)
+    : results;
+  const counts = useMemo(
+    () => filterCounts(tasks, library.projectFilter, dates, now),
+    [tasks, library.projectFilter, now],
+  );
+  const projects = summarizeProjects(tasks);
+  const overdueCount = counts.overdue;
+
+  // Prune selection to the current result set (legacy behavior).
+  useEffect(() => {
+    setSelected((prev) => {
+      const ids = new Set(results.map((t) => t.id));
+      const next = new Set([...prev].filter((id) => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+    setShown(PAGE);
+  }, [results]);
+
+  const grouped =
+    library.projectFilter.kind === 'all' &&
+    library.sort === 'smart' &&
+    !library.searchQuery &&
+    !library.dayFilter &&
+    library.mode === 'list';
+
+  const groups = useMemo(() => {
+    if (!grouped) return null;
+    const map = new Map<string, Task[]>();
+    for (const t of dayResults) {
+      const key = t.project || '';
+      map.set(key, [...(map.get(key) ?? []), t]);
+    }
+    return [...map.entries()].sort((a, b) => {
+      if (!a[0]) return 1;
+      if (!b[0]) return -1;
+      return b[1].length - a[1].length;
+    });
+  }, [grouped, dayResults]);
+
+  const rowWhen = (t: Task) => {
+    if (!t.dueLocalDate) return undefined;
+    if (t.dueLocalDate === todayKey)
+      return `${s.todayWord} ${t.dueLocalTime ?? ''}`.trim();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    if (t.dueLocalDate === localDateKey(tomorrow))
+      return `${s.tomorrowWord} ${t.dueLocalTime ?? ''}`.trim();
+    return t.dueLocalDate.slice(5).replace('-', '/');
+  };
+
+  const renderRow = (t: Task) => (
+    <TaskRow
+      key={t.id}
+      task={t}
+      when={rowWhen(t)}
+      whenTone={isOverdue(t, now) ? 'over' : 'normal'}
+      selectMode={selectMode}
+      selected={selected.has(t.id)}
+      onSelectToggle={(id) =>
+        setSelected((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
+    />
+  );
+
+  const visible = dayResults.slice(0, shown);
+  const manualDrag = library.sort === 'manual' && !selectMode && library.mode === 'list';
+
+  return (
+    <main className={styles.scroll}>
+      <div className={styles.eyebrow}>
+        {s.library} · Library
+      </div>
+      <h1 className={styles.title}>{s.allTasks}</h1>
+      <p className={styles.brief}>
+        <b>{counts.active} {s.tasksUnit}</b>
+        {s.inProgress}
+        {overdueCount > 0 && (
+          <>
+            ，<span className={styles.briefOver}>{overdueCount} {s.tasksUnit}{s.overdue}</span>
+          </>
+        )}
+        。
+      </p>
+
+      <div className={styles.toolbar}>
+        <label className={styles.search}>
+          <SearchIcon />
+          <input
+            value={library.searchQuery}
+            placeholder={s.searchPlaceholder}
+            aria-label={s.searchPlaceholder}
+            onChange={(e) => setLibrary({ searchQuery: e.target.value })}
+          />
+          {library.searchQuery ? (
+            <button
+              type="button"
+              aria-label={s.close}
+              onClick={() => setLibrary({ searchQuery: '' })}
+            >
+              <XIcon />
+            </button>
+          ) : (
+            <kbd>⌘K</kbd>
+          )}
+        </label>
+        <div className={styles.segmented} role="tablist" aria-label={s.list}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={library.mode === 'list'}
+            className={library.mode === 'list' ? styles.segOn : ''}
+            onClick={() => setLibrary({ mode: 'list' })}
+          >
+            <ListIcon /> {s.list}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={library.mode === 'calendar'}
+            className={library.mode === 'calendar' ? styles.segOn : ''}
+            onClick={() => setLibrary({ mode: 'calendar' })}
+          >
+            <CalendarIcon /> {s.calendar}
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.chips}>
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            aria-pressed={library.filter === f.value}
+            className={`${styles.chip} ${library.filter === f.value ? styles.chipOn : ''}`}
+            onClick={() => setLibrary({ filter: f.value })}
+          >
+            {s[f.key as keyof typeof s] as string}
+            <span className={styles.chipCount}>{counts[f.value]}</span>
+          </button>
+        ))}
+        <span className={styles.chipSep} />
+        <button
+          type="button"
+          aria-pressed={library.projectFilter.kind === 'all'}
+          className={`${styles.chip} ${library.projectFilter.kind === 'all' ? styles.chipOn : ''}`}
+          onClick={() => setLibrary({ projectFilter: { kind: 'all' } })}
+        >
+          {s.filterAll}
+        </button>
+        {projects.slice(0, 5).map((p) => (
+          <button
+            key={p.name}
+            type="button"
+            aria-pressed={
+              library.projectFilter.kind === 'project' && library.projectFilter.name === p.name
+            }
+            className={`${styles.chip} ${
+              library.projectFilter.kind === 'project' && library.projectFilter.name === p.name
+                ? styles.chipOn
+                : ''
+            }`}
+            onClick={() => setLibrary({ projectFilter: { kind: 'project', name: p.name } })}
+          >
+            <i className={styles.pdot} style={{ background: projectColor(p.name) }} />
+            {p.name}
+          </button>
+        ))}
+        <span className={styles.spacer} />
+        <label className={styles.sortWrap}>
+          <select
+            value={library.sort}
+            aria-label={s.sortSmart}
+            onChange={(e) => setLibrary({ sort: e.target.value as SavedViewSort })}
+          >
+            {SORTS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {s[o.key as keyof typeof s] as string}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={styles.toolBtn}
+          aria-pressed={selectMode}
+          onClick={() => {
+            setSelectMode((v) => !v);
+            setSelected(new Set());
+          }}
+        >
+          <CheckIcon /> {selectMode ? s.exitSelect : s.select}
+        </button>
+        <button type="button" className={styles.toolBtn} onClick={() => setSaveOpen(true)}>
+          <PlusIcon /> {s.saveView}
+        </button>
+      </div>
+
+      {library.dayFilter && (
+        <div className={styles.dayFilterBar}>
+          {library.dayFilter}
+          <button type="button" onClick={() => setLibrary({ dayFilter: null })}>
+            <XIcon /> {s.clearFilters}
+          </button>
+        </div>
+      )}
+
+      {selectMode && (
+        <div className={styles.bulkBar} role="toolbar" aria-label={s.select}>
+          <b>
+            {selected.size} {s.selectedCount}
+          </b>
+          <button type="button" onClick={() => setSelected(new Set(results.map((t) => t.id)))}>
+            {s.selectAllMatching}
+          </button>
+          <button type="button" onClick={() => setSelected(new Set())}>
+            {s.clearSelection}
+          </button>
+          <span className={styles.spacer} />
+          <button
+            type="button"
+            disabled={selected.size === 0}
+            onClick={() => void completeMany([...selected], true)}
+          >
+            <CheckIcon /> {s.bulkComplete}
+          </button>
+          <button
+            type="button"
+            disabled={selected.size === 0}
+            onClick={() => void planMany([...selected], true)}
+          >
+            <TargetIcon /> {s.bulkPlan}
+          </button>
+          <button
+            type="button"
+            disabled={selected.size === 0}
+            onClick={() => setMoveOpen(true)}
+          >
+            {s.bulkMove}
+          </button>
+          <button
+            type="button"
+            disabled={selected.size === 0}
+            onClick={() => void archiveMany([...selected], true)}
+          >
+            <ArchiveIcon /> {s.bulkArchive}
+          </button>
+          <button
+            type="button"
+            className={styles.bulkDanger}
+            disabled={selected.size === 0}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <TrashIcon /> {s.bulkDelete}
+          </button>
+        </div>
+      )}
+
+      {library.mode === 'calendar' ? (
+        <CalendarView tasks={results} />
+      ) : dayResults.length === 0 ? (
+        <div className={styles.empty}>
+          <b>{s.noMatches}</b>
+          {s.noMatchesHint}
+          <div>
+            <button
+              type="button"
+              className={styles.clearBtn}
+              onClick={() =>
+                setLibrary({
+                  searchQuery: '',
+                  filter: 'active',
+                  projectFilter: { kind: 'all' },
+                  dayFilter: null,
+                })
+              }
+            >
+              {s.clearFilters}
+            </button>
+          </div>
+        </div>
+      ) : grouped && groups ? (
+        <LayoutGroup>
+          {groups.map(([project, items]) => (
+            <section key={project || '__none__'} className={styles.group} aria-label={project || s.unassigned}>
+              <div className={styles.groupHead}>
+                {project && (
+                  <i className={styles.pdot} style={{ background: projectColor(project) }} />
+                )}
+                <h2>{project || s.unassigned}</h2>
+                <span>
+                  {items.length} {s.tasksUnit}
+                </span>
+              </div>
+              {items.map(renderRow)}
+            </section>
+          ))}
+        </LayoutGroup>
+      ) : manualDrag ? (
+        <Reorder.Group
+          axis="y"
+          values={visible.map((t) => t.id)}
+          onReorder={(ids) => void reorder(ids as number[])}
+          as="div"
+        >
+          {visible.map((t) => (
+            <DraggableRow key={t.id} task={t}>
+              {renderRow(t)}
+            </DraggableRow>
+          ))}
+        </Reorder.Group>
+      ) : (
+        <LayoutGroup>
+          <div>{visible.map(renderRow)}</div>
+        </LayoutGroup>
+      )}
+
+      {library.mode === 'list' && dayResults.length > shown && (
+        <button type="button" className={styles.loadMore} onClick={() => setShown((n) => n + PAGE)}>
+          {s.loadMore} · {shown}/{dayResults.length}
+        </button>
+      )}
+
+      <div className={styles.captureWrap}>
+        <CaptureBar focusToday={false} />
+      </div>
+      <button
+        type="button"
+        className={styles.newBtn}
+        onClick={() =>
+          openEditor('new', {
+            project:
+              library.projectFilter.kind === 'project' ? library.projectFilter.name : '',
+          })
+        }
+      >
+        <PlusIcon /> {s.newTask}
+      </button>
+
+      <Dialog.Root open={moveOpen} onOpenChange={setMoveOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.head}>
+              <Dialog.Title asChild>
+                <h2>{s.moveToProject}</h2>
+              </Dialog.Title>
+            </div>
+            <div className={sheet.body}>
+              <input
+                className={styles.dialogInput}
+                value={moveName}
+                placeholder={s.moveProjectPlaceholder}
+                aria-label={s.moveToProject}
+                list="move-projects"
+                autoFocus
+                onChange={(e) => setMoveName(e.target.value)}
+              />
+              <datalist id="move-projects">
+                {projects.map((p) => (
+                  <option key={p.name} value={p.name} />
+                ))}
+              </datalist>
+            </div>
+            <div className={sheet.foot}>
+              <button type="button" className={sheet.btn} onClick={() => setMoveOpen(false)}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnPrimary}`}
+                disabled={!moveName.trim()}
+                onClick={() => {
+                  void moveMany([...selected], moveName.trim().replace(/\s+/g, ' '));
+                  setMoveOpen(false);
+                  setMoveName('');
+                }}
+              >
+                {s.confirm}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={saveOpen} onOpenChange={setSaveOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.head}>
+              <Dialog.Title asChild>
+                <h2>{s.saveView}</h2>
+              </Dialog.Title>
+            </div>
+            <div className={sheet.body}>
+              <input
+                className={styles.dialogInput}
+                value={viewName}
+                placeholder={s.viewNamePlaceholder}
+                aria-label={s.viewNamePlaceholder}
+                autoFocus
+                onChange={(e) => setViewName(e.target.value)}
+              />
+            </div>
+            <div className={sheet.foot}>
+              <button type="button" className={sheet.btn} onClick={() => setSaveOpen(false)}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnPrimary}`}
+                onClick={async () => {
+                  const name =
+                    viewName.trim() ||
+                    library.searchQuery.trim() ||
+                    `${s.savedViews} ${new Date().toLocaleDateString()}`;
+                  const result = await saveView({
+                    name,
+                    searchQuery: library.searchQuery,
+                    filter: library.filter,
+                    projectFilter: library.projectFilter,
+                    sort: library.sort,
+                    viewMode: library.mode,
+                  });
+                  if (result === 'ok') {
+                    setSaveOpen(false);
+                    setViewName('');
+                  }
+                }}
+              >
+                {s.save}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.head}>
+              <Dialog.Title asChild>
+                <h2>{s.deleteConfirmTitle}</h2>
+              </Dialog.Title>
+            </div>
+            <div className={sheet.body}>
+              <p className={styles.dialogBody}>
+                {selected.size} {s.tasksUnit} · {s.deleteConfirmBody}
+              </p>
+            </div>
+            <div className={sheet.foot}>
+              <button type="button" className={sheet.btn} autoFocus onClick={() => setDeleteOpen(false)}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnDanger}`}
+                onClick={() => {
+                  void deleteMany([...selected]);
+                  setSelected(new Set());
+                  setDeleteOpen(false);
+                }}
+              >
+                {s.delete}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </main>
+  );
+}
