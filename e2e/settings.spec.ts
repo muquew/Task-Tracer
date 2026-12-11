@@ -37,6 +37,26 @@ test.describe('settings', () => {
     await expect(page.getByPlaceholder(/Add a task/)).toBeEnabled();
     await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
   });
+
+  // Regression: the diagnostics user-agent (long, unbroken, nowrap)
+  // widened the settings grid column past the viewport, pushing every
+  // help row's value off-screen. No settings tab may scroll sideways.
+  test('help tab never overflows horizontally', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '帮助' }).click();
+    await expect(page.getByText('诊断信息')).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      const bad: string[] = [];
+      for (const el of document.querySelectorAll('main, main section')) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          bad.push(`${el.tagName} ${el.scrollWidth}>${el.clientWidth}`);
+        }
+      }
+      return bad;
+    });
+    expect(overflow).toEqual([]);
+  });
 });
 
 test.describe('offline / persistence', () => {

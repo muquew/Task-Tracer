@@ -835,8 +835,8 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                 className={styles.actionRow}
                 href={
                   language === 'zh-CN'
-                    ? 'https://github.com/muquew/Task-Tracer/blob/main/README.md'
-                    : 'https://github.com/muquew/Task-Tracer/blob/main/README.en.md'
+                    ? 'https://github.com/muquew/Task-Tracer/blob/main/docs/guide_zh_cn.md'
+                    : 'https://github.com/muquew/Task-Tracer/blob/main/docs/guide.md'
                 }
                 target="_blank"
                 rel="noopener noreferrer"
