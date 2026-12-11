@@ -78,6 +78,8 @@ export function LibraryView() {
   const moveMany = useTaskStore((st) => st.moveMany);
   const reorder = useTaskStore((st) => st.reorder);
   const saveView = useTaskStore((st) => st.saveView);
+  const savedViews = useTaskStore((st) => st.savedViews);
+  const applySavedView = useUiStore((st) => st.applySavedView);
   const library = useUiStore((st) => st.library);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const openEditor = useUiStore((st) => st.openEditor);
@@ -267,6 +269,23 @@ export function LibraryView() {
           </button>
         ))}
         <span className={styles.spacer} />
+        {savedViews.length > 0 && (
+          <span className={styles.viewsPill}>
+            <SelectField
+              label={s.savedViews}
+              variant="pill"
+              value=""
+              options={[
+                { value: '', label: s.savedViews },
+                ...savedViews.map((v) => ({ value: v.id, label: v.name })),
+              ]}
+              onChange={(id) => {
+                const view = savedViews.find((v) => v.id === id);
+                if (view) applySavedView(view);
+              }}
+            />
+          </span>
+        )}
         <SelectField
           label={s.projects}
           variant="pill"

@@ -84,7 +84,7 @@ export async function goLibrary(page: Page): Promise<void> {
 }
 
 export async function goSettings(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '设置与数据' }).click();
+  await page.getByRole('button', { name: /设置与数据|^设置$/ }).click();
   await expect(page.getByRole('tablist', { name: '设置与数据' })).toBeVisible();
 }
 

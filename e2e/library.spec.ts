@@ -68,15 +68,26 @@ test.describe('library', () => {
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toBeHidden();
 
+    // Desktop: sidebar entry. Mobile: sidebar is hidden, the library
+    // filter row carries a saved-views pill instead.
     const sidebarView = page
       .getByRole('complementary')
       .getByRole('button', { name: /^甲项目视图E2E/ });
-    await expect(sidebarView).toBeVisible();
+    const viewsPill = page
+      .getByRole('main')
+      .getByRole('button', { name: '保存视图', exact: true });
+    const onMobile = (page.viewportSize()?.width ?? 1440) <= 760;
+    if (!onMobile) await expect(sidebarView).toBeVisible();
 
-    // Clear the filter, then re-apply via the sidebar view.
+    // Clear the filter, then re-apply the saved view.
     await page.getByPlaceholder(/搜索任务/).fill('');
     await expect(taskRow(page, '乙任务E2E')).toBeVisible();
-    await sidebarView.click();
+    if (onMobile) {
+      await viewsPill.click();
+      await page.getByRole('option', { name: '甲项目视图E2E', exact: true }).click();
+    } else {
+      await sidebarView.click();
+    }
     await expect(page.getByPlaceholder(/搜索任务/)).toHaveValue('project:甲项目');
     await expect(taskRow(page, '甲任务一E2E')).toBeVisible();
     await expect(taskRow(page, '乙任务E2E')).toHaveCount(0);
