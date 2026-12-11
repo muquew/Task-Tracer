@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Task Tracer are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/); versions match `package.json` and the portable ZIP names in `public/downloads/`.
+All notable changes to Task Tracer are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/); versions match `package.json` and the portable ZIP names on the [releases page](https://github.com/muquew/Task-Tracer/releases).
 
-## 6.0.0 — total rewrite
+## 6.0.0 — 2026-12-11 — total rewrite
 
 The app was rewritten from scratch: React 19 + Vite + TypeScript, Zustand, Motion, Radix primitives, CSS design tokens. Data did not change — see Compatibility.
 
@@ -31,8 +31,8 @@ The app was rewritten from scratch: React 19 + Vite + TypeScript, Zustand, Motio
 - Same IndexedDB database (`TaskTrackerDB` v2) and same backup format (2.4) as 5.3.0. Upgrading on the same origin keeps tasks, saved views, language, and theme with no migration; 6.0.0 backups import back into 5.3.0.
 - Still local-only: no account, no server, no cross-device sync. Export JSON to move devices.
 
-Portable ZIP: [task-tracer-6.0.0.zip](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) ([SHA-256](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip.sha256)).
+Portable ZIP: [task-tracer-6.0.0.zip](https://github.com/muquew/Task-Tracer/releases/latest) with SHA-256 sidecar, on the releases page.
 
 ## Earlier versions
 
-5.x and 4.x releases predate this changelog. Their portable ZIPs and SHA-256 checksums remain in the downloads archive (`public/downloads/`, 4.15.1–5.3.0) and on the [releases page](https://github.com/muquew/Task-Tracer/releases).
+5.x and 4.x releases predate this changelog; their portable ZIPs were removed from the repository in 2026-12 and are no longer distributed.

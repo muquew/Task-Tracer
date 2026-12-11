@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please use synthetic tasks and redact screenshots, console messages and diagnostic files before posting. Do not attach personal task exports or backups. For a suspected security vulnerability, follow [SECURITY.md](https://github.com/muquew/Task-Tracer/blob/main/SECURITY.md) instead of posting details here.
+        Please use synthetic tasks and redact screenshots, console messages and diagnostic files before posting. Do not attach personal task exports or backups. For a suspected security vulnerability, follow [the security policy](https://github.com/muquew/Task-Tracer/blob/main/CONTRIBUTING.md#security) instead of posting details here.
 
         请使用示例任务，并在发布前检查截图、控制台信息和诊断文件；不要上传个人任务导出或备份。疑似安全漏洞请先阅读上述安全报告说明，勿公开漏洞详情。
   - type: input

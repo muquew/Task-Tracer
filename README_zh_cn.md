@@ -44,6 +44,6 @@ cd Task-Tracer && npm ci && npm run dev
 
 <div align="center">
 
-[使用指南](docs/guide_zh_cn.md) · [架构](docs/architecture.md) · [数据格式](docs/data-format.md) · [参与贡献](CONTRIBUTING.md) · [许可](LICENSE)
+[使用指南](docs/guide_zh_cn.md) · [数据格式](docs/data-format.md) · [参与贡献](CONTRIBUTING.md) · [许可](LICENSE)
 
 </div>

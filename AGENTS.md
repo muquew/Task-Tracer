@@ -12,7 +12,7 @@ Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。
 
 ## 目录与模块职责
 
-按 `docs/architecture.md` 的当前边界修改代码：
+按 `CONTRIBUTING.md`「Architecture」的当前边界修改代码：
 
 - `src/domain/` 纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）：无 DOM、无存储、无应用全局状态；当前时间、已知名称、时区通过显式参数提供。
 - `src/data/` 持久化层（IndexedDB repository、备份 2.4、normalize、saved views）：不认识 React，是数据兼容面。
@@ -20,7 +20,7 @@ Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。
 - `src/views/`、`src/components/` 只读 store 快照、调用 store 动作；不直接访问 IndexedDB，不接收整个应用 state。
 - `src/i18n/` 中英字符串表；组件内不写死界面文案，新文案 zh + en 同批补齐（含 aria、placeholder、toast、备份文件内文案）。
 - `src/styles/tokens.css` 是全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
-- `public/` 为 manifest、图标、字体与历史下载包；已发布下载字节与校验和不得覆盖。
+- `public/` 为 manifest、图标、字体与安装截图；便携 ZIP 只作为 GitHub Release asset 发布，绝不提交进仓库。
 - 信息架构：Today（计划＋执行＋简报栏）/ Library（列表＋日历）/ 项目页（侧栏进入）/ 命令面板 / 设置页。旧 Projects 总览、Review 独立页、Timeline 已移除，不要恢复。
 
 ## 数据兼容红线
@@ -43,7 +43,7 @@ Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。
 
 - 本地提交每个完成的能力块（Conventional Commits）；推送批量进行。
 - **未经 Jason 批准，绝不推送或合并 `main`。** Vercel 自动部署 `main` 到 https://todo.muquew.com/，合并即发布。批准合并后确认部署成功并在线验证：新版本加载、本地数据完好、快速记录与备份导出可用。
-- 不改写 Git 发布历史，不覆盖仍在使用的公开下载和校验文件；私有会话与凭据不得进入源码、测试报告或站点。
+- 不改写 Git 发布历史，不覆盖已发布的 Release asset；私有会话与凭据不得进入源码、测试报告或站点。
 - 版本号、`package.json` 与 CHANGELOG 条目保持一致。
 
 ## 测试命令

@@ -44,6 +44,6 @@ cd Task-Tracer && npm ci && npm run dev
 
 <div align="center">
 
-[Guide](docs/guide.md) · [Architecture](docs/architecture.md) · [Data format](docs/data-format.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+[Guide](docs/guide.md) · [Data format](docs/data-format.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
 </div>
