@@ -7,7 +7,7 @@
  * export) and diffs field-by-field against the originals. Zero differences
  * required. Also checks fixture checksums and the saved-views merge path.
  *
- * The TypeScript sources in src/data are compiled to a temp dir with the
+ * The TypeScript sources in src/data (plus src/domain/types.ts) are compiled to a temp dir with the
  * repo's own typescript devDependency, then required as CommonJS.
  *
  * Usage: node scripts/verify-roundtrip.mjs
@@ -66,7 +66,8 @@ try {
     process.execPath,
     [
       join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'),
-      ...['types.ts', 'normalize.ts', 'checksum.ts', 'saved-views.ts', 'backup.ts', 'repository.ts'].map(
+      join(repoRoot, 'src', 'domain', 'types.ts'),
+      ...['normalize.ts', 'checksum.ts', 'saved-views.ts', 'backup.ts', 'repository.ts'].map(
         (file) => join(repoRoot, 'src', 'data', file),
       ),
       '--outDir', buildDir,
