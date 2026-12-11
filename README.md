@@ -6,7 +6,7 @@
 
 **Plan today. Nothing leaves your device.**
 
-[Open the app](https://todo.muquew.com/) · [Portable ZIP](https://github.com/muquew/Task-Tracer/releases/latest) · [Changelog](CHANGELOG.md) · [简体中文](README_zh_cn.md)
+[Open the app](https://todo.muquew.com/) · [简体中文](README_zh_cn.md)
 
 <img src="docs/assets/hero.webp" alt="Task Tracer — Today, light and dark" width="100%">
 
@@ -41,9 +41,3 @@ Open [todo.muquew.com](https://todo.muquew.com/) — or run it yourself (Node.js
 git clone https://github.com/muquew/Task-Tracer.git
 cd Task-Tracer && npm ci && npm run dev
 ```
-
-<div align="center">
-
-[Guide](docs/guide.md) · [Data format](docs/data-format.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
-
-</div>

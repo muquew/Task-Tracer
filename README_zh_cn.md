@@ -6,7 +6,7 @@
 
 **计划今天，数据不出设备。**
 
-[打开应用](https://todo.muquew.com/) · [便携 ZIP](https://github.com/muquew/Task-Tracer/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
+[打开应用](https://todo.muquew.com/) · [English](README.md)
 
 <img src="docs/assets/hero.webp" alt="Task Tracer — 今天，浅色与深色" width="100%">
 
@@ -41,9 +41,3 @@
 git clone https://github.com/muquew/Task-Tracer.git
 cd Task-Tracer && npm ci && npm run dev
 ```
-
-<div align="center">
-
-[使用指南](docs/guide_zh_cn.md) · [数据格式](docs/data-format.md) · [参与贡献](CONTRIBUTING.md) · [许可](LICENSE)
-
-</div>
