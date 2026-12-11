@@ -24,3 +24,17 @@ test('failed lazy chunk shows reload prompt, shell survives', async ({ page }) =
   await page.getByRole('button', { name: /^今天/ }).first().click();
   await expect(page.getByRole('heading', { name: '应用已更新' })).toHaveCount(0);
 });
+
+test('corrupt stored editor draft is dropped, editor opens clean', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'task-tracer-editor-draft',
+      JSON.stringify({ target: 'new', name: 42, subtasks: 'junk' }),
+    );
+  });
+  await gotoApp(page);
+  await page.keyboard.press('Control+i');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '新建任务' })).toBeVisible();
+  await expect(dialog.getByPlaceholder(/任务名称|名称/)).toHaveValue('');
+});

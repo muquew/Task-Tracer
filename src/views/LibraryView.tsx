@@ -416,7 +416,7 @@ export function LibraryView() {
       ) : grouped && visibleGroups ? (
         <LayoutGroup>
           {visibleGroups.map(([project, items, total]) => (
-            <section key={project || '__none__'} className={styles.group} aria-label={project || s.unassigned}>
+            <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned}>
               <div className={styles.groupHead}>
                 {project && (
                   <i className={styles.pdot} style={{ background: projectColor(project) }} />

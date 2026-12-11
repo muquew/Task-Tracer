@@ -972,19 +972,27 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     try {
       const repo = await ensureRepository();
       let stale = false;
+      let skippedOverCap = 0;
       const views = await repo.updateSavedViews((current) => {
         if (JSON.stringify(current) !== reviewedViewsJson) {
           stale = true;
           return current;
         }
-        return planSavedViewsMerge(current, incoming).views;
+        const plan = planSavedViewsMerge(current, incoming);
+        skippedOverCap = plan.capacity;
+        return plan.views;
       });
       set({ savedViews: views });
       if (stale) {
         showToast(s().staleImport, { tone: 'error' });
         return 'stale';
       }
-      showToast(s().viewsImported);
+      // Never silently drop views over the 12 cap: name the count.
+      showToast(
+        skippedOverCap > 0
+          ? s().viewsImportedTruncated.replace('{count}', String(skippedOverCap))
+          : s().viewsImported,
+      );
       return 'ok';
     } catch {
       showToast(s().importFailed, { tone: 'error' });

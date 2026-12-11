@@ -7,7 +7,7 @@ describe('ui strings', () => {
   it('english table contains no untranslated CJK strings', () => {
     const en = stringsFor('en');
     const offenders = Object.entries(en).filter(([, value]) =>
-      (Array.isArray(value) ? value.join(' ') : value).match(CJK),
+      CJK.test(typeof value === 'string' ? value : value.join(' ')),
     );
     expect(offenders).toEqual([]);
   });

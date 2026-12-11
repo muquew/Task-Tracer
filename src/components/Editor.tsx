@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { RepeatType, Subtask, Task } from '../data/types';
+import { parseStoredDraft, type Draft } from './editor-draft';
 import { formatTagsInput, normalizeTaskProject, parseTagsInput } from '../domain/task-input';
 import { dates } from '../domain/dates';
 import { createUniqueNumericId } from '../domain/ids';
@@ -13,29 +14,6 @@ import sheet from './Sheet.module.css';
 import styles from './Editor.module.css';
 
 const DRAFT_KEY = 'task-tracer-editor-draft';
-
-interface Draft {
-  target: number | 'new';
-  /** Store revision when this draft's task version was loaded; save is
-   * refused if data moved on since. Null for new tasks / legacy drafts. */
-  baselineRevision: number | null;
-  name: string;
-  description: string;
-  project: string;
-  tagsInput: string;
-  hasDue: boolean;
-  dueDate: string;
-  dueTime: string;
-  reminderOffset: number;
-  reminderRepeat: number;
-  repeatType: RepeatType;
-  repeatInterval: number;
-  repeatWeekdays: number[];
-  repeatPaused: boolean;
-  focusDate: string;
-  subtasks: Subtask[];
-  pendingSubtask: string;
-}
 
 function draftFromTask(task: Task, baselineRevision: number): Draft {
   return {
@@ -107,7 +85,9 @@ function mintSubtaskId(tasks: readonly Task[], draftSubtasks: readonly Subtask[]
 function readStoredDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    return raw ? (JSON.parse(raw) as Draft) : null;
+    const draft = parseStoredDraft(raw);
+    if (raw && !draft) localStorage.removeItem(DRAFT_KEY);
+    return draft;
   } catch {
     return null;
   }
