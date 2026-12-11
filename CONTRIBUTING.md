@@ -1,66 +1,73 @@
 # Development
 
-Use Node.js 22+ and Python 3.12+ from the repository root. The application itself has no runtime package dependencies.
-
-## Preview the source checkout
+Task Tracer 6.0.0: React 19 + Vite + TypeScript, local-first PWA, no backend. Requires Node.js 22+.
 
 ```bash
+npm ci
 npm run dev
 ```
 
-This builds the explicit site into `dist/site` and serves that directory at http://127.0.0.1:8080/. It does not serve the repository root or provide hot reload. Re-run the command after source changes. If an installed development service worker serves an earlier copy, unregister it for this local origin and reload.
+## Commands
 
-For Windows without a `python3` alias, run `npm run site`, then `py -3 -m http.server 8080 --bind 127.0.0.1 --directory dist/site`.
-
-## Set up verification tools
-
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-npm ci --ignore-scripts
-python -m playwright install --with-deps chromium
-npm run check
-```
-
-In Windows PowerShell use `py -3 -m venv .venv` and `.venv\Scripts\Activate.ps1`. If `python3` is unavailable, use the activated environment's `python` with the module command shown in `package.json`, for example `python -m scripts.check --static-only`.
-
-| Command | Responsibility |
+| Command | What it does |
 | --- | --- |
-| `npm run site` | Build the deployable static site in `dist/site`, using only Node standard libraries. |
-| `npm run dev` / `npm run preview` | Build and serve the static site locally. |
-| `npm run styles` / `npm run styles:check` | Generate or check `public/resources/workspace.css` from `src/styles/workspace.css`. |
-| `npm run icons` / `npm run icons:check` | Generate or check raster icons and their receipt against the original SVG. Generation needs Chromium; checking does not launch a browser. |
-| `npm run check` | Static, date, build, security, release and runner checks without a browser launch. |
-| `npm test` | All registered checks, including Chromium workflows; stop at the first failure. |
-| `npm run test:report` | Continue registered checks after failures and retain `dist/check-results.json`; failures still return a nonzero status. |
-| `npm run test:browsers` | Registered Chromium, Firefox and WebKit workflows with per-program logs. |
-| `npm run test:a11y` | Accessibility and language audit using Chromium and the local axe-core dependency. |
-| `npm run build` | Build a portable ZIP, integrity manifest and SHA-256 checksum in `dist/`. It does not deploy. |
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | `tsc -b && vite build` → production build in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm test` | Vitest unit tests (`src/**/*.test.ts`, node env, fake-indexeddb) |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run typecheck` | `tsc -b --noEmit` |
+| `npm run lint` | ESLint over the repo |
 
-Tests and their order are defined in `tests/registry.py`. Use the registry instead of creating a second list in CI. Shared interactions and fixtures belong in `tests/support/`; executable browser scenarios belong in `tests/browser/`. The optional workload under `tests/browser/manual/` is not part of the default coverage.
+`npm run test:e2e` 运行 Playwright 行为套件；`npm run check` 为 typecheck+lint+单元测试。
 
-To run a focused browser group:
-
-```bash
-python -m playwright install --with-deps chromium firefox webkit
-npm run test:browsers -- --browser chromium --group capture --report dist/capture-chromium.json
-```
-
-Add `--list` to inspect scope without launching a browser. An installed browser can be selected through `TASK_TRACER_CHROMIUM_EXECUTABLE`, `TASK_TRACER_FIREFOX_EXECUTABLE` or `TASK_TRACER_WEBKIT_EXECUTABLE`; the legacy `TASK_TRACER_BROWSER_EXECUTABLE` alias affects Chromium only. Supply native-library paths required by custom executables in the test process environment. Simulated viewports are not physical mobile or Safari/iOS coverage.
+Before handing work over: `npm run typecheck && npm run lint && npm test && npm run build` all green, plus a manual walkthrough (below). A green test run does not replace looking at the UI.
 
 ## Source ownership
 
-The opt-in Taste classic skill is installed at `.agents/skills/minimalist-ui/`, with its upstream revision pinned in `skills-lock.json`. Invoke `minimalist-ui` explicitly for visual direction work. Apply its typography and control principles within the task application's scope, accessibility and local-first constraints; marketing layouts, decorative assets and animation examples are not application requirements.
+See [docs/architecture.md](docs/architecture.md) for the full module map. In short:
 
-See [architecture and responsibilities](docs/architecture.md) before introducing a module. Input and date rules belong in the domain layer; database operations belong in the repository; view modules receive data and action ports. Do not pass the entire application state to a new feature.
+- `src/domain/` — pure logic (capture/search grammar, dates, recurrence, reminders, library models). No DOM, no storage, no globals; current time and known names are explicit parameters. New input/date rules go here, with unit tests.
+- `src/data/` — IndexedDB repository, backup 2.4 codec, normalization, saved views. No React. This is the compatibility surface (red lines below).
+- `src/store/` — Zustand stores and action orchestration. `store/tasks.ts` is the only layer that talks to both the repository and the UI.
+- `src/views/`, `src/components/` — render store snapshots, call store actions. Never touch IndexedDB directly, never receive the whole app state as a prop.
+- `src/i18n/` — `zh-CN.json` + `en.json` string tables. No hardcoded UI strings in components.
+- `src/styles/tokens.css` — all design tokens. Component CSS Modules reference tokens only; no hard-coded colors.
+- `public/` — manifest, icons, fonts, historical download ZIPs. Published download bytes and checksums are never overwritten.
 
-After changing translations, run `python -m scripts.translation_fallback --write`. After changing inline startup code, run `python -m scripts.security_policy --write`; both deployment configurations must remain in sync. After changing runtime assets, update the single site-file contract and matching offline-cache entries.
+## Data-compatibility red lines
 
-Use disposable profiles and synthetic data for imports, recovery and browser testing. Review changed flows in Chinese and English, with keyboard navigation and a narrow viewport. Preserve the existing database and backup formats unless a deliberate migration is part of the change.
+6.0.0 shares its database and backup format with 5.3.0. Breaking either destroys user data on upgrade. Do not, without an explicit migration plan approved by Jason:
 
-## Publish
+- Rename or re-version `TaskTrackerDB` (v2), its stores (`tasks`, `config`), keyPaths, or config keys.
+- Drop, rename, or change the meaning of any Task field in `src/data/types.ts`. Unknown fields in stored/imported records must round-trip untouched.
+- Change the backup format from 2.4, its checksum, or what it includes/excludes (saved views and preferences stay out of the task backup; CSV stays report-only).
+- Weaken the write contract: one transaction over both stores, `expectedRevision` gate, revision +1 per committed write, zero writes on conflict or invalid input, recovery checkpoint rules (≤10 points, ≥5 min interval, forced before destructive ops).
+- Change date semantics: local due date/time + stored time zone, DST gap/overlap handling, recurrence advancing from the previous saved local date/time.
 
-Validate the relevant checks and generated assets, then push the completed changes to `main`; Vercel builds and deploys the static site automatically. Confirm the deployment and run `python -m scripts.verify_deployment --url https://todo.muquew.com/` against the resulting source revision. A portable ZIP uses its own standalone deployment configuration and can be served directly after extraction.
+The 5.3.0 backup fixtures must keep importing with zero-difference round-trip. Use disposable browser profiles and synthetic data for import/recovery testing; never commit a real personal backup as a fixture.
 
-Keep app/cache/package versions and resource versions aligned. Published download bytes and checksums must not be overwritten by temporary builds. Generated reports, local research, private sessions and credentials do not belong in the repository or site output.
+## i18n rule
+
+Every user-visible string exists in both `src/i18n/zh-CN.json` and `src/i18n/en.json` in the same change — including aria labels, placeholders, toasts, backup-file version notes, and default names for imported tasks. Switching language must re-render fully and must never rewrite task/project/tag text. Review changed flows in both languages.
+
+## Accessibility
+
+- Interactive elements are real buttons/inputs or Radix primitives (Dialog/DropdownMenu/Popover) — do not hand-roll focus traps, menus, or popovers.
+- Focus must always be visible; dialogs return focus to their trigger; list rows are keyboard-navigable (`j`/`k`/arrows, Enter edits, Space completes) without hijacking inputs or menus.
+- One toast live region; the action button sits outside it.
+- Respect `prefers-reduced-motion` (MotionConfig + CSS) and forced-colors.
+- Check narrow viewports (mobile bottom bar, editor sheet) and 44px touch targets for row actions.
+- Copy discipline: no business-rule platitudes in the UI. Rules are expressed through control constraints, field validation, confirmations, and failure feedback — not standing explanatory text. See AGENTS.md.
+
+## Design baseline
+
+Visual baseline is the approved v3 mockup: Apple direction, warm paper background, ink/gray text, single pine-green accent, glass materials, fine grain. Tokens live in `src/styles/tokens.css`; dark theme overrides the same variables. Screenshots in `docs/assets/` are the reference for Today / Library / palette / editor / mobile in light and dark. UI changes that drift from this baseline need Jason's sign-off, not just a passing build. Regenerate screenshots when a change visibly alters a captured screen.
+
+## Release flow
+
+1. Work on a local branch / local commits. Commit each finished block locally (Conventional Commits).
+2. **Never push or merge `main` without Jason's approval.** Vercel auto-deploys `main` to https://todo.muquew.com/ — merging is releasing.
+3. After Jason approves the merge: confirm the Vercel deployment succeeded, open the production site, verify the new version loads, existing local data is intact, and quick capture / backup export still work.
+4. Portable ZIP releases ship with a SHA-256 file; never overwrite already-published download bytes or checksums. Keep app version, `package.json` version, and CHANGELOG entry aligned.
+5. Do not rewrite published git history. No credentials, private sessions, or personal data in the repo, tests, or site output.

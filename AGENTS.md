@@ -1,25 +1,61 @@
 # 项目修改规范
 
-以下规则适用于本仓库所有页面、面板、表单、弹窗及其界面文案。
+Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。以下规则适用于本仓库所有页面、面板、表单、弹窗、界面文案与文档。
 
-- 不要在页面上写业务规则约束，不要写对于用户体验而言没有用的废话文案。
+## 文案纪律
+
+- 不要在页面上写业务规则约束，不要写对于用户体验而言没有用的废话文案。文档同样适用：只写可核查的事实，不写填充式套话。
 - 页面只呈现能帮助用户完成当前任务、理解当前数据或决定下一步操作的信息。
 - 业务规则应通过控件限制、字段级校验、提交前确认和失败反馈体现，不得以常驻说明文字堆在页面、面板、表单或弹窗中。
 - 重复标题、重复按钮含义、实现细节、接口约束和对当前操作没有帮助的解释一律删除。
-- 修改界面后须实际走查操作流程，审查文案是否有助于当前任务；不得只以自动化测试通过代替界面审查。
-
+- 修改界面后须实际走查操作流程（中英双语、键盘、窄屏），审查文案是否有助于当前任务；不得只以自动化测试通过代替界面审查。
 
 ## 目录与模块职责
 
-- 按 `docs/architecture.md` 的当前边界修改代码。应用源文件在 `src/`，静态资源在 `public/`，开发工具在 `scripts/`，实际测试及公共支持分在 `tests/`；不要恢复根目录平铺的运行文件或 `tools/` 混合目录。
-- `config/site-files.json` 是源码到公开 URL 的唯一清单。只构建和部署 `dist/site`，不得发布整个仓库，也不得手工修改构建输出。
-- 输入、搜索与日期规则保持无 DOM、无存储、无应用全局状态；当前时间和平台日历通过显式参数或端口提供。
-- IndexedDB 连接与事务由 repository 管理；应用层拥有其观察到的任务版本，成功提交后才推进版本。展示模块使用模型和动作端口，不接收整个应用 state。
-- 测试范围以 `tests/registry.py` 为准。公共辅助代码进入 `tests/support/`，测试不得相互充当运行库，构建工具不得导入实际测试场景。
-- 样式和图标通过对应生成器更新；翻译回退和 CSP 在源变更后同步校验。源码、独立站点和便携包必须使用同一组应用文件，便携包使用独立部署配置。
+按 `docs/architecture.md` 的当前边界修改代码：
+
+- `src/domain/` 纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）：无 DOM、无存储、无应用全局状态；当前时间、已知名称、时区通过显式参数提供。
+- `src/data/` 持久化层（IndexedDB repository、备份 2.4、normalize、saved views）：不认识 React，是数据兼容面。
+- `src/store/` Zustand stores 与动作编排；只有 `store/tasks.ts` 同时握有 repository 与 UI 状态。
+- `src/views/`、`src/components/` 只读 store 快照、调用 store 动作；不直接访问 IndexedDB，不接收整个应用 state。
+- `src/i18n/` 中英字符串表；组件内不写死界面文案，新文案 zh + en 同批补齐（含 aria、placeholder、toast、备份文件内文案）。
+- `src/styles/tokens.css` 是全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
+- `public/` 为 manifest、图标、字体与历史下载包；已发布下载字节与校验和不得覆盖。
+- 信息架构：Today（计划＋执行＋简报栏）/ Library（列表＋日历）/ 项目页（侧栏进入）/ 命令面板 / 设置页。旧 Projects 总览、Review 独立页、Timeline 已移除，不要恢复。
+
+## 数据兼容红线
+
+6.0.0 与 5.3.0 共用同一数据库与备份格式。未经显式迁移方案并经 Jason 批准，不得：
+
+- 改 `TaskTrackerDB` 名称/版本（v2）、store（`tasks`/`config`）、keyPath 或 config 键。
+- 删除、重命名或改变 `src/data/types.ts` 中任何 Task 字段语义；未知字段必须原样 round-trip。
+- 改备份格式 2.4、其校验和或包含/排除范围（保存视图与偏好不进任务备份，CSV 仅报表）。
+- 弱化写入契约：双 store 单事务、`expectedRevision` 把关、提交后 revision 恰好 +1、冲突或非法输入零写入、恢复点规则（≤10 个、间隔 ≥5 分钟、破坏性操作前强制）。
+- 改日期语义：本地截止日期时间 + 存储时区、DST 跳变处理、重复从上次保存的本地日期时间推进。
+
+导入/恢复测试用一次性 profile 与合成数据；真实个人备份不得提交进仓库。
+
+## 设计基准
+
+视觉基准 v3：Apple 方向，暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。token 在 `src/styles/tokens.css`，深色主题覆盖同一组变量。`docs/assets/` 截图为 Today / Library / 命令面板 / 编辑器 / 移动端（浅色＋深色）的对照基准；偏离基准的界面改动需 Jason 确认，可见变更后重新生成对应截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素。
 
 ## 工作与交付
 
-- 唯一日常工作区为 `/workspace/Task-Tracer`。过时研究、旧工作树和临时构建不作为当前源码保留，也不新建归档或清理台账。
-- 沿用现有交付方式：完成验证后推送 `main`，确认 Vercel 自动部署和线上版本；不要把处理 PR 作为用户必须完成的步骤。
+- 本地提交每个完成的能力块（Conventional Commits）；推送批量进行。
+- **未经 Jason 批准，绝不推送或合并 `main`。** Vercel 自动部署 `main` 到 https://todo.muquew.com/，合并即发布。批准合并后确认部署成功并在线验证：新版本加载、本地数据完好、快速记录与备份导出可用。
 - 不改写 Git 发布历史，不覆盖仍在使用的公开下载和校验文件；私有会话与凭据不得进入源码、测试报告或站点。
+- 版本号、`package.json` 与 CHANGELOG 条目保持一致。
+
+## 测试命令
+
+```bash
+npm ci
+npm run dev          # Vite 开发服务器
+npm run build        # tsc -b && vite build
+npm run preview      # 预览生产构建
+npm test             # Vitest 单元测试
+npm run typecheck
+npm run lint
+```
+
+交付前 typecheck / lint / test / build 全绿，并完成界面走查。`npm run test:e2e` 运行 Playwright 行为套件；`npm run check` 为 typecheck+lint+单元测试。
