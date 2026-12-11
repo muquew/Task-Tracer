@@ -16,6 +16,9 @@ const DRAFT_KEY = 'task-tracer-editor-draft';
 
 interface Draft {
   target: number | 'new';
+  /** Store revision when this draft's task version was loaded; save is
+   * refused if data moved on since. Null for new tasks / legacy drafts. */
+  baselineRevision: number | null;
   name: string;
   description: string;
   project: string;
@@ -34,9 +37,10 @@ interface Draft {
   pendingSubtask: string;
 }
 
-function draftFromTask(task: Task): Draft {
+function draftFromTask(task: Task, baselineRevision: number): Draft {
   return {
     target: task.id,
+    baselineRevision,
     name: task.name,
     description: task.description,
     project: task.project,
@@ -69,6 +73,7 @@ function emptyDraft(
 ): Draft {
   return {
     target: 'new',
+    baselineRevision: null,
     name: prefill?.name ?? '',
     description: prefill?.description ?? '',
     project: prefill?.project ?? '',
@@ -115,7 +120,7 @@ export function Editor() {
   const closeEditor = useUiStore((st) => st.closeEditor);
   const tasks = useTaskStore((st) => st.tasks);
   const createTask = useTaskStore((st) => st.createTask);
-  const updateTask = useTaskStore((st) => st.updateTask);
+  const saveEditorTask = useTaskStore((st) => st.saveEditorTask);
   const archiveMany = useTaskStore((st) => st.archiveMany);
   const deleteMany = useTaskStore((st) => st.deleteMany);
 
@@ -123,6 +128,7 @@ export function Editor() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [initial, setInitial] = useState<string>('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [weekdayError, setWeekdayError] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [tagIndex, setTagIndex] = useState(-1);
@@ -138,16 +144,22 @@ export function Editor() {
       return;
     }
     returnFocus.current = document.activeElement;
-    const base = task ? draftFromTask(task) : emptyDraft(prefill);
+    const state = useTaskStore.getState();
+    const currentTask =
+      typeof editor === 'number' ? state.tasks.find((t) => t.id === editor) : undefined;
+    const base = currentTask ? draftFromTask(currentTask, state.revision) : emptyDraft(prefill);
     const stored = readStoredDraft();
     if (stored && stored.target === editor && JSON.stringify(stored) !== JSON.stringify(base)) {
-      setDraft(stored);
+      // A recovered draft keeps its original baseline (legacy drafts have
+      // none, which save treats as stale rather than overwriting newer data).
+      setDraft({ ...stored, baselineRevision: stored.baselineRevision ?? null });
       showToast(s.draftRestored);
     } else {
       setDraft(base);
     }
     setInitial(JSON.stringify(base));
     setConfirmDiscard(false);
+    setConflict(false);
     setWeekdayError(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
@@ -245,7 +257,12 @@ export function Editor() {
       if (created) close(true);
       return;
     }
-    const original = task as Task;
+    if (!task) {
+      // Deleted in another window since the editor opened.
+      setConflict(true);
+      return;
+    }
+    const original = task;
     const due = draft.hasDue
       ? dates.createDueFields(draft.dueDate, draft.dueTime, original.dueTimeZone ?? undefined)
       : dates.clearDueFields();
@@ -253,7 +270,7 @@ export function Editor() {
       draft.reminderOffset !== original.reminderOffset ||
       draft.reminderRepeat !== original.reminderRepeat ||
       !draft.hasDue;
-    const ok = await updateTask(
+    const result = await saveEditorTask(
       draft.target,
       {
         ...common,
@@ -266,9 +283,20 @@ export function Editor() {
         repeatPaused: draft.repeatPaused,
         ...(reminderChanged ? { snoozedUntil: null, lastReminderAt: null } : {}),
       },
+      draft.baselineRevision,
       s.savedToast,
     );
-    if (ok) close(true);
+    if (result === 'ok') close(true);
+    else if (result === 'stale') setConflict(true);
+    else showToast(s.storageUnavailable, { tone: 'error' });
+  };
+
+  const reloadLatest = () => {
+    if (!task) return;
+    const base = draftFromTask(task, useTaskStore.getState().revision);
+    setDraft(base);
+    setInitial(JSON.stringify(base));
+    setConflict(false);
   };
 
   const reminderOptions = [-1, 0, 15, 30, 60, 1440];
@@ -355,6 +383,21 @@ export function Editor() {
             </button>
           </div>
           <div className={sheet.body}>
+            {conflict && (
+              <div className={styles.conflict} role="alert">
+                <p>{s.editConflict}</p>
+                <div className={styles.conflictActions}>
+                  {task && (
+                    <button type="button" className={sheet.btn} onClick={reloadLatest}>
+                      {s.reloadLatest}
+                    </button>
+                  )}
+                  <button type="button" className={sheet.btn} onClick={() => close()}>
+                    {s.discard}
+                  </button>
+                </div>
+              </div>
+            )}
             <textarea
               ref={nameRef}
               className={styles.nameInput}

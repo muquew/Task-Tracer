@@ -106,6 +106,18 @@ interface TaskState {
   addFromCapture: (raw: string, focusToday: boolean, description?: string) => Promise<QuickAddResult | null>;
   createTask: (fields: NewTaskFields) => Promise<Task | null>;
   updateTask: (id: number, patch: Partial<Task>, toast?: string) => Promise<boolean>;
+  /**
+   * Editor save gated on the revision observed when the editor opened.
+   * Any revision movement since (another tab, refresh) refuses the save
+   * as 'stale' and writes nothing; retrying with the same baseline keeps
+   * refusing until the editor reloads the latest version.
+   */
+  saveEditorTask: (
+    id: number,
+    patch: Partial<Task>,
+    baselineRevision: number | null,
+    toast?: string,
+  ) => Promise<'ok' | 'stale' | 'failed'>;
   toggleComplete: (id: number) => Promise<void>;
   completeMany: (ids: number[], completed: boolean) => Promise<void>;
   planToggle: (id: number) => Promise<void>;
@@ -547,6 +559,20 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
       { toast },
     );
+  },
+
+  saveEditorTask: async (id, patch, baselineRevision, toast) => {
+    if (baselineRevision === null || baselineRevision !== observedRevision) return 'stale';
+    const tasks = get().tasks;
+    if (!tasks.some((t) => t.id === id)) return 'stale';
+    const ok = await get().commit(
+      tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+      { toast, silent: true },
+    );
+    if (ok) return 'ok';
+    // A write race lost to another tab reloads latest in commit(); that is
+    // a stale edit too, not a storage failure.
+    return observedRevision !== baselineRevision ? 'stale' : 'failed';
   },
 
   toggleComplete: async (id) => {

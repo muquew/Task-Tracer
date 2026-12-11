@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createTaskBackup } from '../data/backup';
 import { normalizeImportedTasks } from '../data/normalize';
 import type { Task } from '../data/types';
+import { openTaskRepository } from '../data/repository';
 
 let downloads: Blob[] = [];
 
@@ -117,5 +118,88 @@ describe('id minting (blocker 2)', () => {
     const ids = created?.subtasks.map((s) => s.id) ?? [];
     expect(new Set(ids).size).toBe(2);
     expect(ids.every((id) => Number.isSafeInteger(id) && id !== created?.id)).toBe(true);
+  });
+});
+
+describe('stale editor save refused (blocker 3)', () => {
+  it('revision bump between open and save refuses, remote data intact, retry still refused', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1, { name: 'Original' })]);
+    const baselineRevision = useTaskStore.getState().revision;
+    // Another tab saves a newer version; this tab refreshes from storage.
+    const otherTab = await openTaskRepository();
+    const snapshot = await otherTab.readTaskSnapshot();
+    await otherTab.updateTask(
+      { ...(snapshot.tasks[0] as Task), name: 'Remote newer' },
+      snapshot.taskRevision,
+    );
+    otherTab.close();
+    await useTaskStore.getState().refreshFromStorage();
+    expect(useTaskStore.getState().tasks[0]?.name).toBe('Remote newer');
+
+    const result = await useTaskStore
+      .getState()
+      .saveEditorTask(1, { name: 'Local stale edit' }, baselineRevision);
+    expect(result).toBe('stale');
+    expect(useTaskStore.getState().tasks[0]?.name).toBe('Remote newer');
+    // Retry without reloading the latest is still refused.
+    const retry = await useTaskStore
+      .getState()
+      .saveEditorTask(1, { name: 'Local stale edit' }, baselineRevision);
+    expect(retry).toBe('stale');
+    expect(useTaskStore.getState().tasks[0]?.name).toBe('Remote newer');
+    // Persisted record is the remote version too.
+    const verify = await openTaskRepository();
+    expect((await verify.readTaskSnapshot()).tasks[0]?.name).toBe('Remote newer');
+    verify.close();
+  });
+
+  it('after reloading latest (new baseline) the save succeeds', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1, { name: 'Original' })]);
+    const baselineRevision = useTaskStore.getState().revision;
+    const otherTab = await openTaskRepository();
+    const snapshot = await otherTab.readTaskSnapshot();
+    await otherTab.updateTask(
+      { ...(snapshot.tasks[0] as Task), name: 'Remote newer' },
+      snapshot.taskRevision,
+    );
+    otherTab.close();
+    await useTaskStore.getState().refreshFromStorage();
+    expect(
+      await useTaskStore.getState().saveEditorTask(1, { name: 'Stale' }, baselineRevision),
+    ).toBe('stale');
+    // Reload-latest re-baselines the editor at the current revision.
+    const reloadedBaseline = useTaskStore.getState().revision;
+    expect(
+      await useTaskStore.getState().saveEditorTask(1, { name: 'After reload' }, reloadedBaseline),
+    ).toBe('ok');
+    expect(useTaskStore.getState().tasks[0]?.name).toBe('After reload');
+  });
+
+  it('remote delete between open and save is refused, not resurrected', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1)]);
+    const baselineRevision = useTaskStore.getState().revision;
+    const otherTab = await openTaskRepository();
+    const snapshot = await otherTab.readTaskSnapshot();
+    await otherTab.deleteTasks([1], snapshot.taskRevision);
+    otherTab.close();
+    await useTaskStore.getState().refreshFromStorage();
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+    expect(
+      await useTaskStore.getState().saveEditorTask(1, { name: 'Zombie' }, baselineRevision),
+    ).toBe('stale');
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+  });
+
+  it('unchanged baseline saves normally', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([makeTask(1, { name: 'Original' })]);
+    const baselineRevision = useTaskStore.getState().revision;
+    expect(
+      await useTaskStore.getState().saveEditorTask(1, { name: 'Edited' }, baselineRevision),
+    ).toBe('ok');
+    expect(useTaskStore.getState().tasks[0]?.name).toBe('Edited');
   });
 });
