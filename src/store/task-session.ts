@@ -17,27 +17,74 @@ interface UndoEntry {
  */
 export const session: {
   repository: TaskRepository | null;
+  repositoryPromise: Promise<TaskRepository> | null;
+  /** Bumped on close/reopen; stale connection handlers check it. */
+  repositoryGeneration: number;
   observedRevision: number;
   undoEntry: UndoEntry | null;
   /** Set by tasks.ts: another tab upgraded the DB; mark unavailable. */
   onVersionChange: (() => void) | null;
+  /**
+   * Unqueued load implementation, registered by task-lifecycle.
+   * Actions already inside the write queue must reload through this,
+   * never the public queued load (which would deadlock on itself).
+   */
+  loadImpl: (() => Promise<void>) | null;
 } = {
   repository: null,
+  repositoryPromise: null,
+  repositoryGeneration: 0,
   observedRevision: 0,
   undoEntry: null,
   onVersionChange: null,
+  loadImpl: null,
 };
 
-export async function ensureRepository(): Promise<TaskRepository> {
-  if (!session.repository) {
-    session.repository = await openTaskRepository({
-      onVersionChange: () => {
-        session.repository = null;
-        session.onVersionChange?.();
-      },
-    });
-  }
-  return session.repository;
+/**
+ * Open (once) and memoize the repository connection. Concurrent
+ * callers share one in-flight open instead of racing several
+ * connections; a failed open clears the memo so retry can reopen.
+ * The generation guard keeps a superseded connection's
+ * version-change handler from nulling its replacement.
+ */
+export function ensureRepository(): Promise<TaskRepository> {
+  if (session.repository) return Promise.resolve(session.repository);
+  if (session.repositoryPromise) return session.repositoryPromise;
+  const generation = ++session.repositoryGeneration;
+  const promise = openTaskRepository({
+    onVersionChange: () => {
+      if (generation !== session.repositoryGeneration) return;
+      session.repository = null;
+      session.repositoryPromise = null;
+      session.repositoryGeneration += 1;
+      session.onVersionChange?.();
+    },
+  }).then(
+    (repository) => {
+      if (generation !== session.repositoryGeneration) {
+        // Closed/superseded while opening: do not leak the connection.
+        repository.close();
+        throw new Error('Repository connection superseded');
+      }
+      session.repository = repository;
+      if (session.repositoryPromise === promise) session.repositoryPromise = null;
+      return repository;
+    },
+    (error: unknown) => {
+      if (session.repositoryPromise === promise) session.repositoryPromise = null;
+      throw error;
+    },
+  );
+  session.repositoryPromise = promise;
+  return promise;
+}
+
+/** Close the current connection (retry path) and invalidate handlers. */
+export function closeRepository(): void {
+  session.repositoryGeneration += 1;
+  session.repository?.close();
+  session.repository = null;
+  session.repositoryPromise = null;
 }
 
 /** Strings in the current UI language, for toasts outside React. */

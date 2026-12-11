@@ -107,7 +107,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       return true;
     } catch (error) {
       if (error instanceof TaskConflictError) {
-        await get().load();
+        await (session.loadImpl ? session.loadImpl() : get().load());
         if (!options?.silent) showToast(s().conflictToast, { tone: 'error' });
       } else {
         // Runtime storage failure: keep the in-memory snapshot so the

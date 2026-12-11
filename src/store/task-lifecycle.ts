@@ -10,6 +10,7 @@ import { parseReturnedNote, returnOverduePlanned } from '../domain/planning';
 import { useLanguageStore, type Language } from '../i18n/ui';
 import { showToast } from './toast';
 import {
+  closeRepository,
   currentStrings as s,
   ensureRepository,
   queuedWrite,
@@ -70,24 +71,7 @@ export function createLifecycleActions({
     if (ok) recordReturned(returned.length, todayKey);
   };
 
-  return {
-  rolloverDay: queuedWrite(rolloverImpl),
-
-  dismissReturnedNote: () => {
-    const todayKey = localDateKey(new Date());
-    const note = parseReturnedNote(readLocal(RETURNED_NOTE_KEY), todayKey);
-    writeLocal(
-      RETURNED_NOTE_KEY,
-      JSON.stringify({
-        date: todayKey,
-        count: note?.count ?? get().returnedNoteCount,
-        seen: true,
-      }),
-    );
-    set({ returnedNoteCount: 0 });
-  },
-
-  load: async () => {
+  const loadImpl = async () => {
     // Read first, probe second. The old order (probeWrite before any
     // read) meant a quota-locked / read-only database never got its
     // tasks into memory: the app showed an empty list and the
@@ -159,7 +143,15 @@ export function createLifecycleActions({
     try {
       await repo.probeWrite();
       if (changed || rollover.returned.length > 0) {
-        const receipt = await repo.updateTasks(rollover.tasks, session.observedRevision);
+        // Identity coercion may have moved ids (string "1" → 1,
+        // duplicates re-minted): put-only write-back would leave the
+        // old-key records behind as ghosts, so replace the set.
+        const idsMoved = snapshot.tasks.some(
+          (raw, i) => (raw as Task)?.id !== tasks[i]?.id,
+        );
+        const receipt = idsMoved
+          ? await repo.replaceAll(rollover.tasks, session.observedRevision)
+          : await repo.updateTasks(rollover.tasks, session.observedRevision);
         session.observedRevision = receipt.taskRevision;
       }
     } catch (error) {
@@ -170,7 +162,7 @@ export function createLifecycleActions({
         // readonly below, with retry offered in the banner.
         loadConflictRetried = true;
         try {
-          await get().load();
+          await loadImpl();
         } finally {
           loadConflictRetried = false;
         }
@@ -199,33 +191,39 @@ export function createLifecycleActions({
       void repo.setConfig('notifications_enabled', false).catch(() => undefined);
     }
     set({ status: 'ready', revision: session.observedRevision });
-  },
+  };
 
-  retryStorage: queuedWrite(async () => {
-    session.repository = null;
-    await get().load();
-    if (get().status === 'readonly') {
-      showToast(s().storageReadOnly, { tone: 'error' });
-    } else if (get().status !== 'ready') {
-      showToast(s().storageUnavailable, { tone: 'error' });
-    }
-  }),
-
-  refreshFromStorage: queuedWrite(async () => {
+  const refreshImpl = async () => {
     // Readonly tabs still track other tabs' writes; only 'ready'
     // is gated on the write probe, which refresh does not run.
     if (get().status !== 'ready' && get().status !== 'readonly') return;
     try {
       const repo = await ensureRepository();
-      const snapshot = await repo.readTaskSnapshot();
-      const [savedViews, backupStatus] = await Promise.all([
+      // Revision first: the common no-change refresh (30s timer,
+      // focus, visibility, broadcast echo) must not clone and
+      // normalize the whole task set just to learn nothing moved.
+      const [revision, savedViews, backupStatus] = await Promise.all([
+        repo.readTaskRevision(),
         repo.getSavedViews(),
         repo.getTaskBackupStatus(),
       ]);
-      if (
-        snapshot.taskRevision === session.observedRevision &&
-        JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
-      ) {
+      const viewsChanged =
+        JSON.stringify(savedViews) !== JSON.stringify(get().savedViews);
+      const backupFields = {
+        lastBackupAt: backupStatus.lastBackupAt
+          ? new Date(backupStatus.lastBackupAt).getTime()
+          : null,
+        backupCoverage: backupStatus.lastTaskBackup,
+      };
+      if (revision === session.observedRevision) {
+        if (viewsChanged) set({ savedViews, ...backupFields });
+        else if (
+          backupFields.lastBackupAt !== get().lastBackupAt ||
+          JSON.stringify(backupFields.backupCoverage) !==
+            JSON.stringify(get().backupCoverage)
+        ) {
+          set(backupFields);
+        }
         // Nothing new from other tabs — but the day may have rolled
         // over while this tab sat open (the 30s/focus refresh is
         // the midnight trigger), and the returned-note may have
@@ -233,21 +231,104 @@ export function createLifecycleActions({
         await rolloverImpl();
         return;
       }
+      const snapshot = await repo.readTaskSnapshot();
       session.observedRevision = snapshot.taskRevision;
+      const { tasks: normalized, changed } = normalizeLoadedTasks(snapshot.tasks);
+      const todayKey = localDateKey(new Date());
+      const rollover = returnOverduePlanned(normalized, todayKey);
       set({
-        tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
+        tasks: rollover.tasks,
         savedViews,
         revision: session.observedRevision,
-        lastBackupAt: backupStatus.lastBackupAt
-          ? new Date(backupStatus.lastBackupAt).getTime()
-          : null,
-        backupCoverage: backupStatus.lastTaskBackup,
+        ...backupFields,
       });
-      // Imported/other-tab stale plans return too; also syncs the
-      // returned-note recorded by the tab that did the rollover.
-      await rolloverImpl();
+      if (changed || rollover.returned.length > 0) {
+        // Write normalization/rollover back like load does, so
+        // coerced ids do not leave old-key ghosts behind. A conflict
+        // just means another tab moved first; next refresh resyncs.
+        try {
+          const idsMoved = snapshot.tasks.some(
+            (raw, i) => (raw as Task)?.id !== normalized[i]?.id,
+          );
+          const receipt = idsMoved
+            ? await repo.replaceAll(rollover.tasks, session.observedRevision)
+            : await repo.updateTasks(rollover.tasks, session.observedRevision);
+          session.observedRevision = receipt.taskRevision;
+          set({ revision: session.observedRevision });
+        } catch {
+          /* resync on next refresh */
+        }
+      }
+      if (rollover.returned.length > 0) {
+        recordReturned(rollover.returned.length, todayKey);
+      } else {
+        syncReturnedNote(todayKey);
+      }
     } catch {
       set({ status: 'unavailable' });
+    }
+  };
+
+  // Public load goes through the write queue (serialized against
+  // mutations) and coalesces concurrent callers onto one run.
+  // Internal callers already inside the queue use loadImpl directly.
+  session.loadImpl = loadImpl;
+  let loadPromise: Promise<void> | null = null;
+  const loadQueued = (): Promise<void> => {
+    if (loadPromise) return loadPromise;
+    loadPromise = queuedWrite(loadImpl)().finally(() => {
+      loadPromise = null;
+    });
+    return loadPromise;
+  };
+
+  // Refresh triggers arrive in bursts (broadcast + focus +
+  // visibility + timer): coalesce onto one queued run, with at most
+  // one trailing run if a trigger landed while refreshing.
+  let refreshPromise: Promise<void> | null = null;
+  let refreshAgain = false;
+  const refreshCoalesced = (): Promise<void> => {
+    if (refreshPromise) {
+      refreshAgain = true;
+      return refreshPromise;
+    }
+    refreshPromise = (async () => {
+      do {
+        refreshAgain = false;
+        await queuedWrite(refreshImpl)();
+      } while (refreshAgain);
+    })().finally(() => {
+      refreshPromise = null;
+    });
+    return refreshPromise;
+  };
+
+  return {
+  load: loadQueued,
+  refreshFromStorage: refreshCoalesced,
+  rolloverDay: queuedWrite(rolloverImpl),
+
+  dismissReturnedNote: () => {
+    const todayKey = localDateKey(new Date());
+    const note = parseReturnedNote(readLocal(RETURNED_NOTE_KEY), todayKey);
+    writeLocal(
+      RETURNED_NOTE_KEY,
+      JSON.stringify({
+        date: todayKey,
+        count: note?.count ?? get().returnedNoteCount,
+        seen: true,
+      }),
+    );
+    set({ returnedNoteCount: 0 });
+  },
+
+  retryStorage: queuedWrite(async () => {
+    closeRepository();
+    await loadImpl();
+    if (get().status === 'readonly') {
+      showToast(s().storageReadOnly, { tone: 'error' });
+    } else if (get().status !== 'ready') {
+      showToast(s().storageUnavailable, { tone: 'error' });
     }
   }),
 
@@ -303,7 +384,7 @@ export function createLifecycleActions({
       session.undoEntry = null;
       set({ canUndo: false });
       showToast(s().undoConflict, { tone: 'error' });
-      await get().load();
+      await loadImpl();
       return;
     }
     session.undoEntry = null;
@@ -326,7 +407,7 @@ export function createLifecycleActions({
       });
       showToast(s().undone);
     } catch {
-      await get().load();
+      await loadImpl();
       showToast(s().undoConflict, { tone: 'error' });
     }
   }),
@@ -355,7 +436,7 @@ export function createLifecycleActions({
       return 'ok';
     } catch (error) {
       if (error instanceof Error && error.name === 'ProjectNameConflictError') return 'exists';
-      await get().load();
+      await loadImpl();
       return 'conflict';
     }
   }),
@@ -378,7 +459,7 @@ export function createLifecycleActions({
       showToast(s().dataCleared);
       return true;
     } catch {
-      await get().load();
+      await loadImpl();
       showToast(s().conflictToast, { tone: 'error' });
       return false;
     }

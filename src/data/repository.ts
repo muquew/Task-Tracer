@@ -146,6 +146,53 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+/**
+ * Corrupt-config guards. Config values written by another build (or a
+ * torn write) must not wedge the store: a string/negative/fractional
+ * revision reads as 0 so the next write re-establishes the counter,
+ * and malformed recovery entries are dropped instead of crashing
+ * the recovery panel or blocking checkpoints forever.
+ */
+function normalizeRevision(value: unknown): number {
+  return Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0;
+}
+
+function validateRecoveryHistory(value: unknown, limit: number): RecoveryCheckpoint[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const entries: RecoveryCheckpoint[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    if (typeof entry.id !== 'string' || !entry.id || seen.has(entry.id)) continue;
+    if (!normalizeStoredDate(entry.createdAt)) continue;
+    if (!Array.isArray(entry.tasks)) continue;
+    seen.add(entry.id);
+    entries.push({
+      id: entry.id,
+      createdAt: entry.createdAt as string,
+      tasks: entry.tasks.filter(
+        (task): task is Task =>
+          Boolean(task) && typeof task === 'object' && !Array.isArray(task),
+      ),
+    });
+    if (entries.length >= limit) break;
+  }
+  return entries;
+}
+
+function validateBackupCoverage(
+  value: unknown,
+): { date: string; taskRevision: number } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const date = normalizeStoredDate(record.date);
+  if (!date || !Number.isSafeInteger(record.taskRevision) || (record.taskRevision as number) < 0) {
+    return null;
+  }
+  return { date, taskRevision: record.taskRevision as number };
+}
+
 export class TaskRepository {
   readonly db: IDBDatabase;
   private readonly now: () => number;
@@ -217,7 +264,11 @@ export class TaskRepository {
   }
 
   close(): void {
-    this.db.close();
+    try {
+      this.db.close();
+    } catch {
+      /* already closed */
+    }
   }
 
   /** Startup write-probe: proves the database accepts writes (private-mode /
@@ -311,13 +362,11 @@ export class TaskRepository {
         requestResult(configStore.get(CONFIG_KEYS.savedViews)),
         requestResult(tasksStore.getAll()),
       ]);
-      const currentRevision = (revisionRecord?.value as number) || 0;
+      const currentRevision = normalizeRevision(revisionRecord?.value);
       if (currentRevision !== expectedRevision) {
         throw new TaskConflictError();
       }
-      const entries: RecoveryCheckpoint[] = Array.isArray(historyRecord?.value)
-        ? (historyRecord.value as RecoveryCheckpoint[])
-        : [];
+      const entries = validateRecoveryHistory(historyRecord?.value, this.recoveryLimit);
       const timestamp = this.now();
       const checkpointDue =
         forceCheckpoint ||
@@ -358,7 +407,7 @@ export class TaskRepository {
         requestResult(tx.objectStore('tasks').getAll()),
         requestResult(tx.objectStore('config').get(CONFIG_KEYS.taskRevision)),
       ]);
-      return { tasks: tasks as Task[], taskRevision: (revisionRecord?.value as number) || 0 };
+      return { tasks: tasks as Task[], taskRevision: normalizeRevision(revisionRecord?.value) };
     });
   }
 
@@ -373,16 +422,22 @@ export class TaskRepository {
       ]);
       return {
         taskCount: count,
-        taskRevision: (revisionRecord?.value as number) || 0,
+        taskRevision: normalizeRevision(revisionRecord?.value),
         lastBackupAt: normalizeStoredDate(dateRecord?.value),
-        lastTaskBackup: (backupRecord?.value as TaskBackupStatus['lastTaskBackup']) || null,
+        lastTaskBackup: validateBackupCoverage(backupRecord?.value),
       };
     });
   }
 
   async getRecoveryHistory(): Promise<RecoveryCheckpoint[]> {
     const value = await this.getConfig<unknown>(CONFIG_KEYS.recoveryHistory);
-    return Array.isArray(value) ? (value as RecoveryCheckpoint[]) : [];
+    return validateRecoveryHistory(value, this.recoveryLimit);
+  }
+
+  /** Revision only — the cheap cross-tab freshness probe. */
+  async readTaskRevision(): Promise<number> {
+    const value = await this.getConfig<unknown>(CONFIG_KEYS.taskRevision);
+    return normalizeRevision(value);
   }
 
   // -------------------------------------------------------------------------
@@ -604,7 +659,7 @@ export class TaskRepository {
           requestResult(config.get(CONFIG_KEYS.taskRevision)),
           requestResult(tasks.get(expected.id)),
         ]);
-        const currentRevision = (revisionRecord?.value as number) || 0;
+        const currentRevision = normalizeRevision(revisionRecord?.value);
         const task = current as Task | undefined;
         if (!task || task.completed || task.archived) {
           return { recorded: false, taskRevision: currentRevision };
@@ -658,6 +713,9 @@ export class TaskRepository {
 
   /** Record a successful user backup (§3.5); never moves the date backwards. */
   recordTaskBackup(date: string, taskRevision: number): Promise<{ recorded: boolean }> {
+    if (!normalizeStoredDate(date) || !Number.isSafeInteger(taskRevision) || taskRevision < 0) {
+      return Promise.resolve({ recorded: false });
+    }
     return this.transaction(['config'], 'readwrite', 'Record backup transaction aborted', async (tx) => {
       const config = tx.objectStore('config');
       const previous = await requestResult(config.get(CONFIG_KEYS.lastBackupAt));
@@ -746,8 +804,8 @@ export class TaskRepository {
     await this.transaction(['config'], 'readwrite', 'Clear recovery history transaction aborted', async (tx) => {
       const config = tx.objectStore('config');
       const record = await requestResult(config.get(CONFIG_KEYS.recoveryHistory));
-      const current = (Array.isArray(record?.value) ? (record.value as RecoveryCheckpoint[]) : []).map(
-        (entry) => (entry && typeof entry.id === 'string' ? entry.id : null),
+      const current = validateRecoveryHistory(record?.value, this.recoveryLimit).map(
+        (entry) => entry.id,
       );
       if (JSON.stringify(current) !== reviewed) {
         throw new RecoveryHistoryConflictError();

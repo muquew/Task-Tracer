@@ -127,3 +127,61 @@ describe('5,000-task store soak', () => {
     expect(toggleMs).toBeLessThan(1000);
   }, 30000);
 });
+
+describe('load queueing / refresh coalescing / connection memo', () => {
+  it('concurrent ensureRepository shares one connection', async () => {
+    await freshStore();
+    const { ensureRepository, session } = await import('./task-session');
+    const [a, b] = await Promise.all([ensureRepository(), ensureRepository()]);
+    expect(a).toBe(b);
+    expect(session.repository).toBe(a);
+  });
+
+  it('load queued against mutations loses nothing either way', async () => {
+    const store = await freshStore();
+    await Promise.all([
+      store.getState().load(),
+      store.getState().createTask({ name: 'during-load' }),
+    ]);
+    expect(store.getState().status).toBe('ready');
+    expect(store.getState().tasks.map((t) => t.name)).toContain('during-load');
+    await Promise.all([
+      store.getState().createTask({ name: 'before-load' }),
+      store.getState().load(),
+      store.getState().load(),
+    ]);
+    expect(store.getState().tasks.map((t) => t.name).sort()).toEqual([
+      'before-load',
+      'during-load',
+    ]);
+  });
+
+  it('refresh burst coalesces and skips the full snapshot when revision is unchanged', async () => {
+    const store = await freshStore();
+    await store.getState().createTask({ name: 'stable' });
+    const { session } = await import('./task-session');
+    const repo = session.repository as NonNullable<typeof session.repository>;
+    let snapshots = 0;
+    const original = repo.readTaskSnapshot.bind(repo);
+    repo.readTaskSnapshot = () => {
+      snapshots += 1;
+      return original();
+    };
+    await Promise.all(
+      Array.from({ length: 6 }, () => store.getState().refreshFromStorage()),
+    );
+    expect(snapshots).toBe(0);
+    expect(store.getState().tasks.map((t) => t.name)).toEqual(['stable']);
+    repo.readTaskSnapshot = original;
+  });
+
+  it('retryStorage closes the old connection and reopens', async () => {
+    const store = await freshStore();
+    const { session } = await import('./task-session');
+    const before = session.repository;
+    await store.getState().retryStorage();
+    expect(store.getState().status).toBe('ready');
+    expect(session.repository).not.toBeNull();
+    expect(session.repository).not.toBe(before);
+  });
+});

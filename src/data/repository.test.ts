@@ -380,3 +380,66 @@ describe('replaceAllWithViews (undo single transaction)', () => {
     repo.close();
   });
 });
+
+describe('corrupt config validation', () => {
+  it('malformed revision reads as 0 and the next write re-establishes it', async () => {
+    const repo = await openRepo();
+    await repo.replaceAll([makeTask(1)], 0);
+    for (const corrupt of ['7', -3, 1.5, null, { rev: 9 }, Number.NaN]) {
+      await repo.setConfig('taskRevision', corrupt);
+      expect(await repo.readTaskRevision()).toBe(0);
+      expect((await repo.readTaskSnapshot()).taskRevision).toBe(0);
+      expect((await repo.getTaskBackupStatus()).taskRevision).toBe(0);
+    }
+    const receipt = await repo.updateTask(makeTask(1, { name: 'repaired' }), 0);
+    expect(receipt.taskRevision).toBe(1);
+    expect(await repo.readTaskRevision()).toBe(1);
+    repo.close();
+  });
+
+  it('malformed recovery entries are dropped, valid ones kept in order', async () => {
+    const repo = await openRepo();
+    await repo.setConfig('recoveryHistory', [
+      null,
+      'junk',
+      { id: 42, createdAt: '2026-12-11T00:00:00.000Z', tasks: [] },
+      { id: 'bad-date', createdAt: 'not a date', tasks: [] },
+      { id: 'no-tasks', createdAt: '2026-12-11T00:00:00.000Z', tasks: 'nope' },
+      {
+        id: 'good',
+        createdAt: '2026-12-11T00:00:00.000Z',
+        tasks: [makeTask(1), null, 'junk', makeTask(2)],
+      },
+      { id: 'good', createdAt: '2026-12-10T00:00:00.000Z', tasks: [] },
+    ]);
+    const history = await repo.getRecoveryHistory();
+    expect(history.map((entry) => entry.id)).toEqual(['good']);
+    expect(history[0]?.tasks.map((task) => task.id)).toEqual([1, 2]);
+    // Clearing with the reviewed (validated) id list works even
+    // though corrupt entries are still stored underneath.
+    await repo.clearReviewedRecoveryHistory(['good']);
+    expect(await repo.getRecoveryHistory()).toEqual([]);
+    repo.close();
+  });
+
+  it('corrupt recovery head does not block checkpointing on write', async () => {
+    const repo = await openRepo();
+    await repo.setConfig('recoveryHistory', [{ id: 'x', createdAt: 'junk', tasks: [] }]);
+    await repo.replaceAll([makeTask(1)], 0);
+    const history = await repo.getRecoveryHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0]?.id).toBe('checkpoint-1');
+    repo.close();
+  });
+
+  it('malformed backup coverage reads as null; invalid backup record refused', async () => {
+    const repo = await openRepo();
+    await repo.setConfig('lastTaskBackup', { date: 'junk', taskRevision: '3' });
+    expect((await repo.getTaskBackupStatus()).lastTaskBackup).toBeNull();
+    expect(await repo.recordTaskBackup('not a date', 1)).toEqual({ recorded: false });
+    expect(await repo.recordTaskBackup('2026-12-11T00:00:00.000Z', -1)).toEqual({
+      recorded: false,
+    });
+    repo.close();
+  });
+});

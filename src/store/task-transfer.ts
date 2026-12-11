@@ -143,7 +143,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         mode: 'replace' | 'merge',
       ): Promise<ImportApplyResult> => {
       if (session.observedRevision !== preview.reviewedRevision) {
-        await get().load();
+        await (session.loadImpl ? session.loadImpl() : get().load());
         showToast(s().staleImport, { tone: 'error' });
         return 'stale';
       }
@@ -174,7 +174,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         return 'ok';
       } catch (error) {
         if (error instanceof TaskConflictError) {
-          await get().load();
+          await (session.loadImpl ? session.loadImpl() : get().load());
           showToast(s().staleImport, { tone: 'error' });
           return 'stale';
         }
@@ -194,7 +194,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         reviewedHistoryIds: readonly (string | null)[],
       ): Promise<'ok' | 'stale' | 'failed'> => {
       if (session.observedRevision !== reviewedRevision) {
-        await get().load();
+        await (session.loadImpl ? session.loadImpl() : get().load());
         showToast(s().staleImport, { tone: 'error' });
         return 'stale';
       }
@@ -218,7 +218,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       } catch (error) {
         const name = error instanceof Error ? error.name : '';
         if (name === 'TaskConflictError' || name === 'RecoveryHistoryConflictError') {
-          await get().load();
+          await (session.loadImpl ? session.loadImpl() : get().load());
           showToast(s().staleImport, { tone: 'error' });
           return 'stale';
         }
