@@ -1,120 +1,103 @@
 # Contributing
 
-Task Tracer 6.1.0: React 19 + Vite + TypeScript, local-first PWA, no backend. Requires Node.js 22+.
+Task Tracer 6.1.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。需要 Node.js 22+。
+
+数据契约见 [docs/data-format.md](../docs/data-format.md)，版本记录见 [docs/changelog.md](../docs/changelog.md)。
+
+文档命名统一：根目录只放 `README.md`、`README_zh_cn.md` 与 `LICENSE`；`docs/` 内使用小写 kebab-case（`data-format.md`），中文镜像加 `_zh_cn` 后缀；贡献与模板文件放在 `.github/`。
+
+## 开发环境 / 命令
 
 ```bash
 npm ci
 npm run dev
 ```
 
-User guide: [docs/guide.md](../docs/guide.md) · Data contract: [docs/data-format.md](../docs/data-format.md)
-
-## Commands
-
-| Command | What it does |
+| 命令 | 用途 |
 | --- | --- |
-| `npm run dev` | Vite dev server with HMR |
-| `npm run build` | Typecheck + Vite build + service-worker generation → `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm test` | Vitest unit tests (`src/**/*.test.ts`, node env, fake-indexeddb) |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run typecheck` | `tsc -b --noEmit` + e2e config |
-| `npm run lint` | ESLint over the repo |
-| `npm run test:roundtrip` | 5.3.0 fixtures import → store → export, zero field differences |
-| `npm run check` | typecheck + lint + unit tests + round-trip proof |
-| `npm run test:e2e` | Playwright behavior suite, Chromium/Firefox/WebKit/mobile (`npx playwright install chromium firefox webkit` first) |
-| `npm run test:a11y` | axe-core audit, serious/critical gate (Chromium) |
-| `npm run build:release` | Production build + portable ZIP with SHA-256 → `release/` (gitignored; ships as a GitHub Release asset, never committed) |
+| `npm run dev` | Vite 开发服务器 |
+| `npm run build` | 类型检查 + Vite 构建 + Service Worker 生成到 `dist/` |
+| `npm run preview` | 本地预览生产构建 |
+| `npm run check` | 类型、lint、单元测试、5.3.0 备份往返证明 |
+| `npm run test:e2e` | Playwright 行为套件：Chromium / Firefox / WebKit / mobile |
+| `npm run test:a11y` | axe 无障碍审计，serious/critical 为门禁 |
+| `npm run build:icons` | 由单一 SVG 源生成 favicon 与 PWA 图标 |
+| `npm run build:social` | 生成独立的 GitHub social preview 产品图 |
+| `npm run build:release` | 生产构建 + 便携 ZIP 与 SHA-256 到 `release/` |
+| `npm run version:sync` | 以 `package.json` 为准同步全部版本引用并校验 |
+| `npm run release:prepare -- x.y.z` | 升版、同步版本、生成 changelog 段并跑 `check` |
 
-Hand over only with `npm run check` + `npm run build` green and a manual walkthrough (zh + en, keyboard, narrow viewport).
+首次跑 E2E 前执行 `npx playwright install chromium firefox webkit`。交付前至少 `npm run check` 与 `npm run build` 全绿；界面变更还要走查中英双语、键盘与窄屏，自动化通过不能代替实际查看。
 
-## Architecture
+## 架构与分层
 
-Static PWA, no server. Data in IndexedDB, byte-compatible with 5.3.0 (same database, same backup format).
+静态 PWA，无服务器。数据存于 IndexedDB，与 5.3.0 共用同一数据库和备份格式。技术栈：React 19、TypeScript、Vite、Zustand、Motion、Radix Dialog/DropdownMenu、CSS Modules + design tokens、原生 IndexedDB、Vitest + Playwright、Vercel 静态托管。Geist 字体自托管，不发第三方请求。
 
-Stack: React 19 + TypeScript, Vite 7, Zustand 5, Motion 12, Radix Dialog/DropdownMenu, CSS Modules over tokens (`src/styles/tokens.css`), native IndexedDB, Vitest + Playwright, Vercel static hosting. Geist self-hosted in `public/fonts/`; no third-party requests.
+依赖方向：`views/components → store → data/domain`。
 
-### Source ownership
+- `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
+- `src/data/`：IndexedDB repository、备份 2.4 编解码、normalize、保存视图。不依赖 React，是数据兼容面。
+- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。
+- `src/views/`、`src/components/`：只读 store 快照并调用动作；不直接访问 IndexedDB，不接收整个应用 state。
+- `src/i18n/ui.ts`：中英字符串单一来源，`en` 以 `zh` 类型为准；组件不写死界面文案，新文案同批补齐 aria、placeholder、toast 与备份文案。
+- `src/styles/tokens.css`：全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
+- `public/`：manifest、图标、字体、安装截图与 Service Worker 模板。便携 ZIP 只作 GitHub Release asset，绝不提交。
 
-Dependency direction: `views/components → store → data/domain`.
+信息架构固定为 Today / Library / 项目页 / 命令面板 / 设置。不要恢复 Projects 总览、独立 Review 或 Timeline。
 
-- `src/domain/` — pure logic (capture/search grammar, dates, recurrence, reminders, library models). No DOM, no storage, no globals; current time, known names, and time zone are explicit parameters. New input/date rules go here, with unit tests.
-- `src/data/` — IndexedDB repository, backup 2.4 codec, normalization, saved views. No React. This is the compatibility surface (red lines below).
-- `src/store/` — Zustand stores and action orchestration. `store/tasks.ts` is the only layer that talks to both the repository and the UI.
-- `src/views/`, `src/components/` — render store snapshots, call store actions. Never touch IndexedDB directly, never receive the whole app state as a prop.
-- `src/i18n/ui.ts` — the zh + en string table (single source; `en` is typed against `zh`). No hardcoded UI strings in components.
-- `src/styles/tokens.css` — all design tokens. Component CSS Modules reference tokens only; no hard-coded colors.
-- `public/` — manifest, icons, fonts, install screenshots, robots/sitemap, service-worker template. No release ZIPs: those are GitHub Release assets.
+PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capture=1` 快捷方式与 share target。`scripts/build-sw.mjs` 把 precache 清单与版本哈希写入 `dist/sw.js`；更新只在用户确认后激活，有未保存草稿时拒绝。提醒引擎在应用运行时调度并以条件写去重；应用完全关闭时不保证投递。自托管须使用独立 HTTPS origin 并保留 `vercel.json` 安全头；换 origin 或端口即是新工作区。
 
-IA is settled: Today / Library / project pages / command palette / settings. Do not restore Projects overview, standalone Review, or Timeline.
+设计基准：Apple 方向、暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。`docs/assets/` 截图是视觉对照；可见变更后按生产构建、合成数据重新生成受影响截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素；交互元素使用真实按钮/输入框或 Radix primitive，不手写焦点陷阱。
 
-### PWA, offline, reminders
+Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run build:icons`，同步 `src/components/icons.tsx` 的 `LogoIcon`，生成文件与 SVG 一并提交。Social preview 是独立产品介绍图，由 `npm run build:social` 生成，不随图标脚本覆盖。
 
-`public/manifest.json`: standalone install, icons, screenshots, `?capture=1` shortcut, share target. SW source `public/sw.js`; `scripts/build-sw.mjs` writes precache manifest + version hash into `dist/sw.js` (atomic precache, shell fallback, `CLIENT_VERSION` handshake, `SKIP_WAITING` only after user confirmation, refused with unsaved draft). Prompts in `src/pwa/`. CSP in `vercel.json` (`script-src 'self'`; pre-paint theme script `public/theme-init.js`).
+## 测试门禁
 
-Reminders: engine (`src/domain/reminders.ts`) schedules while the app runs, dedupes via conditional write; due while fully closed = not guaranteed (first reminders: 30-minute missed window; snoozed always fire).
+- 单元测试覆盖 domain 与 data：编解码往返、normalize、repository 事务/revision/恢复点。
+- E2E 使用生产构建与语义定位器，固定 zh-CN / Asia/Tokyo，每例新上下文。
+- a11y 门禁拦截 serious/critical axe 问题，覆盖主要界面、中英、明暗与移动端。
+- CI 在 push/PR 时运行版本一致性、类型、lint、单元、往返、构建、E2E 与 a11y。
+- `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不得改夹具来迁就失败。只用一次性 profile 与合成数据，真实个人备份不得进仓库。
 
-Self-hosting: dedicated HTTPS origin, keep `vercel.json` headers (or equivalents); SW/manifest/icons/fonts stay together; different origin/port = new workspace.
+## 工作方式
 
-## Data-compatibility red lines
+- 本地按完成的能力块提交（Conventional Commits），批量推送；未经维护者批准，绝不推送或合并 `main`。Vercel 自动部署 `main` 到 https://todo.muquew.com/，推 main 即网站更新。
+- 正式发版先运行 `npm run release:prepare -- x.y.z`，补完 `docs/changelog.md` 该版本说明并提交；维护者批准推送后打 `v<x.y.z>` 标签。推标签即发版：release workflow 校验标签与 `package.json` 一致、跑检查、构建便携 ZIP 与 SHA-256，并以 changelog 对应段创建 GitHub Release。ZIP 只作 Release asset，不提交、不覆盖已发布附件。
+- 版本以 `package.json` 为唯一来源。`npm run version:sync` 同步 `package-lock.json`、诊断常量与本文版本头，并要求 changelog 已有当前版本段；CI 以 `--check` 拦截漂移。
+- 发布后确认 Vercel 部署成功，在线验证新版本、既有本地数据、快速记录与备份导出。
+- 设计决策先出候选再定案：重要或难逆转的界面、品牌与方案选择，至少给出三个真正不同的候选，写明可核查的验收标准，挑刺迭代后再应用；主观门面（LOGO、README、social preview）须经维护者选定。琐碎可逆改动直接做。
+- 不改写已发布 Git 历史；凭据、私有会话与个人数据不得进入源码、测试报告或站点。
 
-6.0.0 shares its database and backup format with 5.3.0. Breaking either destroys user data on upgrade. Do not, without an explicit migration plan approved by the maintainer:
+### 数据红线
 
-- Rename or re-version `TaskTrackerDB` (v2), its stores (`tasks`, `config`), keyPaths, or config keys.
-- Drop, rename, or change the meaning of any Task field in `src/data/types.ts`. Unknown fields in stored/imported records must round-trip untouched.
-- Change the backup format from 2.4, its checksum, or what it includes/excludes (saved views and preferences stay out of the task backup; CSV stays report-only).
-- Weaken the write contract: one transaction over both stores, `expectedRevision` gate, revision +1 per committed write, zero writes on conflict or invalid input, recovery checkpoint rules (≤10 points, ≥5 min interval, forced before destructive ops).
-- Change date semantics: local due date/time + stored time zone, DST gap/overlap handling, recurrence advancing from the previous saved local date/time.
+未经显式迁移方案并经维护者批准，不得：
 
-Fixtures in `src/data/fixtures/` (synthetic, from the legacy app) must round-trip zero-difference (`npm run test:roundtrip`, in `check` + CI). Never edit a fixture to pass; a diff = broken compatibility. Disposable profiles + synthetic data only; never commit a real backup.
+- 改 `TaskTrackerDB` 名称/版本（v2）、store（`tasks`/`config`）、keyPath 或 config 键；
+- 删除、重命名或改变 `src/data/types.ts` 中 Task 字段语义；未知字段必须原样 round-trip；
+- 改备份格式 2.4、校验和或包含/排除范围（保存视图与偏好不进任务备份，CSV 仅报表）；
+- 弱化写入契约：双 store 单事务、`expectedRevision` 把关、提交后 revision 恰好 +1、冲突或非法输入零写入、恢复点规则；
+- 改日期语义：本地截止日期时间 + 存储时区、DST 处理、重复从上次保存的本地日期时间推进。
 
-## Testing
+## AI 协作红线
 
-- **Unit (Vitest):** domain logic + data layer (codec round-trip, normalize, repository transactions/revision/recovery).
-- **E2E (Playwright):** production build (`vite preview` :4179, `e2e/dist`), semantic locators, zh-CN / Asia/Tokyo pinned, fresh context per test.
-- **A11y:** `npm run test:a11y` gates serious/critical axe violations (Today/Library/Settings/Editor/Palette, zh light+dark, en, mobile), in CI.
-- CI (`.github/workflows/checks.yml`) runs typecheck, lint, unit tests, round-trip, build, e2e, and the axe audit on push/PR.
+- 只写可核查事实，不写填充套话。页面只呈现帮助用户完成当前任务、理解当前数据或决定下一步的信息。
+- 业务规则通过控件限制、字段校验、提交前确认与失败反馈体现，不以常驻说明文字堆在页面、面板、表单或弹窗中。
+- 删除重复标题、重复按钮含义、实现细节与对当前操作无帮助的解释。
+- 修改界面后实际走查中英双语、键盘与窄屏；不得只以自动化测试通过代替界面审查。
+- 遵守上文分层、数据红线、测试门禁与发布批准规则；重要设计先出候选，不先应用再汇报。
 
-## i18n rule
+<a id="security"></a>
 
-Every user-visible string lands in both `zh` and `en` tables (`src/i18n/ui.ts`) in the same change, aria/placeholder/toast/backup notes included. Language switch re-renders fully, never rewrites task/project/tag text.
+## 安全报告
 
-## Accessibility
+无账号、无服务器、无同步；数据按 origin 存于 IndexedDB，永不传输，静态资源全部自托管。
 
-- Interactive elements are real buttons/inputs or Radix primitives — do not hand-roll focus traps, menus, or popovers.
-- Focus must always be visible; dialogs return focus to their trigger; list rows are keyboard-navigable (`j`/`k`/arrows, Enter edits, Space completes) without hijacking inputs or menus.
-- One toast live region; the action button sits outside it.
-- Respect `prefers-reduced-motion` (MotionConfig + CSS) and forced-colors.
-- Check narrow viewports (mobile bottom bar, editor sheet) and 44px touch targets for row actions.
-- Copy discipline: no business-rule platitudes in the UI. Rules are expressed through control constraints, field validation, confirmations, and failure feedback — not standing explanatory text. See [docs/AGENTS.md](../docs/AGENTS.md).
+关注范围：任务文本、导入备份、`?add=` 与 share target 带来的 XSS/HTML 注入；伪造备份或保存视图在导入时破坏既有数据；Service Worker/缓存投毒；点击劫持；随包依赖漏洞；任何本地数据外泄。现有防线包括严格 CSP 与安全头、导入前预览与校验和、事务写入与乐观并发、破坏性操作前恢复点、导入/恢复/删除可撤销。
 
-## Design baseline
+不在范围：已解锁设备或浏览器 profile 的攻击者、浏览器/操作系统漏洞、清除站点数据导致的数据丢失。备份校验和只是完整性检查，不是签名；备份是明文 JSON，持有文件即可读取。
 
-Design baseline: Apple direction, warm paper, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass, fine grain. Tokens in `src/styles/tokens.css`. `docs/assets/` screenshots are the reference; drift needs maintainer sign-off. Regenerate affected screenshots after visible changes (production build, en UI, synthetic data, 1440×900 / 390×844, WebP ~80, <100 KB, hero <500 KB).
+请通过 GitHub **Security → Report a vulnerability** 私下报告；不可用时开 issue 请求私密渠道且不披露细节。附版本、浏览器/操作系统、影响与最小合成复现。不要公开个人备份、凭据或未脱敏诊断。
 
-Logo: `public/fav/task-tracer.svg` is the single source. Edit it, run `npm run build:icons` (regenerates favicon ICO/PNGs, apple-touch, android + maskable icons, `docs/assets/social-preview.png`), mirror the mark in `LogoIcon` (`src/components/icons.tsx`), and commit the generated files with the SVG.
+## 贡献许可
 
-No accounts, no server calls with user data, no analytics, no third-party requests.
-
-## Security
-
-No account/server/sync; data in IndexedDB, origin-scoped, never transmitted. Assets self-hosted, no third-party requests.
-
-- **In scope:** XSS/HTML injection through task text, imported backups, `?add=` capture parameters, or share-target input; a crafted backup/saved-views file corrupting existing data on import; service-worker/cache poisoning; clickjacking; dependency vulnerabilities in the shipped bundle; anything exfiltrating local data.
-- **Defenses:** strict CSP (`script-src 'self'`, no inline scripts — `vercel.json`), `frame-ancestors 'none'` and related headers, import preview with checksum verification before any write, transactional writes with optimistic-concurrency checks, recovery checkpoints before destructive operations, undo for import/restore/delete.
-- **Out of scope:** an attacker with the unlocked device/browser profile; browser/OS vulnerabilities; data loss from clearing site data (mitigated by exported backups). The backup checksum (FNV-1a) is an integrity check, not a signature. Backups are plain JSON — anyone holding the file can read it.
-
-Report privately via **Security → Report a vulnerability**; if unavailable, open an issue requesting a private channel without disclosing details. Include version, browser/OS, impact, minimal synthetic reproduction. Never publish personal backups/credentials/unredacted diagnostics.
-
-## Release flow
-
-1. Work in local commits, one finished capability block per commit (Conventional Commits). Local commits need no approval.
-2. **Never push or merge `main` without maintainer approval.** Vercel auto-deploys `main` to https://todo.muquew.com/ — merging is releasing.
-3. Keep app version, `package.json` version, and the docs/CHANGELOG.md entry (with release date) aligned.
-4. After the maintainer approves the push, tag the release `v<version>` and push the tag: `.github/workflows/release.yml` runs checks, builds the portable ZIP + SHA-256, and creates the GitHub Release with notes from the docs/CHANGELOG.md section. ZIPs are Release assets only — never commit them, never overwrite a published asset.
-5. Confirm the Vercel deployment succeeded, open the production site, verify the new version loads, existing local data is intact, and quick capture / backup export still work.
-6. Do not rewrite published git history. No credentials, private sessions, or personal data in the repo, tests, or site output.
-
-## License of contributions
-
-Task Tracer is personal non-commercial software (see [LICENSE](../LICENSE)); commercial use requires muquew's prior written permission. By submitting a contribution you agree it may be distributed under the same license terms as the project. Third-party notices (Tabler Icons MIT, Geist OFL, bundled libraries) are in [docs/THIRD_PARTY_NOTICES.md](../docs/THIRD_PARTY_NOTICES.md) and ship in the portable ZIP.
+Task Tracer 为个人非商业软件，见 [LICENSE](../LICENSE)；商业使用须事先取得 muquew 书面许可。提交贡献即同意其可按项目相同许可分发。第三方声明见 [docs/third-party-notices.md](../docs/third-party-notices.md)，并随便携 ZIP 分发。

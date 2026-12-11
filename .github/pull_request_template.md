@@ -18,4 +18,4 @@ Describe effects on stored tasks, imports, recurrence, offline use, or upgrades 
 - [ ] New UI strings exist in both `zh` and `en` (`src/i18n/ui.ts`)
 - [ ] No hard-coded colors — design tokens from `src/styles/tokens.css` only
 - [ ] Screenshots in `docs/assets/` regenerated if a captured screen visibly changed
-- [ ] Version, `package.json`, and docs/CHANGELOG.md kept aligned if this is a release change
+- [ ] Version, `package.json`, and docs/changelog.md kept aligned if this is a release change
