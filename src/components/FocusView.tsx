@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useTaskStore } from '../store/tasks';
 import { projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useLanguageStore, useStrings } from '../i18n/ui';
+import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { CheckIcon, ClockIcon, XIcon } from './icons';
 import styles from './FocusView.module.css';
 
@@ -17,20 +17,82 @@ export function FocusView() {
   const toggleComplete = useTaskStore((st) => st.toggleComplete);
   const snooze = useTaskStore((st) => st.snooze);
   const task = tasks.find((t) => t.id === focusTaskId) ?? null;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const taskId = task?.id ?? null;
 
+  // aria-modal contract: focus moves into the dialog on open, Tab is
+  // trapped inside it, Escape leaves, and focus returns to the
+  // opener (or main content if the opener is gone, e.g. completing
+  // the task removed its "next up" button). Keyed by task id, not
+  // the task object, so in-dialog store updates don't re-trap.
   useEffect(() => {
-    if (!task) return;
+    if (taskId === null) return;
+    const root = rootRef.current;
+    const opener =
+      document.activeElement instanceof HTMLElement &&
+      !root?.contains(document.activeElement)
+        ? document.activeElement
+        : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    // Focus the dialog itself (not Complete) so Enter can't fire an
+    // action before the user has oriented; Tab reaches the actions.
+    root?.focus();
+    const focusables = () =>
+      root
+        ? [...root.querySelectorAll<HTMLElement>('button:not([disabled])')].filter(
+            (el) => el.offsetParent !== null || el === document.activeElement,
+          )
+        : [];
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFocusTask(null);
+      if (e.key === 'Escape') {
+        setFocusTask(null);
+        return;
+      }
+      if (e.key !== 'Tab' || !root) return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = items[0] as HTMLElement;
+      const last = items[items.length - 1] as HTMLElement;
+      const active = document.activeElement;
+      if (!root.contains(active) || active === root) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [task, setFocusTask]);
+    // Pull focus back if anything programmatically moves it out.
+    const onFocusIn = (e: FocusEvent) => {
+      if (root && e.target instanceof Node && !root.contains(e.target)) {
+        root.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusin', onFocusIn);
+      document.body.style.overflow = prevOverflow;
+      if (opener?.isConnected) opener.focus();
+      else document.getElementById('mainContent')?.focus();
+    };
+  }, [taskId, setFocusTask]);
 
   return (
     <AnimatePresence>
       {task && (
         <motion.div
+          ref={rootRef}
+          tabIndex={-1}
           className={styles.root}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -85,8 +147,12 @@ export function FocusView() {
                 ))}
                 {task.subtasks.length > 0 && (
                   <span>
-                    {s.subtasks} {task.subtasks.filter((sub) => sub.completed).length}/
-                    {task.subtasks.length}
+                    {s.subtasks}{' '}
+                    {formatNumber(
+                      language,
+                      task.subtasks.filter((sub) => sub.completed).length,
+                    )}
+                    /{formatNumber(language, task.subtasks.length)}
                   </span>
                 )}
               </div>

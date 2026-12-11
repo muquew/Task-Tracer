@@ -7,7 +7,14 @@ import { dates } from '../domain/dates';
 import { useTaskStore } from '../store/tasks';
 import { isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useLanguageStore, useStrings } from '../i18n/ui';
+import {
+  formatDayLabel,
+  formatNumber,
+  formatShortDate,
+  formatTaskCount,
+  useLanguageStore,
+  useStrings,
+} from '../i18n/ui';
 import { TaskRow } from '../components/TaskRow';
 import { SelectField } from '../components/Pickers';
 import { CaptureBar } from '../components/CaptureBar';
@@ -47,7 +54,19 @@ const SORTS: { value: SavedViewSort; key: string }[] = [
   { value: 'manual', key: 'sortManual' },
 ];
 
-function DraggableRow({ task, children }: { task: Task; children: React.ReactNode }) {
+function DraggableRow({
+  task,
+  index,
+  total,
+  onMove,
+  children,
+}: {
+  task: Task;
+  index: number;
+  total: number;
+  onMove: (task: Task, delta: -1 | 1) => void;
+  children: React.ReactNode;
+}) {
   const controls = useDragControls();
   const s = useStrings();
   return (
@@ -56,8 +75,17 @@ function DraggableRow({ task, children }: { task: Task; children: React.ReactNod
         <button
           type="button"
           className={styles.grip}
-          aria-label={s.dragToReorder}
+          aria-label={`${s.dragToReorder}: ${task.name} (${index + 1}/${total}). ${s.reorderKeysHint}`}
           onPointerDown={(e) => controls.start(e)}
+          onKeyDown={(e) => {
+            // Keyboard alternative to pointer drag-sort (same
+            // pattern as Editor subtasks): Arrow Up/Down swaps
+            // with the neighbour; focus stays on this grip as the
+            // row moves, and LibraryView announces the new spot.
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            onMove(task, e.key === 'ArrowUp' ? -1 : 1);
+          }}
         >
           <GripIcon />
         </button>
@@ -92,6 +120,7 @@ export function LibraryView() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [viewName, setViewName] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('');
 
   // Refresh "now" whenever task data changes so overdue bands stay honest.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -150,7 +179,7 @@ export function LibraryView() {
     tomorrow.setDate(tomorrow.getDate() + 1);
     if (t.dueLocalDate === localDateKey(tomorrow))
       return `${s.tomorrowWord} ${t.dueLocalTime ?? ''}`.trim();
-    return t.dueLocalDate.slice(5).replace('-', '/');
+    return formatShortDate(language, t.dueLocalDate);
   };
 
   const renderRow = (t: Task) => (
@@ -188,18 +217,34 @@ export function LibraryView() {
   }, [groups, shown]);
   const manualDrag = library.sort === 'manual' && !selectMode && library.mode === 'list';
 
+  const moveByKeyboard = (task: Task, delta: -1 | 1) => {
+    const ids = visible.map((x) => x.id);
+    const from = ids.indexOf(task.id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    next.splice(from, 1);
+    next.splice(to, 0, task.id);
+    void reorder(next);
+    setReorderAnnouncement(
+      s.reorderMoved
+        .replace('{name}', task.name)
+        .replace('{position}', formatNumber(language, to + 1))
+        .replace('{total}', formatNumber(language, ids.length)),
+    );
+  };
+
   return (
     <main className={styles.scroll} id="mainContent" tabIndex={-1}>
       <div className={styles.eyebrow}>{s.library}</div>
       <h1 className={styles.title}>{s.allTasks}</h1>
       <p className={styles.brief}>
-        <b>{counts.active} {s.tasksUnit}</b>
-        {s.inProgress}
+        <b>{formatTaskCount(language, counts.active)}</b> {s.inProgress}
         {overdueCount > 0 && (
           <>
             {' · '}
             <span className={styles.briefOver}>
-              {overdueCount} {s.tasksUnit} {s.overdue}
+              {formatTaskCount(language, overdueCount)} {s.overdue}
             </span>
           </>
         )}
@@ -233,11 +278,36 @@ export function LibraryView() {
             <kbd>⌘K</kbd>
           )}
         </label>
-        <div className={styles.segmented} role="tablist" aria-label={s.list}>
+        <div
+          className={styles.segmented}
+          role="tablist"
+          aria-label={s.libraryViewMode}
+          onKeyDown={(e) => {
+            // Roving tabindex + automatic activation, as in Settings.
+            const modes = ['list', 'calendar'] as const;
+            const index = modes.indexOf(library.mode);
+            let next: (typeof modes)[number] | null = null;
+            if (e.key === 'ArrowRight') next = modes[(index + 1) % modes.length] ?? null;
+            if (e.key === 'ArrowLeft')
+              next = modes[(index - 1 + modes.length) % modes.length] ?? null;
+            if (e.key === 'Home') next = 'list';
+            if (e.key === 'End') next = 'calendar';
+            if (next) {
+              e.preventDefault();
+              setLibrary({ mode: next });
+              window.requestAnimationFrame(() =>
+                document.getElementById(`library-tab-${next}`)?.focus(),
+              );
+            }
+          }}
+        >
           <button
             type="button"
             role="tab"
+            id="library-tab-list"
             aria-selected={library.mode === 'list'}
+            aria-controls="library-panel-list"
+            tabIndex={library.mode === 'list' ? 0 : -1}
             className={library.mode === 'list' ? styles.segOn : ''}
             onClick={() => setLibrary({ mode: 'list' })}
           >
@@ -246,7 +316,10 @@ export function LibraryView() {
           <button
             type="button"
             role="tab"
+            id="library-tab-calendar"
             aria-selected={library.mode === 'calendar'}
+            aria-controls="library-panel-calendar"
+            tabIndex={library.mode === 'calendar' ? 0 : -1}
             className={library.mode === 'calendar' ? styles.segOn : ''}
             onClick={() => setLibrary({ mode: 'calendar' })}
           >
@@ -265,7 +338,7 @@ export function LibraryView() {
             onClick={() => setLibrary({ filter: f.value })}
           >
             {s[f.key as keyof typeof s] as string}
-            <span className={styles.chipCount}>{counts[f.value]}</span>
+            <span className={styles.chipCount}>{formatNumber(language, counts[f.value])}</span>
           </button>
         ))}
         <span className={styles.spacer} />
@@ -340,7 +413,7 @@ export function LibraryView() {
 
       {library.dayFilter && (
         <div className={styles.dayFilterBar}>
-          {library.dayFilter}
+          {formatDayLabel(language, library.dayFilter)}
           <button type="button" onClick={() => setLibrary({ dayFilter: null })}>
             <XIcon /> {s.clearFilters}
           </button>
@@ -350,7 +423,7 @@ export function LibraryView() {
       {selectMode && (
         <div className={styles.bulkBar} role="toolbar" aria-label={s.select}>
           <b>
-            {selected.size} {s.selectedCount}
+            {formatNumber(language, selected.size)} {s.selectedCount}
           </b>
           <button type="button" onClick={() => setSelected(new Set(results.map((t) => t.id)))}>
             {s.selectAllMatching}
@@ -398,6 +471,11 @@ export function LibraryView() {
         </div>
       )}
 
+      <div
+        role="tabpanel"
+        id={`library-panel-${library.mode}`}
+        aria-labelledby={`library-tab-${library.mode}`}
+      >
       {library.mode === 'calendar' ? (
         <CalendarView tasks={results} />
       ) : dayResults.length === 0 ? (
@@ -434,7 +512,7 @@ export function LibraryView() {
                 )}
                 <h2>{project || s.unassigned}</h2>
                 <span>
-                  {total} {s.tasksUnit}
+                  {formatTaskCount(language, total)}
                 </span>
               </div>
               {items.map(renderRow)}
@@ -448,8 +526,14 @@ export function LibraryView() {
           onReorder={(ids) => void reorder(ids as number[])}
           as="div"
         >
-          {visible.map((t) => (
-            <DraggableRow key={t.id} task={t}>
+          {visible.map((t, index) => (
+            <DraggableRow
+              key={t.id}
+              task={t}
+              index={index}
+              total={visible.length}
+              onMove={moveByKeyboard}
+            >
               {renderRow(t)}
             </DraggableRow>
           ))}
@@ -459,10 +543,14 @@ export function LibraryView() {
           <div>{visible.map(renderRow)}</div>
         </LayoutGroup>
       )}
+      </div>
+      <div className="sr-only" role="status" aria-live="polite">
+        {reorderAnnouncement}
+      </div>
 
       {library.mode === 'list' && dayResults.length > shown && (
         <button type="button" className={styles.loadMore} onClick={() => setShown((n) => n + PAGE)}>
-          {s.loadMore} · {shown}/{dayResults.length}
+          {s.loadMore} · {formatNumber(language, shown)}/{formatNumber(language, dayResults.length)}
         </button>
       )}
 
@@ -591,7 +679,7 @@ export function LibraryView() {
             </div>
             <div className={sheet.body}>
               <p className={styles.dialogBody}>
-                {selected.size} {s.tasksUnit} · {s.deleteConfirmBody}
+                {formatTaskCount(language, selected.size)} · {s.deleteConfirmBody}
               </p>
             </div>
             <div className={sheet.foot}>

@@ -16,12 +16,19 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
+        // Only react/radix get named chunks. A catch-all 'vendor' or
+        // 'motion' chunk defeats LazyMotion: domMax (drag/layout
+        // features, ~28kB gzip) is meant to load async via
+        // src/motion-features.ts, but forcing every motion module
+        // into one statically-imported chunk made Vite modulepreload
+        // it on first screen (194kB gzip first-screen JS). Letting
+        // Rollup split the rest keeps the feature chunk async
+        // (~166kB first-screen JS; layout chunk loads after mount).
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
           if (id.includes('@radix-ui')) return 'radix';
-          if (/[\\/]node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion';
-          return 'vendor';
+          return undefined;
         },
       },
     },

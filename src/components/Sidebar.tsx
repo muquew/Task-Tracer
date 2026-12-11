@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { useStrings } from '../i18n/ui';
+import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
 import { currentBackupFreshness, isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
@@ -19,6 +19,7 @@ import sheet from './Sheet.module.css';
 
 export function Sidebar() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const savedViews = useTaskStore((st) => st.savedViews);
   const deleteView = useTaskStore((st) => st.deleteView);
@@ -78,7 +79,7 @@ export function Sidebar() {
         >
           <SunIcon />
           {s.today}
-          <span className={styles.count}>{todayCount}</span>
+          <span className={styles.count}>{formatNumber(language, todayCount)}</span>
         </button>
         <button
           type="button"
@@ -88,7 +89,7 @@ export function Sidebar() {
         >
           <InboxIcon />
           {s.library}
-          <span className={styles.count}>{libraryCount}</span>
+          <span className={styles.count}>{formatNumber(language, libraryCount)}</span>
         </button>
       </nav>
 
@@ -112,7 +113,7 @@ export function Sidebar() {
                 style={{ '--c': projectColor(p.name) } as CSSProperties}
               />
               {p.name}
-              <span className={styles.count}>{p.activeCount}</span>
+              <span className={styles.count}>{formatNumber(language, p.activeCount)}</span>
             </button>
           ))}
         </>
@@ -127,7 +128,7 @@ export function Sidebar() {
         <ClockIcon />
         {s.overdue}
         <span className={`${styles.count} ${overdueCount > 0 ? styles.countHot : ''}`}>
-          {overdueCount}
+          {formatNumber(language, overdueCount)}
         </span>
       </button>
       <button
@@ -137,7 +138,7 @@ export function Sidebar() {
       >
         <CalendarIcon />
         {s.dueThisWeek}
-        <span className={styles.count}>{weekCount}</span>
+        <span className={styles.count}>{formatNumber(language, weekCount)}</span>
       </button>
       <button
         type="button"
@@ -146,7 +147,7 @@ export function Sidebar() {
       >
         <FlagIcon />
         {s.noDeadline}
-        <span className={styles.count}>{noDeadlineCount}</span>
+        <span className={styles.count}>{formatNumber(language, noDeadlineCount)}</span>
       </button>
       {savedViews.map((v) => (
         <div key={v.id} className={styles.savedRow}>

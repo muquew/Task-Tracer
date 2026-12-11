@@ -6,7 +6,7 @@ import { dates } from '../domain/dates';
 import { useTaskStore } from '../store/tasks';
 import { localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { formatShortDate, useLanguageStore, useStrings } from '../i18n/ui';
 import { CalendarIcon, FolderIcon, PlusIcon, SlidersIcon } from './icons';
 import styles from './CaptureBar.module.css';
 
@@ -18,6 +18,7 @@ interface Props {
 
 export function CaptureBar({ focusToday, autoFocus = false }: Props) {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const status = useTaskStore((st) => st.status);
   const addFromCapture = useTaskStore((st) => st.addFromCapture);
@@ -86,7 +87,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
         ? s.todayWord
         : parsed.date === localDateKey(tomorrow)
           ? s.tomorrowWord
-          : parsed.date.slice(5).replace('-', '/');
+          : formatShortDate(language, parsed.date);
     return parsed.time ? `${base} ${parsed.time}` : base;
   })();
 

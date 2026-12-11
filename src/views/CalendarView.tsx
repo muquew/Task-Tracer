@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Task } from '../data/types';
 import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useLanguageStore, useStrings } from '../i18n/ui';
+import { formatDayLabel, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons';
 import styles from './CalendarView.module.css';
 
@@ -42,7 +42,12 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
   }
 
   const monthLabel = first.toLocaleDateString(language, { month: 'long', year: 'numeric' });
-  const weekdayHeads = [1, 2, 3, 4, 5, 6, 0].map((d) => s.weekShort[d]);
+  // Monday-first weekday heads from Intl (2024-01-01 was a Monday).
+  const weekdayHeads = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(language, { weekday: 'narrow' }).format(
+      new Date(2024, 0, 1 + i),
+    ),
+  );
 
   const move = (delta: number) =>
     setCursor((c) => {
@@ -91,10 +96,10 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
               <button
                 type="button"
                 className={`${styles.dayNum} ${cell.key === todayKey ? styles.dayToday : ''}`}
-                aria-label={cell.key}
+                aria-label={formatDayLabel(language, cell.key)}
                 onClick={() => setLibrary({ dayFilter: cell.key, mode: 'list' })}
               >
-                {cell.day}
+                {formatNumber(language, cell.day)}
               </button>
               <div className={styles.chips}>
                 {dayTasks.slice(0, 3).map((t) => (
@@ -122,7 +127,7 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
                     className={styles.more}
                     onClick={() => setLibrary({ dayFilter: cell.key, mode: 'list' })}
                   >
-                    +{dayTasks.length - 3}
+                    +{formatNumber(language, dayTasks.length - 3)}
                   </button>
                 )}
               </div>
