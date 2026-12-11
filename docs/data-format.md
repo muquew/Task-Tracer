@@ -1,6 +1,6 @@
 # 数据格式与兼容契约
 
-6.0.0 与 5.3.0 共用同一数据库与备份格式。改动本文任何一项须有显式迁移方案并经 Jason 批准（见 [CONTRIBUTING.md](../.github/CONTRIBUTING.md) 红线）。
+6.0.0 与 5.3.0 共用同一数据库与备份格式。改动本文任何一项须有显式迁移方案并经维护者批准（见 [CONTRIBUTING.md](../.github/CONTRIBUTING.md) 红线）。
 
 ## 存储：IndexedDB
 

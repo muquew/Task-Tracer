@@ -58,7 +58,7 @@ Self-hosting: dedicated HTTPS origin, keep `vercel.json` headers (or equivalents
 
 ## Data-compatibility red lines
 
-6.0.0 shares its database and backup format with 5.3.0. Breaking either destroys user data on upgrade. Do not, without an explicit migration plan approved by Jason:
+6.0.0 shares its database and backup format with 5.3.0. Breaking either destroys user data on upgrade. Do not, without an explicit migration plan approved by the maintainer:
 
 - Rename or re-version `TaskTrackerDB` (v2), its stores (`tasks`, `config`), keyPaths, or config keys.
 - Drop, rename, or change the meaning of any Task field in `src/data/types.ts`. Unknown fields in stored/imported records must round-trip untouched.
@@ -90,7 +90,7 @@ Every user-visible string lands in both `zh` and `en` tables (`src/i18n/ui.ts`) 
 
 ## Design baseline
 
-Baseline v3: Apple direction, warm paper, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass, fine grain. Tokens in `src/styles/tokens.css`. `docs/assets/` screenshots are the reference; drift needs Jason's sign-off. Regenerate affected screenshots after visible changes (production build, en UI, synthetic data, 1440×900 / 390×844, WebP ~80, <100 KB, hero <500 KB).
+Design baseline: Apple direction, warm paper, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass, fine grain. Tokens in `src/styles/tokens.css`. `docs/assets/` screenshots are the reference; drift needs maintainer sign-off. Regenerate affected screenshots after visible changes (production build, en UI, synthetic data, 1440×900 / 390×844, WebP ~80, <100 KB, hero <500 KB).
 
 Logo: `public/fav/task-tracer.svg` is the single source. Edit it, run `npm run build:icons` (regenerates favicon ICO/PNGs, apple-touch, android + maskable icons, `docs/assets/social-preview.png`), mirror the mark in `LogoIcon` (`src/components/icons.tsx`), and commit the generated files with the SVG.
 
@@ -109,9 +109,9 @@ Report privately via **Security → Report a vulnerability**; if unavailable, op
 ## Release flow
 
 1. Work in local commits, one finished capability block per commit (Conventional Commits). Local commits need no approval.
-2. **Never push or merge `main` without Jason's approval.** Vercel auto-deploys `main` to https://todo.muquew.com/ — merging is releasing.
+2. **Never push or merge `main` without maintainer approval.** Vercel auto-deploys `main` to https://todo.muquew.com/ — merging is releasing.
 3. Keep app version, `package.json` version, and the docs/CHANGELOG.md entry (with release date) aligned.
-4. After Jason approves the push, tag the release `v<version>` and push the tag: `.github/workflows/release.yml` runs checks, builds the portable ZIP + SHA-256, and creates the GitHub Release with notes from the docs/CHANGELOG.md section. ZIPs are Release assets only — never commit them, never overwrite a published asset.
+4. After the maintainer approves the push, tag the release `v<version>` and push the tag: `.github/workflows/release.yml` runs checks, builds the portable ZIP + SHA-256, and creates the GitHub Release with notes from the docs/CHANGELOG.md section. ZIPs are Release assets only — never commit them, never overwrite a published asset.
 5. Confirm the Vercel deployment succeeded, open the production site, verify the new version loads, existing local data is intact, and quick capture / backup export still work.
 6. Do not rewrite published git history. No credentials, private sessions, or personal data in the repo, tests, or site output.
 

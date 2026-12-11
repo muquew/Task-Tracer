@@ -25,7 +25,7 @@ Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。
 
 ## 数据兼容红线
 
-6.0.0 与 5.3.0 共用同一数据库与备份格式。未经显式迁移方案并经 Jason 批准，不得：
+6.0.0 与 5.3.0 共用同一数据库与备份格式。未经显式迁移方案并经维护者批准，不得：
 
 - 改 `TaskTrackerDB` 名称/版本（v2）、store（`tasks`/`config`）、keyPath 或 config 键。
 - 删除、重命名或改变 `src/data/types.ts` 中任何 Task 字段语义；未知字段必须原样 round-trip。
@@ -37,12 +37,12 @@ Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。
 
 ## 设计基准
 
-视觉基准 v3：Apple 方向，暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。token 在 `src/styles/tokens.css`，深色主题覆盖同一组变量。`docs/assets/` 截图为 Today / Library / 命令面板 / 编辑器 / 移动端（浅色＋深色）的对照基准；偏离基准的界面改动需 Jason 确认，可见变更后重新生成对应截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素。
+视觉基准：Apple 方向，暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。token 在 `src/styles/tokens.css`，深色主题覆盖同一组变量。`docs/assets/` 截图为 Today / Library / 命令面板 / 编辑器 / 移动端（浅色＋深色）的对照基准；偏离基准的界面改动需维护者确认，可见变更后重新生成对应截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素。
 
 ## 工作与交付
 
 - 本地提交每个完成的能力块（Conventional Commits）；推送批量进行。
-- **未经 Jason 批准，绝不推送或合并 `main`。** Vercel 自动部署 `main` 到 https://todo.muquew.com/，合并即发布。批准合并后确认部署成功并在线验证：新版本加载、本地数据完好、快速记录与备份导出可用。
+- **未经维护者批准，绝不推送或合并 `main`。** Vercel 自动部署 `main` 到 https://todo.muquew.com/，合并即发布。批准合并后确认部署成功并在线验证：新版本加载、本地数据完好、快速记录与备份导出可用。
 - 不改写 Git 发布历史，不覆盖已发布的 Release asset；私有会话与凭据不得进入源码、测试报告或站点。
 - 版本号、`package.json` 与 `docs/CHANGELOG.md` 条目保持一致。
 
