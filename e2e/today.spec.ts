@@ -30,7 +30,7 @@ test.describe('today planning', () => {
     await candidate.getByRole('button', { name: '加入今日计划' }).click();
     await expect(toast(page, /已加入今日计划/)).toBeVisible();
 
-    await dialog.getByRole('button', { name: '关闭' }).click();
+    await dialog.getByRole('button', { name: '完成', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(taskRow(page, '未计划任务E2E')).toBeVisible();
   });
@@ -47,7 +47,7 @@ test.describe('today planning', () => {
     // Task results rank above project results, so click the project
     // option explicitly instead of pressing Enter on the first hit.
     await page
-      .getByRole('option', { name: /打开项目「面板项目E2E」/ })
+      .getByRole('option', { name: /^面板项目E2E/ })
       .click();
 
     await expect(

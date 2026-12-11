@@ -164,6 +164,7 @@ test.describe('offline / persistence', () => {
     await taskRow(page, '离线任务E2E')
       .getByRole('checkbox', { name: '标记为已完成: 离线任务E2E' })
       .click();
+    await page.locator('summary:visible', { hasText: '已完成' }).click();
     await expect(
       taskRow(page, '离线任务E2E').getByRole('checkbox', {
         name: '标记为未完成: 离线任务E2E',
@@ -190,6 +191,7 @@ test.describe('offline / persistence', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(captureInput(page)).toBeEnabled();
+    await page.locator('summary:visible', { hasText: '已完成' }).click();
     await expect(
       taskRow(page, '离线任务E2E').getByRole('checkbox', {
         name: '标记为未完成: 离线任务E2E',

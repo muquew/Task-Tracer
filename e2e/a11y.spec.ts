@@ -71,7 +71,7 @@ async function seedZh(page: Page): Promise<void> {
     .getByRole('article', { name: '无障碍任务一', exact: true })
     .getByRole('button', { name: '加入今日计划' })
     .click();
-  await sheet.getByRole('button', { name: '关闭' }).click();
+  await sheet.getByRole('button', { name: '完成', exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect(taskRow(page, '无障碍任务一')).toBeVisible();
 }

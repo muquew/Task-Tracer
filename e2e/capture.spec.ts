@@ -76,9 +76,9 @@ test.describe('quick capture', () => {
     await row.getByRole('checkbox', { name: '标记为已完成: 待完成任务E2E' }).click();
 
     await expect(toast(page, /^已完成$/)).toBeVisible();
-    await expect(
-      row.getByRole('checkbox', { name: '标记为未完成: 待完成任务E2E' }),
-    ).toBeChecked();
+    // All done: completed collapse under the brief.
+    await expect(main(page).getByText('今天的都完成了，其余放下')).toBeVisible();
+    await expect(row).toBeHidden();
 
     await clickUndo(page);
     await expect(toast(page, /已撤销/)).toBeVisible();
@@ -92,8 +92,12 @@ test.describe('recurrence', () => {
   /** Create a daily-recurring task due today 23:59 via capture + editor. */
   async function createDailyTask(page: Parameters<typeof gotoApp>[0]) {
     await capture(page, '今天 23:59 每日重复E2E');
-    const row = taskRow(page, '每日重复E2E');
-    await row.getByRole('button', { name: '每日重复E2E', exact: true }).click();
+    // Due today: it is the next-up card (not duplicated as a row);
+    // its title opens the editor.
+    await main(page)
+      .getByRole('region', { name: '今日下一个截止' })
+      .getByRole('button', { name: '每日重复E2E', exact: true })
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: '编辑任务' })).toBeVisible();
     // Repeat lives behind 更多; open it, then the repeat field.
@@ -109,7 +113,7 @@ test.describe('recurrence', () => {
     await gotoApp(page);
     await createDailyTask(page);
 
-    await taskRow(page, '每日重复E2E')
+    await page
       .getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' })
       .click();
     // Toast announces the successor date (tomorrow).
@@ -141,7 +145,7 @@ test.describe('recurrence', () => {
     await gotoApp(page);
     await createDailyTask(page);
 
-    await taskRow(page, '每日重复E2E')
+    await page
       .getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' })
       .click();
     await expect(toast(page, /下一次/)).toBeVisible();
