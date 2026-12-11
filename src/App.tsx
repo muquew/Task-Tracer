@@ -1,25 +1,27 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { importWithRetry, lazyWithRetry } from './lazy';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LazyMotion, MotionConfig } from 'motion/react';
 
 const loadMotionFeatures = () =>
-  import('./motion-features').then((mod) => mod.default);
+  importWithRetry(() => import('./motion-features')).then((mod) => mod.default);
 import { Sidebar } from './components/Sidebar';
 import { TodayView } from './views/TodayView';
-const LibraryView = lazy(() =>
+const LibraryView = lazyWithRetry(() =>
   import('./views/LibraryView').then((m) => ({ default: m.LibraryView })),
 );
-const ProjectView = lazy(() =>
+const ProjectView = lazyWithRetry(() =>
   import('./views/ProjectView').then((m) => ({ default: m.ProjectView })),
 );
-const SettingsView = lazy(() =>
+const SettingsView = lazyWithRetry(() =>
   import('./views/SettingsView').then((m) => ({ default: m.SettingsView })),
 );
-const Editor = lazy(() => import('./components/Editor').then((m) => ({ default: m.Editor })));
-const Palette = lazy(() => import('./components/Palette').then((m) => ({ default: m.Palette })));
-const ChooseTasks = lazy(() =>
+const Editor = lazyWithRetry(() => import('./components/Editor').then((m) => ({ default: m.Editor })));
+const Palette = lazyWithRetry(() => import('./components/Palette').then((m) => ({ default: m.Palette })));
+const ChooseTasks = lazyWithRetry(() =>
   import('./components/ChooseTasks').then((m) => ({ default: m.ChooseTasks })),
 );
-const FocusView = lazy(() =>
+const FocusView = lazyWithRetry(() =>
   import('./components/FocusView').then((m) => ({ default: m.FocusView })),
 );
 import { ToastHost } from './components/Toast';
@@ -57,6 +59,10 @@ export default function App() {
   const closeSettings = useUiStore((st) => st.closeSettings);
   const openEditor = useUiStore((st) => st.openEditor);
   const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
+  const editorTarget = useUiStore((st) => st.editor);
+  const paletteOpen = useUiStore((st) => st.paletteOpen);
+  const chooseOpen = useUiStore((st) => st.chooseOpen);
+  const focusTaskId = useUiStore((st) => st.focusTaskId);
   const backupToastShown = useRef(false);
   const urlHandled = useRef(false);
 
@@ -345,11 +351,17 @@ export default function App() {
           ) : (
             <>
               {route.kind === 'today' && <TodayView />}
-              <Suspense fallback={null}>
-                {route.kind === 'library' && <LibraryView />}
-                {route.kind === 'project' && <ProjectView key={route.name} name={route.name} />}
-                {route.kind === 'settings' && <SettingsView tab={route.tab} />}
-              </Suspense>
+              <ErrorBoundary
+                language={language}
+                variant="inline"
+                resetKey={route.kind === 'project' ? `project:${route.name}` : route.kind}
+              >
+                <Suspense fallback={null}>
+                  {route.kind === 'library' && <LibraryView />}
+                  {route.kind === 'project' && <ProjectView key={route.name} name={route.name} />}
+                  {route.kind === 'settings' && <SettingsView tab={route.tab} />}
+                </Suspense>
+              </ErrorBoundary>
             </>
           )}
         </div>
@@ -399,12 +411,18 @@ export default function App() {
             {s.settingsShort}
           </button>
         </nav>
-        <Suspense fallback={null}>
-          <Editor />
-          <Palette />
-          <ChooseTasks />
-          <FocusView />
-        </Suspense>
+        <ErrorBoundary
+          language={language}
+          variant="inline"
+          resetKey={`${editorTarget}|${paletteOpen}|${chooseOpen}|${focusTaskId}`}
+        >
+          <Suspense fallback={null}>
+            <Editor />
+            <Palette />
+            <ChooseTasks />
+            <FocusView />
+          </Suspense>
+        </ErrorBoundary>
         <ToastHost />
       </div>
     </MotionConfig>
