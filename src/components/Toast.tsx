@@ -1,0 +1,50 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useToastStore } from '../store/toast';
+import { CheckIcon } from './icons';
+import styles from './Toast.module.css';
+
+export function ToastHost() {
+  const toast = useToastStore((st) => st.toast);
+  const dismiss = useToastStore((st) => st.dismiss);
+  const pause = useToastStore((st) => st.pause);
+  const resume = useToastStore((st) => st.resume);
+
+  return (
+    <div className={styles.host} aria-live="polite">
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            className={`${styles.toast} ${toast.tone === 'error' ? styles.error : ''}`}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+            onMouseEnter={pause}
+            onMouseLeave={resume}
+            onFocus={pause}
+            onBlur={resume}
+            role="status"
+          >
+            <span className={styles.mark}>
+              <CheckIcon />
+            </span>
+            <span className={styles.message}>{toast.message}</span>
+            {toast.actionLabel && (
+              <button
+                type="button"
+                className={styles.action}
+                onClick={() => {
+                  toast.onAction?.();
+                  dismiss();
+                }}
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

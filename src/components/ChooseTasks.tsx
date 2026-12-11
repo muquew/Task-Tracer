@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { isActive, localDateKey, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
+import { useStrings } from '../i18n/ui';
+import type { Task } from '../data/types';
+import { TaskRow } from './TaskRow';
+import { XIcon } from './icons';
+import sheet from './Sheet.module.css';
+import styles from './ChooseTasks.module.css';
+
+const PAGE = 8;
+
+function byDue(a: Task, b: Task): number {
+  const da = a.dueAt ?? '9999';
+  const db = b.dueAt ?? '9999';
+  return da.localeCompare(db) || a.order - b.order;
+}
+
+/**
+ * Planning sheet: previously-planned carryover first, then candidates.
+ * Toggling a row plans/unplans it in place (undo via toast).
+ */
+export function ChooseTasks() {
+  const s = useStrings();
+  const open = useUiStore((st) => st.chooseOpen);
+  const setOpen = useUiStore((st) => st.setChooseOpen);
+  const tasks = useTaskStore((st) => st.tasks);
+  const [shown, setShown] = useState(PAGE);
+
+  const todayKey = localDateKey(new Date());
+  const carryover = tasks
+    .filter((t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey)
+    .sort(byDue);
+  const candidates = tasks
+    .filter((t) => isActive(t) && t.focusDate !== todayKey && !(t.focusDate && t.focusDate < todayKey))
+    .sort(byDue);
+  const plannedCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={sheet.overlay} />
+        <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <div className={sheet.head}>
+            <Dialog.Title asChild>
+              <h2>{s.chooseTasks}</h2>
+            </Dialog.Title>
+            <span className={styles.count}>
+              {s.today} {plannedCount} {s.tasksUnit}
+            </span>
+            <Dialog.Close asChild>
+              <button type="button" className={sheet.closeBtn} aria-label={s.close}>
+                <XIcon />
+              </button>
+            </Dialog.Close>
+          </div>
+          <div className={sheet.body}>
+            {carryover.length > 0 && (
+              <section aria-label={s.previouslyPlanned}>
+                <div className={styles.secHead}>
+                  {s.previouslyPlanned}
+                  <span>
+                    {carryover.length} {s.tasksUnit}
+                  </span>
+                </div>
+                {carryover.map((t) => (
+                  <TaskRow
+                    key={t.id}
+                    task={t}
+                    when={t.dueLocalDate ? t.dueLocalDate.slice(5).replace('-', '/') : undefined}
+                    whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
+                    showActions
+                  />
+                ))}
+              </section>
+            )}
+            <section aria-label={s.candidates}>
+              <div className={styles.secHead}>
+                {s.candidates}
+                <span>
+                  {candidates.length} {s.tasksUnit}
+                </span>
+              </div>
+              {candidates.slice(0, shown).map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  when={
+                    t.dueLocalDate === todayKey
+                      ? (t.dueLocalTime ?? undefined)
+                      : t.dueLocalDate
+                        ? t.dueLocalDate.slice(5).replace('-', '/')
+                        : undefined
+                  }
+                  whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
+                  showActions
+                />
+              ))}
+              {candidates.length > shown && (
+                <button
+                  type="button"
+                  className={styles.more}
+                  onClick={() => setShown((n) => n + PAGE)}
+                >
+                  {s.showMore} · {candidates.length - shown}
+                </button>
+              )}
+              {candidates.length === 0 && carryover.length === 0 && (
+                <p className={styles.empty}>{s.noMatches}</p>
+              )}
+            </section>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

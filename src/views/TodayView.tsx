@@ -1,9 +1,12 @@
+import { LayoutGroup } from 'motion/react';
 import { useStrings, useLanguageStore } from '../i18n/ui';
-import { isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import { isActive, isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
 import type { Task } from '../data/types';
 import { TaskRow } from '../components/TaskRow';
+import { CaptureBar } from '../components/CaptureBar';
 import { Rail, CompletionRing } from '../components/Rail';
-import { PlusIcon } from '../components/icons';
+import { CheckIcon, SunIcon } from '../components/icons';
 import styles from './TodayView.module.css';
 
 function bucket(t: Task): 'morning' | 'afternoon' | 'evening' {
@@ -26,8 +29,8 @@ export function TodayView() {
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const status = useTaskStore((st) => st.status);
-  const toggleComplete = useTaskStore((st) => st.toggleComplete);
   const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
+  const setChooseOpen = useUiStore((st) => st.setChooseOpen);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -38,11 +41,15 @@ export function TodayView() {
   const planned = tasks
     .filter((t) => !t.archived && t.focusDate === todayKey)
     .sort(byTimeThenOrder);
-  const activePlanned = planned.filter((t) => !t.completed);
+  const activePlanned = planned.filter(isActive);
   const overduePlanned = activePlanned.filter((t) => isOverdue(t, now));
+  const carryoverCount = tasks.filter(
+    (t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey,
+  ).length;
   const tomorrowTasks = tasks
-    .filter((t) => !t.archived && !t.completed && t.focusDate === tomorrowKey)
+    .filter((t) => isActive(t) && t.focusDate === tomorrowKey)
     .sort(byTimeThenOrder);
+  const allDone = planned.length > 0 && activePlanned.length === 0;
 
   const sections = [
     { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t) === 'morning') },
@@ -72,9 +79,7 @@ export function TodayView() {
   return (
     <div className={styles.grid}>
       <main className={styles.scroll}>
-        <div className={styles.eyebrow}>
-          {s.today} · Today
-        </div>
+        <div className={styles.eyebrow}>{s.today} · Today</div>
         <h1 className={styles.title}>{dateTitle}</h1>
         <p className={styles.brief}>
           {language === 'zh-CN' ? (
@@ -100,20 +105,21 @@ export function TodayView() {
           )}
         </p>
 
-        <form
-          className={styles.capture}
-          onSubmit={(e) => e.preventDefault()}
-          role="search"
-          aria-label={s.quickCapture}
-        >
-          <span className={styles.capturePlus}>
-            <PlusIcon />
-          </span>
-          <input placeholder={s.capturePlaceholder} aria-label={s.quickCapture} />
-          <span className={styles.captureHint}>
-            {s.quickCapture} <kbd>⌘K</kbd>
-          </span>
-        </form>
+        <div className={styles.captureWrap}>
+          <CaptureBar focusToday />
+        </div>
+
+        <div className={styles.planBar}>
+          <button type="button" className={styles.chooseBtn} onClick={() => setChooseOpen(true)}>
+            {s.chooseTasks}
+            {carryoverCount > 0 && <span className={styles.carryBadge}>{carryoverCount}</span>}
+          </button>
+          {carryoverCount > 0 && (
+            <span className={styles.carryHint}>
+              {s.previouslyPlanned} {carryoverCount} {s.tasksUnit}
+            </span>
+          )}
+        </div>
 
         <div className={styles.mBrief}>
           <CompletionRing
@@ -135,9 +141,12 @@ export function TodayView() {
 
         {status === 'ready' && planned.length === 0 && (
           <div className={styles.empty}>
+            <div className={styles.emptyMark}>
+              <SunIcon />
+            </div>
             <b>{s.emptyToday}</b>
             {s.emptyTodayHint}
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && tasks.length === 0 && (
               <div>
                 <button type="button" className={styles.seedButton} onClick={() => void seedDevFixture()}>
                   {s.seedDevData}
@@ -147,25 +156,36 @@ export function TodayView() {
           </div>
         )}
 
-        {sections.map((sec) => (
-          <section key={sec.key} className={styles.section} aria-label={sec.label}>
-            <div className={styles.secHead}>
-              <h2>{sec.label}</h2>
-              <span>
-                {sec.items.length} {s.tasksUnit}
-              </span>
-            </div>
-            {sec.items.map((t) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                when={rowWhen(t)}
-                whenTone={isOverdue(t, now) ? 'over' : 'normal'}
-                onToggle={(id) => void toggleComplete(id)}
-              />
-            ))}
-          </section>
-        ))}
+        {allDone && (
+          <div className={styles.allDone}>
+            <span className={styles.allDoneMark}>
+              <CheckIcon />
+            </span>
+            {s.allDoneToday}
+          </div>
+        )}
+
+        <LayoutGroup>
+          {sections.map((sec) => (
+            <section key={sec.key} className={styles.section} aria-label={sec.label}>
+              <div className={styles.secHead}>
+                <h2>{sec.label}</h2>
+                <span>
+                  {sec.items.length} {s.tasksUnit}
+                </span>
+              </div>
+              {sec.items.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  when={rowWhen(t)}
+                  whenTone={isOverdue(t, now) ? 'over' : 'normal'}
+                  hidePlanToggle
+                />
+              ))}
+            </section>
+          ))}
+        </LayoutGroup>
 
         {tomorrowTasks.length > 0 && (
           <section className={styles.section} aria-label={s.tomorrowPreview}>
@@ -176,12 +196,7 @@ export function TodayView() {
               </span>
             </div>
             {tomorrowTasks.map((t) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                when={t.dueLocalTime ?? undefined}
-                onToggle={(id) => void toggleComplete(id)}
-              />
+              <TaskRow key={t.id} task={t} when={t.dueLocalTime ?? undefined} />
             ))}
           </section>
         )}

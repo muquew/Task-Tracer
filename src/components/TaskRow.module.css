@@ -146,3 +146,112 @@
     display: none;
   }
 }
+
+.title {
+  display: block;
+  text-align: left;
+  padding: 0;
+  width: 100%;
+}
+.title:disabled {
+  cursor: default;
+  color: inherit;
+}
+.actions {
+  display: flex;
+  gap: 2px;
+  align-items: flex-start;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  flex: none;
+}
+.row:hover .actions,
+.row:focus-within .actions {
+  opacity: 1;
+}
+.actBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+}
+.actBtn svg {
+  width: 18px;
+  height: 18px;
+}
+.actBtn:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+.actOn {
+  color: var(--accent);
+  opacity: 1;
+}
+.row .actOn {
+  opacity: 1;
+}
+.actions:has(.actOn) {
+  opacity: 1;
+}
+.metaIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink3);
+}
+.metaIcon svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+.selectBox {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.6px solid var(--ink3);
+  flex: none;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  padding: 0;
+}
+.selectBox svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+  opacity: 0;
+}
+.selectOn {
+  background: var(--accent-grad);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(31, 92, 77, 0.35);
+}
+.selectOn svg {
+  opacity: 1;
+}
+.selected {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.archivedMark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+  flex: none;
+  margin-top: 1px;
+}
+.archivedMark svg {
+  width: 17px;
+  height: 17px;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 0.55;
+  }
+}
+.actionsVisible {
+  opacity: 1;
+}

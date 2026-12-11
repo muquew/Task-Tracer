@@ -1,42 +1,118 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import type { MotionStyle } from 'motion/react';
+import { motion } from 'motion/react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Task } from '../data/types';
-import { projectColor } from '../store/tasks';
-import { CheckIcon, FlagFilledIcon } from './icons';
+import { isOverdue, localDateKey, projectColor, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
+import { useStrings } from '../i18n/ui';
+import {
+  ArchiveIcon,
+  BellIcon,
+  CheckIcon,
+  ClockIcon,
+  DotsIcon,
+  FlagFilledIcon,
+  PencilIcon,
+  RepeatIcon,
+  TargetIcon,
+  TrashIcon,
+} from './icons';
 import styles from './TaskRow.module.css';
+import menuStyles from './Menu.module.css';
 
 interface Props {
   task: Task;
-  /** Right-aligned time/date label. */
   when?: ReactNode;
   whenTone?: 'normal' | 'over' | 'soon';
-  /** Extra meta fragments appended after project/tags. */
   metaExtra?: ReactNode;
-  onToggle: (id: number) => void;
+  /** Batch-select mode: leading control selects instead of completing. */
+  selectMode?: boolean;
+  selected?: boolean;
+  onSelectToggle?: (id: number) => void;
+  /** Hide the plan toggle (e.g. inside Today where everything is planned). */
+  hidePlanToggle?: boolean;
+  /** Always show row actions (planning sheet). */
+  showActions?: boolean;
+  dragHandle?: ReactNode;
 }
 
-export function TaskRow({ task, when, whenTone = 'normal', metaExtra, onToggle }: Props) {
+export function TaskRow({
+  task,
+  when,
+  whenTone = 'normal',
+  metaExtra,
+  selectMode = false,
+  selected = false,
+  onSelectToggle,
+  hidePlanToggle = false,
+  showActions = false,
+  dragHandle,
+}: Props) {
+  const s = useStrings();
+  const toggleComplete = useTaskStore((st) => st.toggleComplete);
+  const planToggle = useTaskStore((st) => st.planToggle);
+  const archiveMany = useTaskStore((st) => st.archiveMany);
+  const deleteMany = useTaskStore((st) => st.deleteMany);
+  const snooze = useTaskStore((st) => st.snooze);
+  const skip = useTaskStore((st) => st.skip);
+  const openEditor = useUiStore((st) => st.openEditor);
+
   const color = task.project ? projectColor(task.project) : 'var(--ink3)';
-  const doneSubs = task.subtasks.filter((s) => s.completed).length;
+  const doneSubs = task.subtasks.filter((x) => x.completed).length;
+  const planned = task.focusDate === localDateKey(new Date());
+  const overdue = isOverdue(task, new Date());
   const whenClass =
     whenTone === 'over' ? styles.whenOver : whenTone === 'soon' ? styles.whenSoon : '';
+  const repeating = task.repeatType !== 'none';
 
   return (
-    <div
-      className={`${styles.row} ${task.completed ? styles.done : ''}`}
-      style={{ '--c': color } as CSSProperties}
+    <motion.div
+      layout="position"
+      className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''}`}
+      style={{ '--c': color } as MotionStyle}
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
     >
-      <button
-        type="button"
-        className={styles.check}
-        role="checkbox"
-        aria-checked={task.completed}
-        aria-label={task.name}
-        onClick={() => onToggle(task.id)}
-      >
-        <CheckIcon />
-      </button>
+      {dragHandle}
+      {selectMode ? (
+        <button
+          type="button"
+          className={`${styles.selectBox} ${selected ? styles.selectOn : ''}`}
+          role="checkbox"
+          aria-checked={selected}
+          aria-label={task.name}
+          onClick={() => onSelectToggle?.(task.id)}
+        >
+          <CheckIcon />
+        </button>
+      ) : task.archived ? (
+        <span className={styles.archivedMark} aria-hidden>
+          <ArchiveIcon />
+        </span>
+      ) : (
+        <motion.button
+          type="button"
+          className={styles.check}
+          role="checkbox"
+          aria-checked={task.completed}
+          aria-label={`${task.completed ? s.markIncomplete : s.markComplete}: ${task.name}`}
+          onClick={() => void toggleComplete(task.id)}
+          whileTap={{ scale: 0.82 }}
+          animate={{ scale: task.completed ? [1, 1.22, 1] : 1 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+        >
+          <CheckIcon />
+        </motion.button>
+      )}
       <div className={styles.body}>
-        <div className={styles.title}>{task.name}</div>
+        <button
+          type="button"
+          className={styles.title}
+          disabled={task.archived}
+          onClick={() => openEditor(task.id)}
+        >
+          {task.name}
+        </button>
         <div className={styles.meta}>
           {task.project && (
             <>
@@ -49,6 +125,26 @@ export function TaskRow({ task, when, whenTone = 'normal', metaExtra, onToggle }
               {task.project && <span className={styles.sep}>· </span>}#{tag}
             </span>
           ))}
+          {overdue && !task.completed && (
+            <>
+              <span className={styles.sep}>·</span>
+              <span className={styles.over}>{s.overdueBy}</span>
+            </>
+          )}
+          {repeating && (
+            <>
+              <span className={styles.sep}>·</span>
+              <span className={styles.metaIcon} title={s.repeat}>
+                <RepeatIcon />
+                {task.repeatPaused ? s.repeatPaused : ''}
+              </span>
+            </>
+          )}
+          {task.reminderOffset >= 0 && task.dueAt && !task.completed && (
+            <span className={styles.metaIcon} title={s.reminder}>
+              <BellIcon />
+            </span>
+          )}
           {task.subtasks.length > 0 && (
             <>
               <span className={styles.sep}>·</span>
@@ -73,6 +169,88 @@ export function TaskRow({ task, when, whenTone = 'normal', metaExtra, onToggle }
           {when}
         </div>
       )}
-    </div>
+      {!selectMode && (
+        <div className={`${styles.actions} ${showActions ? styles.actionsVisible : ''}`}>
+          {!hidePlanToggle && !task.completed && !task.archived && (
+            <button
+              type="button"
+              className={`${styles.actBtn} ${planned ? styles.actOn : ''}`}
+              aria-pressed={planned}
+              aria-label={planned ? s.removeFromPlan : s.addToPlan}
+              title={planned ? s.removeFromPlan : s.addToPlan}
+              onClick={() => void planToggle(task.id)}
+            >
+              <TargetIcon />
+            </button>
+          )}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                className={styles.actBtn}
+                aria-label={s.moreActions}
+                aria-haspopup="menu"
+              >
+                <DotsIcon />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                className={menuStyles.menu}
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+              >
+                {!task.archived && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    onSelect={() => openEditor(task.id)}
+                  >
+                    <PencilIcon /> {s.edit}
+                  </DropdownMenu.Item>
+                )}
+                {!task.completed && !task.archived && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    onSelect={() => void planToggle(task.id)}
+                  >
+                    <TargetIcon /> {planned ? s.removeFromPlan : s.addToPlan}
+                  </DropdownMenu.Item>
+                )}
+                {repeating && !task.repeatPaused && !task.completed && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    onSelect={() => void skip(task.id)}
+                  >
+                    <RepeatIcon /> {s.skipRepeat}
+                  </DropdownMenu.Item>
+                )}
+                {!task.completed && !task.archived && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    onSelect={() => void snooze(task.id)}
+                  >
+                    <ClockIcon /> {s.snooze}
+                  </DropdownMenu.Item>
+                )}
+                <DropdownMenu.Separator className={menuStyles.sep} />
+                <DropdownMenu.Item
+                  className={menuStyles.item}
+                  onSelect={() => void archiveMany([task.id], !task.archived)}
+                >
+                  <ArchiveIcon /> {task.archived ? s.restore : s.archive}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className={`${menuStyles.item} ${menuStyles.danger}`}
+                  onSelect={() => void deleteMany([task.id])}
+                >
+                  <TrashIcon /> {s.delete}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
+      )}
+    </motion.div>
   );
 }

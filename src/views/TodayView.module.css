@@ -169,3 +169,82 @@ h1.title {
     border-bottom: 0.5px solid var(--hair);
   }
 }
+
+.captureWrap {
+  margin-top: 28px;
+}
+.planBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.chooseBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-weight: 560;
+  font-size: 14px;
+}
+.chooseBtn:hover {
+  background: var(--fill2);
+}
+.carryBadge {
+  background: var(--red);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 640;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+}
+.carryHint {
+  color: var(--ink2);
+  font-size: 13.5px;
+}
+.emptyMark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: linear-gradient(158deg, rgba(42, 122, 99, 0.12), rgba(42, 122, 99, 0.04));
+  border: 0.5px solid var(--hair2);
+  box-shadow: var(--spec);
+}
+.emptyMark svg {
+  width: 27px;
+  height: 27px;
+}
+.allDone {
+  margin-top: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.allDoneMark {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--accent-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 9px rgba(31, 92, 77, 0.34);
+}
+.allDoneMark svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}

@@ -1,5 +1,6 @@
 import { useStrings } from '../i18n/ui';
 import { isActive, isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
 import styles from './Rail.module.css';
 
 export function CompletionRing({ done, total, size = 76 }: { done: number; total: number; size?: number }) {
@@ -42,6 +43,8 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
 export function Rail() {
   const s = useStrings();
   const tasks = useTaskStore((st) => st.tasks);
+  const snooze = useTaskStore((st) => st.snooze);
+  const setFocusTask = useUiStore((st) => st.setFocusTask);
   const now = new Date();
   const todayKey = localDateKey(now);
 
@@ -81,10 +84,26 @@ export function Rail() {
           <div className={styles.nextTime}>
             {next.dueLocalDate === todayKey
               ? (next.dueLocalTime ?? '')
-              : `${next.dueLocalDate}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
+              : `${(next.dueLocalDate ?? '').slice(5).replace('-', '/')}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
           </div>
           <div className={styles.nextTitle}>{next.name}</div>
           {next.project && <p className={styles.nextMeta}>{next.project}</p>}
+          <div className={styles.nextActions}>
+            <button
+              type="button"
+              className={styles.focusBtn}
+              onClick={() => setFocusTask(next.id)}
+            >
+              {s.startFocus}
+            </button>
+            <button
+              type="button"
+              className={styles.postponeBtn}
+              onClick={() => void snooze(next.id)}
+            >
+              {s.postpone1h}
+            </button>
+          </div>
         </div>
       )}
 
@@ -119,7 +138,9 @@ export function Rail() {
                 <div className={styles.attnTitle}>{t.name}</div>
                 <div className={styles.attnSub}>
                   <span className={styles.over}>
-                    {t.dueLocalDate} {t.dueLocalTime ?? ''}
+                    {t.dueLocalDate === todayKey
+                      ? `${s.todayWord} ${t.dueLocalTime ?? ''}`.trim()
+                      : `${(t.dueLocalDate ?? '').slice(5).replace('-', '/')} ${t.dueLocalTime ?? ''}`.trim()}
                   </span>
                   {t.project ? ` · ${t.project}` : ''}
                 </div>
