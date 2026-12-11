@@ -224,3 +224,9 @@
     opacity: 0.65;
   }
 }
+
+.emptyLine {
+  padding: 2px 20px 10px;
+  color: var(--ink2);
+  font-size: var(--text-md);
+}

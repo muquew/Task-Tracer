@@ -1,6 +1,6 @@
 import { formatNumber, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import { useTaskStore } from '../store/tasks';
-import { isActive, localDateKey } from '../store/selectors';
+import { localDateKey } from '../store/selectors';
 import { overduePlannedToday, plannedOn } from '../domain/planning';
 import { useUiStore } from '../store/ui';
 import styles from './Rail.module.css';
@@ -155,7 +155,6 @@ export function Rail() {
 
   const planned = tasks.filter((t) => !t.archived && t.focusDate === todayKey);
   const doneToday = planned.filter((t) => t.completed).length;
-  const activePlanned = planned.filter(isActive);
   // The rail is brief only: next-up lives in Today's main column,
   // and overdue desk tasks are already rows there — the brief
   // carries their count, not a second list.
@@ -163,22 +162,22 @@ export function Rail() {
 
   return (
     <aside className={styles.rail} aria-label={s.todayBrief}>
+      {planned.length > 0 && (
       <div className={styles.block}>
         <div className={styles.label}>{s.todayBrief}</div>
         <div className={styles.briefFlex}>
           <CompletionRing done={doneToday} total={planned.length} />
-          <div className={styles.briefStats}>
-            {s.completed} <b>{formatTaskCount(language, doneToday)}</b>
-            <br />
-            {s.inProgress} <b>{formatTaskCount(language, activePlanned.length)}</b>
-            <br />
-            {s.todayOverdueLabel}{' '}
-            <span className={overdue.length > 0 ? styles.over : undefined}>
-              {formatTaskCount(language, overdue.length)}
-            </span>
-          </div>
+          {overdue.length > 0 && (
+            <div className={styles.briefStats}>
+              {s.todayOverdueLabel}{' '}
+              <span className={styles.over}>
+                {formatTaskCount(language, overdue.length)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
+      )}
 
       <div className={styles.block}>
         <ReviewBrief />

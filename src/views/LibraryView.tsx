@@ -418,6 +418,8 @@ export function LibraryView() {
           </button>
         ))}
         <span className={styles.spacer} />
+        {library.mode === 'list' && (
+        <>
         <SelectField
           label={s.sortSmart}
           variant="pill"
@@ -439,6 +441,8 @@ export function LibraryView() {
         >
           <CheckIcon /> {selectMode ? s.exitSelect : s.select}
         </button>
+        </>
+        )}
       </div>
 
       {library.dayFilter && (
@@ -462,7 +466,7 @@ export function LibraryView() {
         </div>
       )}
 
-      {selectMode && (
+      {selectMode && library.mode === 'list' && (
         <div className={styles.bulkBar} role="toolbar" aria-label={s.select}>
           <b>
             {formatNumber(language, selected.size)} {s.selectedCount}

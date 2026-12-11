@@ -52,6 +52,8 @@ export function TodayView() {
   const setFocusTask = useUiStore((st) => st.setFocusTask);
   const snooze = useTaskStore((st) => st.snooze);
   const requestCapture = useUiStore((st) => st.requestCapture);
+  const openEditor = useUiStore((st) => st.openEditor);
+  const toggleComplete = useTaskStore((st) => st.toggleComplete);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -67,11 +69,13 @@ export function TodayView() {
   // Decision 2: next-deadline speaks only about today's desk.
   const nextUp = nextDeadlineToday(tasks, todayKey, now.getTime());
 
+  // Next-up is shown once, in its card — not again as a list row.
+  const listed = nextUp ? planned.filter((t) => t.id !== nextUp.id) : planned;
   const sections = [
-    { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t, todayKey) === 'morning') },
-    { key: 'afternoon', label: s.afternoon, items: planned.filter((t) => bucket(t, todayKey) === 'afternoon') },
-    { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t, todayKey) === 'evening') },
-    { key: 'anytime', label: s.anytime, items: planned.filter((t) => bucket(t, todayKey) === 'anytime') },
+    { key: 'morning', label: s.morning, items: listed.filter((t) => bucket(t, todayKey) === 'morning') },
+    { key: 'afternoon', label: s.afternoon, items: listed.filter((t) => bucket(t, todayKey) === 'afternoon') },
+    { key: 'evening', label: s.evening, items: listed.filter((t) => bucket(t, todayKey) === 'evening') },
+    { key: 'anytime', label: s.anytime, items: listed.filter((t) => bucket(t, todayKey) === 'anytime') },
   ].filter((sec) => sec.items.length > 0);
 
   // Slice across sections so the first paint mounts at most PAGE
@@ -82,7 +86,7 @@ export function TodayView() {
     budget -= items.length;
     return { ...sec, visible: items };
   }).filter((sec) => sec.visible.length > 0);
-  const totalRows = planned.length;
+  const totalRows = listed.length;
   const visibleRows = Math.min(shown, totalRows);
 
   // Locale field order/punctuation from Intl (en "Friday, December
@@ -119,6 +123,10 @@ export function TodayView() {
         <h1 className={styles.title}>{dateTitle}</h1>
         {planned.length > 0 && (
           <p className={styles.brief}>
+            {allDone ? (
+              <b>{s.allDoneToday}</b>
+            ) : (
+              <>
             {s.todayPrefix && <>{s.todayPrefix} </>}
             <b>{formatThingsToday(language, activePlanned.length)}</b>
             {overduePlanned.length > 0 && (
@@ -133,6 +141,8 @@ export function TodayView() {
               </>
             )}
             {language === 'zh-CN' ? '。' : '.'}
+              </>
+            )}
           </p>
         )}
 
@@ -173,6 +183,17 @@ export function TodayView() {
 
         {nextUp && (
           <section className={styles.nextUp} aria-label={s.nextUp}>
+            <button
+              type="button"
+              className={styles.nextCheck}
+              role="checkbox"
+              aria-checked={false}
+              aria-label={`${s.markComplete}: ${nextUp.name}`}
+              disabled={status !== 'ready'}
+              onClick={() => void toggleComplete(nextUp.id)}
+            >
+              <CheckIcon />
+            </button>
             <div className={styles.nextUpText}>
               <span className={styles.nextUpLabel}>
                 {s.nextUp}
@@ -181,7 +202,13 @@ export function TodayView() {
                   ? (nextUp.dueLocalTime ?? '')
                   : `${nextUp.dueLocalDate ? formatShortDate(language, nextUp.dueLocalDate) : ''}${nextUp.dueLocalTime ? ` · ${nextUp.dueLocalTime}` : ''}`}
               </span>
-              <b>{nextUp.name}</b>
+              <button
+                type="button"
+                className={styles.nextUpTitle}
+                onClick={() => openEditor(nextUp.id)}
+              >
+                {nextUp.name}
+              </button>
               {nextUp.project && <span className={styles.nextUpMeta}>{nextUp.project}</span>}
             </div>
             <button
@@ -205,7 +232,6 @@ export function TodayView() {
         )}
 
         {status === 'loading' && <p className={styles.brief}>{s.loading}</p>}
-        {status === 'unavailable' && <p className={styles.brief}>{s.storageUnavailable}</p>}
 
         {status === 'ready' && planned.length === 0 && (
           <div className={styles.empty}>
@@ -239,16 +265,12 @@ export function TodayView() {
           </div>
         )}
 
-        {allDone && (
-          <div className={styles.allDone}>
-            <span className={styles.allDoneMark}>
-              <CheckIcon />
-            </span>
-            {s.allDoneToday}
-          </div>
-        )}
-
-        <LayoutGroup>
+        {allDone ? (
+          <details className={styles.completedFold}>
+            <summary>
+              {s.completed} · {formatTaskCount(language, planned.length)}
+            </summary>
+            <LayoutGroup>
           {visibleSections.map((sec) => (
             <section key={sec.key} className={styles.section} aria-label={sec.label}>
               <div className={styles.secHead}>
@@ -268,7 +290,29 @@ export function TodayView() {
               ))}
             </section>
           ))}
-        </LayoutGroup>
+            </LayoutGroup>
+          </details>
+        ) : (
+          <LayoutGroup>
+            {visibleSections.map((sec) => (
+              <section key={sec.key} className={styles.section} aria-label={sec.label}>
+                <div className={styles.secHead}>
+                  <h2>{sec.label}</h2>
+                  <span>{formatTaskCount(language, sec.items.length)}</span>
+                </div>
+                {sec.visible.map((t) => (
+                  <TaskRow
+                    key={t.id}
+                    task={t}
+                    when={rowWhen(t)}
+                    whenTone={isOverdue(t, now) ? 'over' : 'normal'}
+                    hidePlanToggle
+                  />
+                ))}
+              </section>
+            ))}
+          </LayoutGroup>
+        )}
 
         {/* Decision 3: tomorrow + week stats live in the collapsed
             review brief (rail on wide screens; here, collapsed,

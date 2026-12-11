@@ -100,7 +100,7 @@ export function Palette() {
       .map((p) => ({
         key: `proj-${p.name}`,
         group: s.paletteProjects,
-        label: `${s.openProject}「${p.name}」`,
+        label: p.name,
         hint: formatTaskCount(language, p.activeCount),
         icon: (
           <span className={styles.dot} style={{ background: projectColor(p.name, projectColors[p.name]) }} />
@@ -116,6 +116,7 @@ export function Palette() {
       tasks
         .filter((t) => isActive(t) && t.focusDate === todayKey)
         .sort((a, b) => a.order - b.order)[0];
+    const firstTaskItem = taskItems[0];
     const commands: Item[] = [
       {
         key: 'cmd-new',
@@ -154,17 +155,22 @@ export function Palette() {
             } satisfies Item,
           ]
         : []),
-      {
-        key: 'cmd-plan',
-        group: s.paletteCommands,
-        label: s.cmdAddToToday,
-        icon: <AddToTodayIcon size={16} />,
-        run: () => {
-          const first = taskItems[0];
-          close();
-          if (first) void planMany([Number(first.key.slice(5))], true);
-        },
-      },
+      ...(firstTaskItem &&
+      tasks.find((t) => t.id === Number(firstTaskItem.key.slice(5)))?.focusDate !== todayKey
+        ? [
+            {
+              key: 'cmd-plan',
+              group: s.paletteCommands,
+              label: s.cmdAddNamed.replace('{name}', firstTaskItem.label),
+              icon: <AddToTodayIcon size={16} />,
+              run: () => {
+                const first = firstTaskItem;
+                close();
+                if (first) void planMany([Number(first.key.slice(5))], true);
+              },
+            } satisfies Item,
+          ]
+        : []),
       {
         key: 'cmd-export',
         group: s.paletteCommands,
@@ -180,11 +186,11 @@ export function Palette() {
         key: 'cmd-settings',
         hint: shortcutLabel('settings'),
         group: s.paletteCommands,
-        label: s.settingsData,
+        label: s.settingsShort,
         icon: <SlidersIcon />,
         run: () => {
           close();
-          openSettings('data');
+          openSettings();
         },
       },
       {
@@ -263,7 +269,7 @@ export function Palette() {
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.palette} aria-describedby={undefined}>
-          <Dialog.Title className={styles.srOnly}>{s.palettePlaceholder}</Dialog.Title>
+          <Dialog.Title className={styles.srOnly}>{s.commandPalette}</Dialog.Title>
           <div className={styles.inputRow}>
             <SearchIcon />
             <input

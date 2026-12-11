@@ -55,6 +55,10 @@ export function CalendarView({
     ),
   );
 
+  const monthHasTasks = cells.some(
+    (cell) => cell.inMonth && (byDay.get(cell.key)?.length ?? 0) > 0,
+  );
+
   const move = (delta: number) =>
     setCursor((c) => {
       const d = new Date(c.year, c.month + delta, 1);
@@ -87,6 +91,7 @@ export function CalendarView({
           </button>
         </div>
       </div>
+      {!monthHasTasks && <p className={styles.emptyLine}>{s.calendarEmptyMonth}</p>}
       <div className={styles.weekHeads} aria-hidden>
         {weekdayHeads.map((w, i) => (
           <span key={i}>{w}</span>

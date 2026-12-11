@@ -71,12 +71,12 @@ test.describe('palette core commands', () => {
     await page.getByRole('option', { name: '为今天挑选', exact: true }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: '为今天挑选' })).toBeVisible();
-    await sheet.getByRole('button', { name: '关闭' }).click();
+    await sheet.getByRole('button', { name: '完成', exact: true }).click();
     await expect(sheet).toBeHidden();
 
     await page.keyboard.press('Control+k');
     await page.getByPlaceholder(/搜索或输入命令/).fill('开始专注');
-    await page.getByRole('option', { name: '开始专注 面板专注E2E' }).click();
+    await page.getByRole('option', { name: /开始专注.*面板专注E2E/ }).click();
     await expect(page.getByRole('dialog', { name: '开始专注' })).toBeVisible();
     await expect(page.getByText('面板专注E2E').first()).toBeVisible();
   });
@@ -167,7 +167,7 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(rail.getByText('今日下一个截止')).toHaveCount(0);
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
-    await expect(rail.getByText(/今日计划逾期/)).toContainText('0 件');
+    await expect(rail.getByText(/今日计划逾期/)).toHaveCount(0);
     await expect(main(page).getByText('今日下一个截止')).toHaveCount(0);
 
     // Sidebar: today/library/projects/search/settings only — no

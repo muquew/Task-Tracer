@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useStrings } from '../i18n/ui';
 import { writeLocal } from '../local-storage';
@@ -18,6 +18,13 @@ export function Onboarding() {
   const open = useUiStore((st) => st.onboardingOpen);
   const setOpen = useUiStore((st) => st.setOnboardingOpen);
   const [step, setStep] = useState(0);
+  const nextRef = useRef<HTMLButtonElement>(null);
+
+  // Next is the primary action: focus it on open and each step,
+  // so Enter/Space walks the intro without hunting.
+  useEffect(() => {
+    if (open) nextRef.current?.focus();
+  }, [open, step]);
 
   const steps = [
     { icon: <PlusIcon size={24} />, title: s.quickCapture, line: s.onboardingCapture },
@@ -32,11 +39,19 @@ export function Onboarding() {
     setStep(0);
   };
 
+  // Esc / overlay dismisses without persisting: the intro was not
+  // finished or skipped, so it may greet the next visit. Only
+  // Skip / Start record completion.
+  const dismiss = () => {
+    setOpen(false);
+    setStep(0);
+  };
+
   return (
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
-        if (!next) finish();
+        if (!next) dismiss();
       }}
     >
       <Dialog.Portal>
@@ -55,6 +70,7 @@ export function Onboarding() {
               {s.onboardingSkip}
             </button>
             <button
+              ref={nextRef}
               type="button"
               className={styles.next}
               onClick={() => (step < steps.length - 1 ? setStep(step + 1) : finish())}

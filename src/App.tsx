@@ -452,7 +452,7 @@ export default function App() {
       if (hit('settings')) {
         e.preventDefault();
         if (ui.route.kind === 'settings') closeSettings();
-        else openSettings('data');
+        else openSettings();
         return;
       }
       if (hit('newToday')) {
@@ -521,12 +521,21 @@ export default function App() {
         <div className={styles.main}>
           {(status === 'unavailable' || status === 'readonly') && (
             <div className={styles.banner} role="alert">
-              <span>
-                {quotaWarning
-                  ? s.storageQuota
-                  : status === 'readonly'
-                    ? s.storageReadOnly
-                    : s.storageUnavailable}
+              <span className={styles.bannerText}>
+                <b>
+                  {quotaWarning
+                    ? s.storageQuota
+                    : status === 'readonly'
+                      ? s.storageReadOnly
+                      : s.storageUnavailable}
+                </b>
+                <span>
+                  {quotaWarning
+                    ? s.storageGuidanceQuota
+                    : status === 'readonly'
+                      ? s.storageGuidanceReadOnly
+                      : s.storageGuidanceUnavailable}
+                </span>
               </span>
               <span className={styles.bannerActions}>
                 {quotaWarning && (
@@ -644,7 +653,7 @@ export default function App() {
             type="button"
             className={`${styles.bbItem} ${route.kind === 'settings' ? styles.active : ''}`}
             aria-current={route.kind === 'settings' ? 'page' : undefined}
-            onClick={() => openSettings('data')}
+            onClick={() => openSettings()}
           >
             <SlidersIcon />
             {s.settingsShort}

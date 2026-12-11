@@ -48,6 +48,7 @@ interface UiState {
   captureSheetOpen: boolean;
   projectSheetOpen: boolean;
   returnRoute: Route;
+  lastSettingsTab: SettingsTab;
   captureRequest: CaptureRequest | null;
   navigate: (route: NavigateTarget) => void;
   openSettings: (tab?: SettingsTab) => void;
@@ -90,6 +91,7 @@ export const useUiStore = create<UiState>((set) => ({
   captureSheetOpen: false,
   projectSheetOpen: false,
   returnRoute: { kind: 'today' },
+  lastSettingsTab: 'appearance',
   helpAnchor: null,
   captureRequest: null,
   navigate: (target) =>
@@ -119,14 +121,23 @@ export const useUiStore = create<UiState>((set) => ({
           target.kind === 'settings' && st.route.kind !== 'settings'
             ? st.route
             : st.returnRoute,
+        lastSettingsTab:
+          target.kind === 'settings' ? target.tab : st.lastSettingsTab,
       };
     }),
-  openSettings: (tab = 'data') =>
-    set((st) => ({
-      route: { kind: 'settings', tab },
-      returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
-      helpAnchor: null,
-    })),
+  // No tab named: reopen where the user left off (general first
+  // time), never dump them in Data. Explicit tabs (backup nag,
+  // storage banner) still land exactly where named.
+  openSettings: (tab) =>
+    set((st) => {
+      const next = tab ?? st.lastSettingsTab;
+      return {
+        route: { kind: 'settings', tab: next } as Route,
+        lastSettingsTab: next,
+        returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
+        helpAnchor: null,
+      };
+    }),
   openHelp: (anchor) =>
     set((st) => ({
       route: { kind: 'settings', tab: 'help' } as Route,

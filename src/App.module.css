@@ -221,3 +221,13 @@
 .bbItem:active svg {
   transform: scale(0.9);
 }
+
+.bannerText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bannerText span {
+  font-weight: 480;
+  color: var(--ink2);
+}

@@ -7,7 +7,7 @@ import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import type { Task } from '../domain/types';
 import { TaskRow } from './TaskRow';
-import { AddToTodayIcon, XIcon } from './icons';
+import { AddToTodayIcon } from './icons';
 import sheet from './Sheet.module.css';
 import styles from './ChooseTasks.module.css';
 
@@ -54,16 +54,11 @@ export function ChooseTasks() {
               <h2>{s.chooseTasks}</h2>
             </Dialog.Title>
             <span className={styles.count}>
-              {formatTaskCount(language, plannedCount)}
+              {s.choosePlanned.replace('{count}', formatTaskCount(language, plannedCount))}
               {isTodayFull(tasks, todayKey) && (
                 <span className={styles.fullHint}> · {s.todayFullHint}</span>
               )}
             </span>
-            <Dialog.Close asChild>
-              <button type="button" className={sheet.closeBtn} aria-label={s.close}>
-                <XIcon />
-              </button>
-            </Dialog.Close>
           </div>
           <div className={sheet.body}>
             {carryover.length > 0 && (
@@ -85,6 +80,7 @@ export function ChooseTasks() {
                 ))}
               </section>
             )}
+            {candidates.length > 0 && (
             <section aria-label={s.candidates}>
               <div className={styles.secHead}>
                 {s.candidates}
@@ -116,10 +112,11 @@ export function ChooseTasks() {
                   {s.showMore} · {formatNumber(language, candidates.length - shown)}
                 </button>
               )}
-              {candidates.length === 0 && carryover.length === 0 && (
-                <p className={styles.empty}>{s.noMatches}</p>
-              )}
             </section>
+            )}
+            {candidates.length === 0 && carryover.length === 0 && (
+              <p className={styles.empty}>{s.chooseEmpty}</p>
+            )}
           </div>
           <div className={sheet.foot}>
             <button

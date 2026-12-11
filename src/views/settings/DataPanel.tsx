@@ -92,7 +92,8 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       />
     </div>
 
-    <h2 className={styles.sectionTitle}>{s.storage}</h2>
+    <details className={styles.fold}>
+      <summary>{s.storage}</summary>
     <div className={styles.group}>
       <div className={styles.row}>
         <span>{s.storageUsage}</span>
@@ -122,6 +123,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
         )}
       </div>
     </div>
+    </details>
 
     <h2 className={styles.sectionTitle}>
       {s.cleanup}

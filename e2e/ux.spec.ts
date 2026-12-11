@@ -73,3 +73,73 @@ test.describe('UX chunk', () => {
     expect(toastBox!.y).toBeLessThan(sheetBox!.y + sheetBox!.height / 2);
   });
 });
+
+test.describe('UX chunk P2', () => {
+  test('onboarding: Next autofocused, Esc does not persist', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.removeItem('onboarding-done'));
+    await page.reload();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/在今天写下就上桌面/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '下一步' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('onboarding-done'))).toBeNull();
+    await page.reload();
+    await expect(page.getByRole('dialog').getByText(/在今天写下就上桌面/)).toBeVisible();
+    await page.getByRole('button', { name: '跳过' }).click();
+    expect(await page.evaluate(() => localStorage.getItem('onboarding-done'))).toBe('1');
+  });
+
+  test('choose sheet: empty copy, planned count label, single close', async ({ page }) => {
+    await gotoApp(page);
+    await page.getByRole('button', { name: /为今天挑选/ }).click();
+    const sheet = page.getByRole('dialog', { name: '为今天挑选' });
+    await expect(sheet.getByText('任务库里没有可挑选的了')).toBeVisible();
+    await expect(sheet.getByText(/0 件已加入今天/)).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '关闭' })).toHaveCount(0);
+    await sheet.getByRole('button', { name: '完成', exact: true }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('settings opens general, then last tab; storage folded', async ({ page }) => {
+    await gotoApp(page);
+    await page.keyboard.press('Control+,');
+    await expect(page.getByRole('tab', { name: '通用' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: '数据' }).click();
+    await expect(page.getByText('已用空间')).toBeHidden();
+    await page.locator('summary:visible', { hasText: '存储' }).click();
+    await expect(page.getByText('已用空间')).toBeVisible();
+    await page.keyboard.press('Control+,');
+    await page.keyboard.press('Control+,');
+    await expect(page.getByRole('tab', { name: '数据' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('all done: brief says so and completed collapse', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '收尾任务E2E');
+    await taskRow(page, '收尾任务E2E')
+      .getByRole('checkbox', { name: '标记为已完成: 收尾任务E2E' })
+      .click();
+    await expect(main(page).getByText('今天的都完成了，其余放下')).toBeVisible();
+    await expect(taskRow(page, '收尾任务E2E')).toBeHidden();
+    await page.locator('summary:visible', { hasText: '已完成' }).click();
+    await expect(taskRow(page, '收尾任务E2E')).toBeVisible();
+  });
+
+  test('calendar hides sort/select and shows empty line', async ({ page }) => {
+    await gotoApp(page);
+    await goLibrary(page);
+    await page.getByRole('tab', { name: /日历/ }).click();
+    await expect(page.getByText('本月没有任务')).toBeVisible();
+    await expect(main(page).getByRole('button', { name: /智能排序/ })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: '选择', exact: true })).toHaveCount(0);
+  });
+
+  test('next-up task is not duplicated as a row', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '今天 23:59 下一个E2E');
+    await expect(main(page).getByRole('region', { name: '今日下一个截止' })).toContainText('下一个E2E');
+    await expect(taskRow(page, '下一个E2E')).toHaveCount(0);
+  });
+});

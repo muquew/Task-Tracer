@@ -124,12 +124,13 @@ export function Sidebar() {
           type="button"
           className={`${styles.footItem} ${route.kind === 'settings' ? styles.footActive : ''}`}
           aria-current={route.kind === 'settings' ? 'page' : undefined}
-          title={`${s.settingsData} (${shortcutLabel('settings')})`}
-          onClick={() => openSettings('data')}
+          title={`${s.settingsShort} (${shortcutLabel('settings')})`}
+          onClick={() => openSettings()}
         >
           <SlidersIcon />
-          {s.settingsData}
+          {s.settingsShort}
         </button>
+        {freshness.due && tasks.length > 0 && (
         <button
           type="button"
           className={styles.backup}
@@ -141,6 +142,7 @@ export function Sidebar() {
           />
           {backupLabel}
         </button>
+        )}
       </div>
     </aside>
   );

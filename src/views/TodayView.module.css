@@ -318,3 +318,43 @@ h1.title {
 .nextFocusBtn:active:not(:disabled) {
   transform: scale(0.96);
 }
+
+.nextCheck {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.6px solid var(--accent);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  flex: none;
+  padding: 0;
+}
+.nextCheck svg { width: 12px; height: 12px; stroke-width: 3; }
+.nextCheck:hover:not(:disabled) { color: var(--accent); }
+.nextUpTitle {
+  font-size: 19px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 0;
+}
+.completedFold { margin-top: 28px; }
+.completedFold > summary {
+  cursor: pointer;
+  color: var(--ink2);
+  font-weight: 560;
+  font-size: var(--text-md);
+  list-style: none;
+  padding: 8px 0;
+}
+.completedFold > summary::-webkit-details-marker { display: none; }
+.completedFold > summary::after {
+  content: '›';
+  display: inline-block;
+  margin-left: 6px;
+  transition: transform 0.15s ease;
+}
+.completedFold[open] > summary::after { transform: rotate(90deg); }
