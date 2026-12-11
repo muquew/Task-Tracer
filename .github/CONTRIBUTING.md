@@ -26,26 +26,13 @@ User guide: [docs/guide.md](../docs/guide.md) · Data contract: [docs/data-forma
 | `npm run test:a11y` | axe-core audit, serious/critical gate (Chromium) |
 | `npm run build:release` | Production build + portable ZIP with SHA-256 → `release/` (gitignored; ships as a GitHub Release asset, never committed) |
 
-Before handing work over: `npm run check` and `npm run build` green, plus a manual walkthrough (zh + en, keyboard, narrow viewport). A green test run does not replace looking at the UI.
+Hand over only with `npm run check` + `npm run build` green and a manual walkthrough (zh + en, keyboard, narrow viewport).
 
 ## Architecture
 
-Static PWA: the build output is plain files, there is no server. Data lives in IndexedDB and is byte-compatible with 5.3.0 (same database, same backup format) — the rewrite changed the UI and code structure, not the data.
+Static PWA, no server. Data in IndexedDB, byte-compatible with 5.3.0 (same database, same backup format).
 
-```mermaid
-flowchart LR
-    subgraph UI["Views & components"]
-        Today[Today] --- Library[Library / Calendar] --- Project[Project pages]
-        Palette[Command palette] --- Editor[Editor] --- Settings[Settings]
-    end
-    UI --> Store["Zustand stores<br/>tasks · ui · theme · toast"]
-    Store --> Domain["domain/<br/>capture & search grammar · dates · recurrence · reminders"]
-    Store --> Data["data/<br/>IndexedDB repository · backup 2.4 · saved views"]
-    Data --> IDB[("IndexedDB<br/>TaskTrackerDB v2")]
-    SW["Service worker<br/>precache · offline shell · update prompt"] -.-> UI
-```
-
-Stack: React 19 + TypeScript, Vite 7, Zustand 5, Motion 12 (`reducedMotion="user"`), Radix Dialog/DropdownMenu for focus/aria, CSS Modules over design tokens (`src/styles/tokens.css`, no CSS framework), native IndexedDB, Vitest + Playwright, Vercel static hosting. Runtime dependencies are only react / react-dom / zustand / motion / Radix. Geist is self-hosted in `public/fonts/`; the app makes no third-party requests.
+Stack: React 19 + TypeScript, Vite 7, Zustand 5, Motion 12, Radix Dialog/DropdownMenu, CSS Modules over tokens (`src/styles/tokens.css`), native IndexedDB, Vitest + Playwright, Vercel static hosting. Geist self-hosted in `public/fonts/`; no third-party requests.
 
 ### Source ownership
 
@@ -59,15 +46,15 @@ Dependency direction: `views/components → store → data/domain`.
 - `src/styles/tokens.css` — all design tokens. Component CSS Modules reference tokens only; no hard-coded colors.
 - `public/` — manifest, icons, fonts, install screenshots, robots/sitemap, service-worker template. No release ZIPs: those are GitHub Release assets.
 
-Information architecture is settled: Today (plan + brief) / Library (list + calendar) / project pages / command palette / settings. Do not restore the removed Projects overview, standalone Review, or Timeline screens.
+IA is settled: Today / Library / project pages / command palette / settings. Do not restore Projects overview, standalone Review, or Timeline.
 
 ### PWA, offline, reminders
 
-`public/manifest.json` declares standalone install, icons, screenshots, the `?capture=1` shortcut, and the share target. The service worker source is `public/sw.js`; `scripts/build-sw.mjs` scans `dist/` at build time and writes the precache manifest + version hash into `dist/sw.js`: atomic precache, navigation fallback to the shell, `CLIENT_VERSION` handshake, `SKIP_WAITING` only after user confirmation (refused while a draft/capture is unsaved), `notificationclick` focuses a window and posts `task-tracer:notification-click`. Registration and update/install prompts live in `src/pwa/`. CSP is in `vercel.json` (`script-src 'self'`, no inline scripts; the pre-paint theme script is `public/theme-init.js`).
+`public/manifest.json`: standalone install, icons, screenshots, `?capture=1` shortcut, share target. SW source `public/sw.js`; `scripts/build-sw.mjs` writes precache manifest + version hash into `dist/sw.js` (atomic precache, shell fallback, `CLIENT_VERSION` handshake, `SKIP_WAITING` only after user confirmation, refused with unsaved draft). Prompts in `src/pwa/`. CSP in `vercel.json` (`script-src 'self'`; pre-paint theme script `public/theme-init.js`).
 
-Honest reminder limit: a local-only app has no reliable background alarm. The engine (`src/domain/reminders.ts`) schedules while the app runs and dedupes through a conditional repository write before delivery; reminders due while the app is fully closed are not guaranteed (first reminders have a 30-minute missed window; snoozed ones always fire).
+Reminders: engine (`src/domain/reminders.ts`) schedules while the app runs, dedupes via conditional write; due while fully closed = not guaranteed (first reminders: 30-minute missed window; snoozed always fire).
 
-Self-hosting: serve the production build from a dedicated HTTPS origin and keep the security headers in `vercel.json` (or equivalents). Service worker, manifest, icons, and fonts must stay together; a different origin or port is a new workspace (move data via JSON backup).
+Self-hosting: dedicated HTTPS origin, keep `vercel.json` headers (or equivalents); SW/manifest/icons/fonts stay together; different origin/port = new workspace.
 
 ## Data-compatibility red lines
 
@@ -79,18 +66,18 @@ Self-hosting: serve the production build from a dedicated HTTPS origin and keep 
 - Weaken the write contract: one transaction over both stores, `expectedRevision` gate, revision +1 per committed write, zero writes on conflict or invalid input, recovery checkpoint rules (≤10 points, ≥5 min interval, forced before destructive ops).
 - Change date semantics: local due date/time + stored time zone, DST gap/overlap handling, recurrence advancing from the previous saved local date/time.
 
-The synthetic 5.3.0 fixtures in `src/data/fixtures/` (rich 15-task, plain 8-task, saved views; generated from the legacy app, no real user data) must keep importing with zero-difference round-trip — `npm run test:roundtrip`, part of `check` and CI. Never edit a fixture to make a failing round-trip pass; a diff means the data layer broke compatibility. Use disposable browser profiles and synthetic data for import/recovery testing; never commit a real personal backup. In dev, the empty Today page offers a one-click synthetic-data import from the same fixtures.
+Fixtures in `src/data/fixtures/` (synthetic, from the legacy app) must round-trip zero-difference (`npm run test:roundtrip`, in `check` + CI). Never edit a fixture to pass; a diff = broken compatibility. Disposable profiles + synthetic data only; never commit a real backup.
 
 ## Testing
 
-- **Unit (Vitest):** domain pure logic (grammar, dates/DST, recurrence, reminders, filtering, backup freshness) and the data layer (backup codec round-trip, normalize, repository transactions/revision/recovery points).
-- **Behavior e2e (Playwright):** `e2e/` runs the production build (`vite preview` on port 4179, built into `e2e/dist`) with semantic locators (role/label/placeholder), zh-CN / Asia/Tokyo pinned, fresh browser context per test. Covers capture grammar, complete/repeat/undo, today planning, search/batch, editor draft recovery, fixture import/export round-trip, saved views, theme/language, offline persistence. `npx playwright show-report` after a failure.
-- **Accessibility:** `npm run test:a11y` gates serious/critical axe violations across Today/Library/Settings/Editor/Palette (zh light+dark, en sample, mobile); it runs in CI and does not replace the walkthrough.
+- **Unit (Vitest):** domain logic + data layer (codec round-trip, normalize, repository transactions/revision/recovery).
+- **E2E (Playwright):** production build (`vite preview` :4179, `e2e/dist`), semantic locators, zh-CN / Asia/Tokyo pinned, fresh context per test.
+- **A11y:** `npm run test:a11y` gates serious/critical axe violations (Today/Library/Settings/Editor/Palette, zh light+dark, en, mobile), in CI.
 - CI (`.github/workflows/checks.yml`) runs typecheck, lint, unit tests, round-trip, build, e2e, and the axe audit on push/PR.
 
 ## i18n rule
 
-Every user-visible string exists in both the `zh` and `en` tables in `src/i18n/ui.ts` in the same change — including aria labels, placeholders, toasts, backup-file version notes, and default names for imported tasks. Switching language must re-render fully and must never rewrite task/project/tag text. Review changed flows in both languages.
+Every user-visible string lands in both `zh` and `en` tables (`src/i18n/ui.ts`) in the same change, aria/placeholder/toast/backup notes included. Language switch re-renders fully, never rewrites task/project/tag text.
 
 ## Accessibility
 
@@ -103,19 +90,19 @@ Every user-visible string exists in both the `zh` and `en` tables in `src/i18n/u
 
 ## Design baseline
 
-Visual baseline is the approved v3 mockup: Apple direction, warm paper background, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass materials, fine grain. Tokens live in `src/styles/tokens.css`; dark theme overrides the same variables. Screenshots in `docs/assets/` are the reference for Today / Library / Calendar / Editor / Palette / Focus / Settings / mobile in light and dark. UI changes that drift from this baseline need Jason's sign-off, not just a passing build. Regenerate the affected screenshot after a visible change: production build, English UI, synthetic data, desktop 1440×900 / mobile 390×844, WebP quality ~80, single image <100 KB (hero <500 KB).
+Baseline v3: Apple direction, warm paper, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass, fine grain. Tokens in `src/styles/tokens.css`. `docs/assets/` screenshots are the reference; drift needs Jason's sign-off. Regenerate affected screenshots after visible changes (production build, en UI, synthetic data, 1440×900 / 390×844, WebP ~80, <100 KB, hero <500 KB).
 
-Local-first is the product: no accounts, no server calls with user data, no analytics, no third-party requests. A feature that needs a backend needs a different product.
+No accounts, no server calls with user data, no analytics, no third-party requests.
 
 ## Security
 
-Threat model: no account, no server, no sync — task data lives in IndexedDB in the user's browser profile, scoped to the app origin, never transmitted. Fonts and assets are self-hosted; the app makes no third-party requests.
+No account/server/sync; data in IndexedDB, origin-scoped, never transmitted. Assets self-hosted, no third-party requests.
 
 - **In scope:** XSS/HTML injection through task text, imported backups, `?add=` capture parameters, or share-target input; a crafted backup/saved-views file corrupting existing data on import; service-worker/cache poisoning; clickjacking; dependency vulnerabilities in the shipped bundle; anything exfiltrating local data.
 - **Defenses:** strict CSP (`script-src 'self'`, no inline scripts — `vercel.json`), `frame-ancestors 'none'` and related headers, import preview with checksum verification before any write, transactional writes with optimistic-concurrency checks, recovery checkpoints before destructive operations, undo for import/restore/delete.
 - **Out of scope:** an attacker with the unlocked device/browser profile; browser/OS vulnerabilities; data loss from clearing site data (mitigated by exported backups). The backup checksum (FNV-1a) is an integrity check, not a signature. Backups are plain JSON — anyone holding the file can read it.
 
-Report vulnerabilities privately via the repository's **Security → Report a vulnerability** when available; otherwise open an issue requesting a private channel **without** disclosing the vulnerability. Include affected version, browser/OS, impact, and a minimal reproduction with synthetic tasks. Never publish personal backups, saved views, drafts, credentials, or unredacted diagnostics. Ordinary bugs go to [Issues](https://github.com/muquew/Task-Tracer/issues/new/choose).
+Report privately via **Security → Report a vulnerability**; if unavailable, open an issue requesting a private channel without disclosing details. Include version, browser/OS, impact, minimal synthetic reproduction. Never publish personal backups/credentials/unredacted diagnostics.
 
 ## Release flow
 
