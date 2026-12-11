@@ -9,6 +9,7 @@
   },
   "include": [
     "e2e",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.a11y.config.ts"
   ]
 }

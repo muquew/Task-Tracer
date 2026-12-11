@@ -38,6 +38,7 @@
     "build:zip": "node scripts/build-zip.mjs",
     "build:release": "npm run build && node scripts/build-zip.mjs",
     "test:e2e": "playwright test",
+    "test:a11y": "playwright test --config playwright.a11y.config.ts",
     "test:roundtrip": "node scripts/verify-roundtrip.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run test:roundtrip"
   },

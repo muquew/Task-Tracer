@@ -68,6 +68,10 @@ jobs:
       # playwright.config.ts builds the app and serves dist via vite preview.
       - name: Run E2E behavior tests
         run: npm run test:e2e
+      # Axe audit (serious/critical gate) reuses this job's Chromium;
+      # its webServer rebuilds e2e/dist, ~15s.
+      - name: Run axe accessibility audit
+        run: npm run test:a11y
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

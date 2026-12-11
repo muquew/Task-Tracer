@@ -15,6 +15,9 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
+  // The axe audit has its own config/script (playwright.a11y.config.ts,
+  // npm run test:a11y) so the behavior suite stays fast.
+  testIgnore: '**/a11y.spec.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   // No retries locally (a flake must be seen); one retry in CI only.

@@ -8,6 +8,7 @@ create their own data through the UI with semantic locators
 
 ```bash
 npm run test:e2e            # full suite (chromium)
+npm run test:a11y           # axe audit only (a11y.spec.ts, serious/critical gate)
 npx playwright test e2e/library.spec.ts
 npx playwright show-report  # after a failure
 ```

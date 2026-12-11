@@ -20,6 +20,7 @@ npm run dev
 | `npm run lint` | ESLint over the repo |
 | `npm run test:roundtrip` | 5.3.0 fixtures import → store → export, zero field differences |
 | `npm run check` | typecheck + lint + unit tests + round-trip proof |
+| `npm run test:a11y` | axe-core audit, serious/critical gate (needs Chromium, like e2e) |
 
 `npm run test:e2e` 运行 Playwright 行为套件。
 
@@ -60,6 +61,7 @@ Every user-visible string exists in both the `zh` and `en` tables in `src/i18n/u
 - One toast live region; the action button sits outside it.
 - Respect `prefers-reduced-motion` (MotionConfig + CSS) and forced-colors.
 - Check narrow viewports (mobile bottom bar, editor sheet) and 44px touch targets for row actions.
+- `npm run test:a11y` gates serious/critical axe violations across Today/Library/Settings/Editor/Palette (zh light+dark, en sample, mobile Today); it runs in CI and does not replace the walkthrough above.
 - Copy discipline: no business-rule platitudes in the UI. Rules are expressed through control constraints, field validation, confirmations, and failure feedback — not standing explanatory text. See AGENTS.md.
 
 ## Design baseline
