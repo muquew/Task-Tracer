@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 
 /**
  * Layer boundaries (.github/CONTRIBUTING.md 架构与分层）, enforced cheaply:
@@ -64,6 +65,16 @@ export default tseslint.config(
       '@typescript-eslint/prefer-promise-reject-errors': 'off',
       '@typescript-eslint/unbound-method': 'off',
     },
+  },
+  {
+    // Static JSX accessibility checks (recommended set). The axe
+    // E2E suite (e2e/a11y.spec.ts, npm run test:a11y) stays the
+    // runtime gate; this catches what axe cannot see in unrendered
+    // branches. Deliberate patterns (combobox activedescendant,
+    // roving-tabindex containers, autofocus in user-invoked
+    // dialogs/inline edits) carry per-line disables with reasons.
+    files: ['src/**/*.tsx'],
+    ...jsxA11y.flatConfigs.recommended,
   },
   {
     files: ['src/**/*.{ts,tsx}'],

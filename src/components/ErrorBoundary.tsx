@@ -59,6 +59,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               className={styles.primary}
+              /* eslint-disable-next-line jsx-a11y/no-autofocus -- recovery action in a user-facing error dialog */
               autoFocus
               onClick={() => window.location.reload()}
             >

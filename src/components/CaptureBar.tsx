@@ -174,6 +174,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
           data-capture-input
           value={value}
           maxLength={300}
+          /* eslint-disable-next-line jsx-a11y/no-autofocus -- opt-in prop; only set when the user invoked capture */
           autoFocus={autoFocus}
           disabled={status !== 'ready' && !value}
           readOnly={status !== 'ready' && Boolean(value)}

@@ -696,6 +696,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                         value={renamingView.name}
                         maxLength={48}
                         aria-label={s.renameView}
+                        /* eslint-disable-next-line jsx-a11y/no-autofocus -- inline edit invoked by the user */
                         autoFocus
                         onChange={(e) =>
                           setRenamingView({ id: view.id, name: e.target.value })

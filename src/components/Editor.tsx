@@ -842,6 +842,7 @@ export function Editor() {
                   <button
                     type="button"
                     className={sheet.btn}
+                    /* eslint-disable-next-line jsx-a11y/no-autofocus -- editor opened by the user; title field is the point */
                     autoFocus
                     onClick={() => setConfirmDiscard(false)}
                   >

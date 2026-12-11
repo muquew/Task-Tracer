@@ -206,6 +206,7 @@ export function Sidebar() {
               </Dialog.Close>
             </div>
             <div className={sheet.foot}>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog */}
               <button type="button" className={sheet.btn} autoFocus onClick={() => setDeletingView(null)}>
                 {s.cancel}
               </button>

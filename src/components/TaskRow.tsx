@@ -364,6 +364,7 @@ export function TaskRow({
               <button
                 type="button"
                 className={sheet.btn}
+                /* eslint-disable-next-line jsx-a11y/no-autofocus -- inline rename invoked by the user */
                 autoFocus
                 onClick={() => setConfirmDelete(false)}
               >
