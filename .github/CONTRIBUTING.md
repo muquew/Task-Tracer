@@ -1,6 +1,6 @@
 # Contributing
 
-Task Tracer 6.1.0：React 19 + Vite + TypeScript PWA。需要 Node.js 22+。
+Task Tracer 6.1.0：React 19 + Vite + TypeScript PWA。需要 Node.js ^20.19.0 或 >=22.12.0（Vite 7 的 engines；CI 用 22）。
 
 数据契约见 [docs/data-format.md](../docs/data-format.md)，版本记录见 [docs/changelog.md](../docs/changelog.md)。
 
@@ -18,11 +18,13 @@ npm run dev
 | `npm run dev` | Vite 开发服务器 |
 | `npm run build` | 类型检查 + Vite 构建 + Service Worker 生成到 `dist/` |
 | `npm run preview` | 本地预览生产构建 |
-| `npm run check` | 类型、lint、单元测试、5.3.0 备份往返证明 |
+| `npm run check` | 类型（src/e2e/scripts）、lint（含 scripts/ 与 type-checked 规则）、单元测试、5.3.0 备份往返证明 |
+| `npm run test:coverage` | 单元测试 + 覆盖率门禁（阈值在 vite.config.ts，略低于实测） |
 | `npm run test:e2e` | Playwright 行为套件：Chromium / Firefox / WebKit / mobile |
 | `npm run test:a11y` | axe 无障碍审计，serious/critical 为门禁 |
 | `npm run build:icons` | 由单一 SVG 源生成 favicon 与 PWA 图标 |
 | `npm run build:social` | 生成 GitHub social preview（logo + 名称 + 一句话） |
+| `npm run frame:screenshots` | 给 README 截图烘焙圆角/描边与浮动留白（docs/assets/） |
 | `npm run build:release` | 生产构建 + 便携 ZIP 与 SHA-256 到 `release/` |
 | `npm run version:sync` | 以 `package.json` 为准同步全部版本引用并校验 |
 | `npm run release:prepare -- x.y.z` | 升版、同步版本、生成 changelog 段并跑 `check` |
@@ -55,8 +57,9 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 
 - 单元测试覆盖 domain 与 data：编解码往返、normalize、repository 事务/revision/恢复点。
 - E2E 使用生产构建与语义定位器，固定 zh-CN / Asia/Tokyo，每例新上下文。
-- a11y 门禁拦截 serious/critical axe 问题，覆盖主要界面、中英、明暗与移动端。
-- CI 在 push/PR 时运行版本一致性、类型、lint、单元、往返、构建、E2E 与 a11y。
+- a11y 门禁拦截 serious/critical axe 问题，覆盖主要界面、中英、明暗与移动端。未引入 eslint-plugin-jsx-a11y（不在依赖中）：静态 JSX 检查与 axe 实测重叠，门禁以 axe 套件为准。
+- 覆盖率门禁：`npm run test:coverage`，阈值（lines/statements 80、branches 85、functions 84）设在 vite.config.ts，略低于 2026-12-11 实测（80.68/85.96/84.64），只升不降。
+- CI 在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；Dependabot 每周提 npm 与 GitHub Actions 更新 PR（不自动合并）。
 - `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不得改夹具来迁就失败。只用一次性 profile 与合成数据，真实个人备份不得进仓库。
 
 ## 工作方式

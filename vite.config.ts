@@ -36,6 +36,11 @@ export default defineConfig({
       include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', 'src/data/types.ts', 'src/store/task-types.ts'],
       reporter: ['text', 'json-summary'],
+      // Gate, set just below the measured level (2026-12-11:
+      // lines/statements 80.68, branches 85.96, functions 84.64) so
+      // coverage cannot silently slide; raise as it improves.
+      // Enforced by `npm run test:coverage` in checks.yml.
+      thresholds: { lines: 80, statements: 80, branches: 85, functions: 84 },
     },
   },
 });

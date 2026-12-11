@@ -9,6 +9,7 @@
  * Defaults to the README set in docs/assets/. Run once per
  * regeneration; --pad applies padding only (already-framed assets).
  */
+/* global document, Image -- used inside page.evaluate (browser context) */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

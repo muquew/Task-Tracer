@@ -8,6 +8,7 @@
  *
  * Output: docs/assets/social-preview.png (upload in repo Settings).
  */
+/* global document -- used inside page.evaluate (browser context) */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

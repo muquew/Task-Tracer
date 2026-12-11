@@ -34,6 +34,7 @@ async function render(html, width, height, { transparent = true } = {}) {
 }
 const img = (src, size) => `<img src="${src}" width="${size}" height="${size}">`;
 
+/** @type {[string, string, number][]} */
 const jobs = [
   ['favicon-16x16.png', img(uri(svg), 16), 16],
   ['favicon-32x32.png', img(uri(svg), 32), 32],
