@@ -3,13 +3,14 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { useTaskStore } from '../store/tasks';
 import { projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { useLanguageStore, useStrings } from '../i18n/ui';
 import { CheckIcon, ClockIcon, XIcon } from './icons';
 import styles from './FocusView.module.css';
 
 /** Single-task calm screen: complete, postpone, or leave. No timer. */
 export function FocusView() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const focusTaskId = useUiStore((st) => st.focusTaskId);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
   const tasks = useTaskStore((st) => st.tasks);
@@ -67,6 +68,29 @@ export function FocusView() {
               )}
             </div>
             <h2 className={styles.title}>{task.name}</h2>
+            {(task.dueLocalDate || task.tags.length > 0 || task.subtasks.length > 0) && (
+              <div className={styles.meta}>
+                {task.dueLocalDate && (
+                  <span>
+                    {new Date(`${task.dueLocalDate}T00:00:00`).toLocaleDateString(language, {
+                      month: 'long',
+                      day: 'numeric',
+                      weekday: 'short',
+                    })}
+                    {task.dueLocalTime ? ` ${task.dueLocalTime}` : ''}
+                  </span>
+                )}
+                {task.tags.map((tag) => (
+                  <span key={tag}>#{tag}</span>
+                ))}
+                {task.subtasks.length > 0 && (
+                  <span>
+                    {s.subtasks} {task.subtasks.filter((sub) => sub.completed).length}/
+                    {task.subtasks.length}
+                  </span>
+                )}
+              </div>
+            )}
             {task.description && <p className={styles.desc}>{task.description}</p>}
             {task.subtasks.length > 0 && (
               <ul className={styles.subs}>

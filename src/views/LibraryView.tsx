@@ -266,34 +266,33 @@ export function LibraryView() {
             <span className={styles.chipCount}>{counts[f.value]}</span>
           </button>
         ))}
-        <span className={styles.chipSep} />
-        <button
-          type="button"
-          aria-pressed={library.projectFilter.kind === 'all'}
-          className={`${styles.chip} ${library.projectFilter.kind === 'all' ? styles.chipOn : ''}`}
-          onClick={() => setLibrary({ projectFilter: { kind: 'all' } })}
-        >
-          {s.filterAll}
-        </button>
-        {projects.slice(0, 5).map((p) => (
-          <button
-            key={p.name}
-            type="button"
-            aria-pressed={
-              library.projectFilter.kind === 'project' && library.projectFilter.name === p.name
-            }
-            className={`${styles.chip} ${
-              library.projectFilter.kind === 'project' && library.projectFilter.name === p.name
-                ? styles.chipOn
-                : ''
-            }`}
-            onClick={() => setLibrary({ projectFilter: { kind: 'project', name: p.name } })}
-          >
-            <i className={styles.pdot} style={{ background: projectColor(p.name) }} />
-            {p.name}
-          </button>
-        ))}
         <span className={styles.spacer} />
+        <SelectField
+          label={s.projects}
+          variant="pill"
+          value={
+            library.projectFilter.kind === 'all'
+              ? 'all:'
+              : library.projectFilter.kind === 'unassigned'
+                ? 'none:'
+                : `project:${library.projectFilter.name}`
+          }
+          options={[
+            { value: 'all:', label: s.allProjects },
+            { value: 'none:', label: s.unassigned },
+            ...projects.map((p) => ({ value: `project:${p.name}`, label: p.name })),
+          ]}
+          onChange={(next) =>
+            setLibrary({
+              projectFilter:
+                next === 'all:'
+                  ? { kind: 'all' }
+                  : next === 'none:'
+                    ? { kind: 'unassigned' }
+                    : { kind: 'project', name: next.slice('project:'.length) },
+            })
+          }
+        />
         <SelectField
           label={s.sortSmart}
           variant="pill"

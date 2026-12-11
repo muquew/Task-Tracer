@@ -1,7 +1,7 @@
 .host {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 120;
   pointer-events: none;
@@ -56,6 +56,11 @@
 }
 @media (max-width: 760px) {
   .host {
-    bottom: 92px;
+    /* Above the mobile bottom bar (64px + safe area), never on it. */
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .toast {
+    white-space: normal;
+    text-align: center;
   }
 }

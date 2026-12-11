@@ -109,7 +109,10 @@ export default function App() {
     });
   }, [status]);
 
-  // Cross-tab / background refresh.
+  // Cross-tab / background refresh. A write in one tab broadcasts
+  // instantly (BroadcastChannel, with a localStorage ping as the
+  // fallback for engines without it); focus/visibility/interval
+  // remain as safety nets.
   useEffect(() => {
     const refresh = () => void useTaskStore.getState().refreshFromStorage();
     const onVisibility = () => {
@@ -118,10 +121,46 @@ export default function App() {
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', onVisibility);
     const timer = window.setInterval(refresh, 30_000);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel('task-tracer-data');
+      channel.onmessage = () => refresh();
+    } catch {
+      channel = null;
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'task-tracer-data-ping') refresh();
+    };
+    window.addEventListener('storage', onStorage);
+    // Announce our own writes: revision or saved-views identity moves.
+    let lastRevision = useTaskStore.getState().revision;
+    let lastViews = useTaskStore.getState().savedViews;
+    const unsubscribe = useTaskStore.subscribe((state) => {
+      if (state.revision === lastRevision && state.savedViews === lastViews) return;
+      lastRevision = state.revision;
+      lastViews = state.savedViews;
+      try {
+        channel?.postMessage({ revision: state.revision });
+      } catch {
+        /* channel closed */
+      }
+      try {
+        localStorage.setItem(
+          'task-tracer-data-ping',
+          `${state.revision}:${Date.now()}`,
+        );
+      } catch {
+        /* storage unavailable */
+      }
+    });
     return () => {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(timer);
+      window.removeEventListener('storage', onStorage);
+      unsubscribe();
+      channel?.close();
     };
   }, []);
 

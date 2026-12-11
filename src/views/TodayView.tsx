@@ -33,6 +33,7 @@ export function TodayView() {
   const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
   const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
+  const requestCapture = useUiStore((st) => st.requestCapture);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -136,6 +137,17 @@ export function TodayView() {
             </div>
             <b>{s.emptyToday}</b>
             {s.emptyTodayHint}
+            <div className={styles.exampleChips}>
+              {s.captureExamples.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  onClick={() => requestCapture({ value: example })}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
             {tasks.length === 0 && (
               <div>
                 <button

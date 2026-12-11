@@ -90,6 +90,27 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
     return parsed.time ? `${base} ${parsed.time}` : base;
   })();
 
+  // #tag completion: typing a trailing #partial offers existing tags.
+  const tagPartial = /(?:^|\s)#([^\s#]*)$/.exec(value);
+  const tagSuggestions = tagPartial
+    ? [...new Set(tasks.flatMap((task) => task.tags))]
+        .filter(
+          (tag) =>
+            !(parsed?.tags ?? []).some(
+              (chosen) => chosen.toLowerCase() === tag.toLowerCase(),
+            ) &&
+            tag.toLowerCase().includes((tagPartial[1] ?? '').toLowerCase()) &&
+            tag.toLowerCase() !== (tagPartial[1] ?? '').toLowerCase(),
+        )
+        .slice(0, 6)
+    : [];
+  const applyTagSuggestion = (tag: string) => {
+    setValue((current) =>
+      current.replace(/(^|\s)#[^\s#]*$/, `$1#${tag} `).slice(0, 300),
+    );
+    inputRef.current?.focus();
+  };
+
   const sharedDescription =
     shared && value === shared.title ? shared.description : undefined;
 
@@ -186,7 +207,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
         </span>
       </form>
       <AnimatePresence>
-        {(shelfOpen || hasMeta) && (
+        {(shelfOpen || hasMeta || tagSuggestions.length > 0) && (
           <motion.div
             id="capture-shelf"
             className={styles.preview}
@@ -209,6 +230,20 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
               <span key={tag} className={styles.chip}>
                 #{tag}
               </span>
+            ))}
+            {tagSuggestions.map((tag) => (
+              <button
+                key={`suggest-${tag}`}
+                type="button"
+                className={styles.tagSuggest}
+                aria-label={`${s.tagSuggestions}: #${tag}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  applyTagSuggestion(tag);
+                }}
+              >
+                #{tag}
+              </button>
             ))}
             {shelfOpen && (
               <button type="button" className={styles.detailsBtn} onClick={openDetails}>

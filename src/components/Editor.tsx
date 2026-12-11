@@ -101,6 +101,7 @@ export function Editor() {
   const prefill = useUiStore((st) => st.editorPrefill);
   const closeEditor = useUiStore((st) => st.closeEditor);
   const tasks = useTaskStore((st) => st.tasks);
+  const revision = useTaskStore((st) => st.revision);
   const createTask = useTaskStore((st) => st.createTask);
   const saveEditorTask = useTaskStore((st) => st.saveEditorTask);
   const archiveMany = useTaskStore((st) => st.archiveMany);
@@ -368,6 +369,21 @@ export function Editor() {
             </button>
           </div>
           <div className={sheet.body}>
+            {!conflict &&
+              draft.target !== 'new' &&
+              draft.baselineRevision !== null &&
+              revision !== draft.baselineRevision && (
+                <div className={styles.conflict} role="status">
+                  <p>{s.editConflict}</p>
+                  <div className={styles.conflictActions}>
+                    {task && (
+                      <button type="button" className={sheet.btn} onClick={reloadLatest}>
+                        {s.reloadLatest}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             {conflict && (
               <div className={styles.conflict} role="alert">
                 <p>{s.editConflict}</p>

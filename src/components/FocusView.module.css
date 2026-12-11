@@ -6,7 +6,9 @@
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(720px 520px at 50% 32%, rgba(42, 122, 99, 0.14), transparent 65%),
+    radial-gradient(340px 340px at 50% 42%, transparent 62%, rgba(42, 122, 99, 0.05) 63%, transparent 64%),
+    radial-gradient(560px 560px at 50% 42%, transparent 62%, rgba(42, 122, 99, 0.04) 63%, transparent 64%),
+    radial-gradient(820px 620px at 50% 32%, rgba(42, 122, 99, 0.15), transparent 65%),
     var(--glass);
   backdrop-filter: blur(38px) saturate(170%);
   -webkit-backdrop-filter: blur(38px) saturate(170%);
@@ -114,4 +116,23 @@
 .ghost svg {
   width: 16px;
   height: 16px;
+}
+
+.meta {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.meta span {
+  padding: 6px 13px;
+  border-radius: 99px;
+  background: var(--glass2);
+  border: 0.5px solid var(--hair2);
+  box-shadow: var(--spec);
+  font-size: 13.5px;
+  font-weight: 540;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
 }

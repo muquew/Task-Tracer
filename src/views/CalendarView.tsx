@@ -84,7 +84,9 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
           return (
             <div
               key={cell.key}
-              className={`${styles.cell} ${cell.inMonth ? '' : styles.cellOut}`}
+              className={`${styles.cell} ${cell.inMonth ? '' : styles.cellOut} ${
+                cell.key === todayKey ? styles.cellToday : ''
+              }`}
             >
               <button
                 type="button"
@@ -110,6 +112,7 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
                         background: t.project ? projectColor(t.project) : 'var(--ink3)',
                       }}
                     />
+                    {t.dueLocalTime && <time>{t.dueLocalTime}</time>}
                     <span>{t.name}</span>
                   </button>
                 ))}
