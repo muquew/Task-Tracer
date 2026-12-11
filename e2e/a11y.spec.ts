@@ -73,7 +73,10 @@ async function seedZh(page: Page): Promise<void> {
     .click();
   await sheet.getByRole('button', { name: '完成', exact: true }).click();
   await expect(sheet).toBeHidden();
-  await expect(taskRow(page, '无障碍任务一')).toBeVisible();
+  // Planned today + due tomorrow: shown once as the next-up card.
+  await expect(
+    page.getByRole('region', { name: '今日下一个截止' }),
+  ).toContainText('无障碍任务一');
 }
 
 /** The five zh surfaces, in an order that reuses the seeded task. */
@@ -89,7 +92,12 @@ async function scanZhSurfaces(page: Page, theme: 'light' | 'dark'): Promise<void
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '开始专注' })).toBeHidden();
   }
-  const dialog = await openEditor(page, '无障碍任务一');
+  await page
+    .getByRole('region', { name: '今日下一个截止' })
+    .getByRole('button', { name: '无障碍任务一', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '编辑任务' })).toBeVisible();
   await scan(page, `zh ${theme} Editor`);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -184,7 +192,9 @@ test.describe('axe mobile', () => {
 
     await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await page.reload();
-    await expect(taskRow(page, '无障碍任务一')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: '今日下一个截止' }),
+    ).toContainText('无障碍任务一');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await scan(page, 'zh dark mobile Today');
   });
