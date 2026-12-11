@@ -2,7 +2,7 @@
 
 <h1 align="center">Task Tracer</h1>
 
-<p align="center">计划今天，数据不出设备。</p>
+<p align="center">计划今天，数据不出设备</p>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-zh.svg" alt="打开应用" height="44"></a>
@@ -10,6 +10,8 @@
 </p>
 
 <p align="center"><sub><a href="README.md">English</a></sub></p>
+
+<p align="center"><sub>便携 ZIP：解压后须通过 HTTP 服务打开——直接以文件方式打开 <code>index.html</code> 无法运行。</sub></p>
 
 <img src="docs/assets/hero.webp" alt="Task Tracer 今日视图，明暗双版" width="100%">
 
@@ -51,4 +53,4 @@
 
 ---
 
-<sub>个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub>
+<sub>Task Tracer Personal Non-Commercial License（个人非商业许可证）——仅限个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub>
