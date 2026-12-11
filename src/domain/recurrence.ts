@@ -34,9 +34,56 @@ export function hasRepeat(task: Task): boolean {
 }
 
 /**
+ * Existing future occurrence of `task`, ported from legacy
+ * findExistingRepeatSuccessor: follow nextRepeatTaskId and
+ * repeatCreatedFrom child links (through deleted intermediates), then
+ * fall back to any descendant sharing the repeat root. A future found
+ * this way blocks both successor spawning and skip.
+ */
+export function findExistingRepeatSuccessor(
+  tasks: readonly Task[],
+  task: Task,
+): Task | null {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const children = new Map<number, number[]>();
+  const byRoot = new Map<number, number[]>();
+  for (const t of tasks) {
+    if (t.repeatCreatedFrom !== null) {
+      const list = children.get(t.repeatCreatedFrom) ?? [];
+      list.push(t.id);
+      children.set(t.repeatCreatedFrom, list);
+    }
+    if (t.repeatSourceId !== null) {
+      const list = byRoot.get(t.repeatSourceId) ?? [];
+      list.push(t.id);
+      byRoot.set(t.repeatSourceId, list);
+    }
+  }
+  const pending: (number | null)[] = [
+    task.nextRepeatTaskId,
+    ...(children.get(task.id) ?? []),
+  ];
+  const visited = new Set([task.id]);
+  while (pending.length) {
+    const candidateId = pending.pop() as number | null;
+    if (candidateId === null || visited.has(candidateId)) continue;
+    visited.add(candidateId);
+    const candidate = byId.get(candidateId);
+    if (candidate) return candidate;
+    pending.push(...(children.get(candidateId) ?? []));
+  }
+  const root = task.repeatSourceId;
+  if (root === null || root === task.id) {
+    const descendantId = (byRoot.get(task.id) ?? []).find((id) => id !== task.id);
+    if (descendantId !== undefined) return byId.get(descendantId) ?? null;
+  }
+  return null;
+}
+
+/**
  * Complete (or uncomplete) tasks by id. Completing a repeating task spawns
  * its successor unless a future occurrence already exists
- * (nextRepeatTaskId resolves), matching the no-duplicate rule.
+ * (findExistingRepeatSuccessor), matching the no-duplicate rule.
  */
 export function setCompleted(
   tasks: readonly Task[],
@@ -60,9 +107,13 @@ export function setCompleted(
       completedAt: completed ? now.toISOString() : null,
     };
     if (completed && hasRepeat(task)) {
-      const future =
-        task.nextRepeatTaskId !== null ? byId.get(task.nextRepeatTaskId) : undefined;
-      if (!future) {
+      const future = findExistingRepeatSuccessor(working, task);
+      if (future) {
+        // Reconnect a dangling/missing next link to the surviving future.
+        if (updated.nextRepeatTaskId !== future.id) {
+          updated = { ...updated, nextRepeatTaskId: future.id };
+        }
+      } else {
         const rule = dates.getTaskRepeatRule(task);
         const due = dates.calculateNextRepeatDueFields(task, rule);
         const used = usedIds(working);
@@ -101,8 +152,16 @@ export function setCompleted(
   return { tasks: working, successors };
 }
 
-/** Skip: advance the tail occurrence's own due date; no new record. */
+/**
+ * Skip: advance the tail occurrence's own due date; no new record.
+ * Blocked (returns the set unchanged) when a future occurrence is
+ * already scheduled — legacy repeatAlreadyScheduled guard.
+ */
 export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates): Task[] {
+  const target = tasks.find((t) => t.id === id);
+  if (target && hasRepeat(target) && findExistingRepeatSuccessor(tasks, target)) {
+    return [...tasks];
+  }
   return tasks.map((t) => {
     if (t.id !== id || !hasRepeat(t)) return t;
     const rule = dates.getTaskRepeatRule(t);

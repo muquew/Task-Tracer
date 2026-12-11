@@ -203,3 +203,75 @@ describe('stale editor save refused (blocker 3)', () => {
     expect(useTaskStore.getState().tasks[0]?.name).toBe('Edited');
   });
 });
+
+describe('recurrence chain repair (blocker 4)', () => {
+  function chain() {
+    const due = { repeatType: 'daily', dueLocalTime: '10:00' };
+    // Lineage applied after makeTask: single-task import normalization
+    // would sanitize the (then dangling) references to null.
+    return [
+      {
+        ...makeTask(1, {
+          ...due, name: 'A', dueLocalDate: '2026-12-11', completed: true,
+          completedAt: '2026-12-11T01:00:00.000Z',
+        }),
+        nextRepeatTaskId: 2,
+      },
+      {
+        ...makeTask(2, { ...due, name: 'B', dueLocalDate: '2026-12-12' }),
+        repeatSourceId: 1, repeatCreatedFrom: 1, nextRepeatTaskId: 3,
+      },
+      {
+        ...makeTask(3, { ...due, name: 'C', dueLocalDate: '2026-12-13' }),
+        repeatSourceId: 1, repeatCreatedFrom: 2,
+      },
+    ];
+  }
+
+  it('deleting the middle instance repairs lineage in memory and persisted', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit(chain());
+    await useTaskStore.getState().deleteMany([2]);
+    const tasks = useTaskStore.getState().tasks;
+    expect(tasks.map((t) => t.id).sort()).toEqual([1, 3]);
+    expect(tasks.find((t) => t.id === 1)?.nextRepeatTaskId).toBe(3);
+    expect(tasks.find((t) => t.id === 3)?.repeatCreatedFrom).toBe(1);
+    const verify = await openTaskRepository();
+    const stored = (await verify.readTaskSnapshot()).tasks;
+    expect(stored.find((t) => t.id === 1)?.nextRepeatTaskId).toBe(3);
+    expect(stored.find((t) => t.id === 3)?.repeatCreatedFrom).toBe(1);
+    verify.close();
+  });
+
+  it('re-completing the predecessor after middle deletion creates no duplicate successor', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit(chain());
+    await useTaskStore.getState().deleteMany([2]);
+    await useTaskStore.getState().toggleComplete(1); // reopen A
+    await useTaskStore.getState().toggleComplete(1); // re-complete A
+    const tasks = useTaskStore.getState().tasks;
+    expect(tasks.map((t) => t.id).sort()).toEqual([1, 3]);
+    expect(tasks.find((t) => t.id === 3)?.dueLocalDate).toBe('2026-12-13');
+    expect(tasks.find((t) => t.id === 1)?.nextRepeatTaskId).toBe(3);
+  });
+
+  it('deleting the terminal future clears the predecessor next link in memory', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit(chain().slice(0, 2));
+    await useTaskStore.getState().deleteMany([2]);
+    expect(useTaskStore.getState().tasks.find((t) => t.id === 1)?.nextRepeatTaskId).toBeNull();
+  });
+
+  it('skip with a future instance scheduled is blocked with a warning, zero writes', async () => {
+    const useTaskStore = await freshStore();
+    const [a, b] = chain();
+    await useTaskStore.getState().commit([{ ...(a as Task), completed: false, completedAt: null }, b as Task]);
+    const revisionBefore = useTaskStore.getState().revision;
+    await useTaskStore.getState().skip(1);
+    const tasks = useTaskStore.getState().tasks;
+    expect(tasks.find((t) => t.id === 1)?.dueLocalDate).toBe('2026-12-11');
+    expect(useTaskStore.getState().revision).toBe(revisionBefore);
+    const { useToastStore } = await import('./toast');
+    expect(useToastStore.getState().toast?.message).toMatch(/already has a later|已有后续/);
+  });
+});

@@ -5,7 +5,7 @@ import {
   TaskConflictError,
   type TaskRepository,
 } from '../data/repository';
-import { normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
+import { getRepeatDeletionUpdates, normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
 import {
   createSavedViewsBackup,
   createTaskBackup,
@@ -31,7 +31,7 @@ import { backupFreshness, buildDiagnostics, type BackupCoverage } from '../domai
 import { reminderKey, type ReminderCandidate } from '../domain/reminders';
 import { parseQuickAddInput, type QuickAddResult } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
-import { setCompleted, skipRepeat } from '../domain/recurrence';
+import { findExistingRepeatSuccessor, hasRepeat, setCompleted, skipRepeat } from '../domain/recurrence';
 import { createUniqueNumericId } from '../domain/ids';
 import { dates } from '../domain/dates';
 import { stringsFor, useLanguageStore, type Language } from '../i18n/ui';
@@ -409,6 +409,33 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   commit: async (nextTasks, options) => {
     const before = get().tasks;
+    // Deletions splice repeat lineage of survivors in memory too (the
+    // repository does the same persisted-side); otherwise a dangling
+    // nextRepeatTaskId lets re-completion duplicate the successor.
+    // Field-wise: a survivor the caller already edited keeps its fields.
+    const nextIds = new Set(nextTasks.map((t) => t.id));
+    const removedIds = before.filter((t) => !nextIds.has(t.id)).map((t) => t.id);
+    if (removedIds.length) {
+      const repairs = new Map(
+        getRepeatDeletionUpdates(before, removedIds).map((t) => [t.id, t]),
+      );
+      if (repairs.size) {
+        const beforeById = new Map(before.map((t) => [t.id, t]));
+        nextTasks = nextTasks.map((task) => {
+          const repair = repairs.get(task.id);
+          const previous = beforeById.get(task.id);
+          if (!repair || !previous) return task;
+          const merged = { ...task };
+          if (task.nextRepeatTaskId === previous.nextRepeatTaskId) {
+            merged.nextRepeatTaskId = repair.nextRepeatTaskId;
+          }
+          if (task.repeatCreatedFrom === previous.repeatCreatedFrom) {
+            merged.repeatCreatedFrom = repair.repeatCreatedFrom;
+          }
+          return merged;
+        });
+      }
+    }
     const { put, deleteIds } = diffTasks(before, nextTasks);
     if (put.length === 0 && deleteIds.length === 0) return true;
     const beforeViews = get().savedViews;
@@ -661,7 +688,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   skip: async (id) => {
-    await get().commit(skipRepeat(get().tasks, id, dates), { toast: s().skippedToast });
+    const tasks = get().tasks;
+    const task = tasks.find((t) => t.id === id);
+    if (
+      task && hasRepeat(task) && !task.completed && !task.archived &&
+      findExistingRepeatSuccessor(tasks, task)
+    ) {
+      showToast(s().repeatAlreadyScheduled, { tone: 'error' });
+      return;
+    }
+    await get().commit(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
   },
 
   reorder: async (orderedIds) => {

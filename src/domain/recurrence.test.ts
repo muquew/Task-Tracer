@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../data/types';
-import { setCompleted } from './recurrence';
+import { setCompleted, skipRepeat } from './recurrence';
 import { createTaskDates } from './task-dates';
 
 const dates = createTaskDates({ getCurrentTimeZone: () => 'Asia/Tokyo' });
@@ -71,5 +71,45 @@ describe('recurrence successor id minting (blocker 2)', () => {
     const allIds = successors.flatMap((s) => [s.id, ...s.subtasks.map((x) => x.id)]);
     expect(new Set(allIds).size).toBe(allIds.length);
     expect(allIds.every((id) => Number.isSafeInteger(id))).toBe(true);
+  });
+});
+
+describe('skip / complete future-instance guard (blocker 4)', () => {
+  it('skip with a future instance already scheduled changes nothing', () => {
+    const future = task({ id: 200, repeatCreatedFrom: LEGACY_ID, repeatSourceId: LEGACY_ID });
+    const t = task({ nextRepeatTaskId: 200 });
+    const result = skipRepeat([t, future], t.id, dates);
+    expect(result).toHaveLength(2);
+    expect(result.find((x) => x.id === t.id)?.dueLocalDate).toBe('2026-12-11');
+    expect(result.find((x) => x.id === t.id)?.completed).toBe(false);
+  });
+
+  it('skip finds the future instance via repeatCreatedFrom even without nextRepeatTaskId', () => {
+    const future = task({ id: 200, repeatCreatedFrom: LEGACY_ID, repeatSourceId: LEGACY_ID });
+    const t = task({ nextRepeatTaskId: null });
+    const result = skipRepeat([t, future], t.id, dates);
+    expect(result.find((x) => x.id === t.id)?.dueLocalDate).toBe('2026-12-11');
+  });
+
+  it('skip on the tail occurrence still advances its own due date', () => {
+    const t = task({});
+    const result = skipRepeat([t], t.id, dates);
+    expect(result[0]?.dueLocalDate).toBe('2026-12-12');
+  });
+
+  it('completing with a ghost future (child link only) creates no duplicate successor', () => {
+    const future = task({ id: 200, repeatCreatedFrom: LEGACY_ID, repeatSourceId: LEGACY_ID });
+    const t = task({ nextRepeatTaskId: null });
+    const { tasks, successors } = setCompleted([t, future], [t.id], true, dates, now);
+    expect(successors).toHaveLength(0);
+    expect(tasks).toHaveLength(2);
+  });
+
+  it('completing with a root-descendant future creates no duplicate successor', () => {
+    // Middle occurrence deleted long ago: future only carries the root id.
+    const future = task({ id: 200, repeatCreatedFrom: 999, repeatSourceId: LEGACY_ID });
+    const t = task({ nextRepeatTaskId: null });
+    const { successors } = setCompleted([t, future], [t.id], true, dates, now);
+    expect(successors).toHaveLength(0);
   });
 });
