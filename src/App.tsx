@@ -26,6 +26,7 @@ const FocusView = lazyWithRetry(() =>
 );
 import { NotificationStack } from './components/NotificationStack';
 import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
+import { writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
 import { currentBackupFreshness, localDateKey } from './store/selectors';
 import { useUiStore } from './store/ui';
@@ -145,14 +146,7 @@ export default function App() {
       } catch {
         /* channel closed */
       }
-      try {
-        localStorage.setItem(
-          'task-tracer-data-ping',
-          `${state.revision}:${Date.now()}`,
-        );
-      } catch {
-        /* storage unavailable */
-      }
+      writeLocal('task-tracer-data-ping', `${state.revision}:${Date.now()}`);
     });
     return () => {
       window.removeEventListener('focus', refresh);

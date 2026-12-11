@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useTaskStore } from '../store/tasks';
 import { useUiStore } from '../store/ui';
+import { readLocal } from '../local-storage';
 
 declare const __APP_VERSION__: string;
 
@@ -131,11 +132,7 @@ const EDITOR_DRAFT_KEY = 'task-tracer-editor-draft';
  * unsubmitted quick-capture text.
  */
 function hasUnsavedWork(): boolean {
-  try {
-    if (localStorage.getItem(EDITOR_DRAFT_KEY)) return true;
-  } catch {
-    /* storage unavailable: fall through to DOM checks */
-  }
+  if (readLocal(EDITOR_DRAFT_KEY)) return true;
   const capture = document.querySelector<HTMLInputElement>('[data-capture-input]');
   return Boolean(capture && capture.value.trim());
 }

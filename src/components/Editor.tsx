@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { RepeatType, Subtask, Task } from '../domain/types';
 import { parseStoredDraft, type Draft } from './editor-draft';
+import { readLocal, removeLocal, writeLocal } from '../local-storage';
 import { formatTagsInput, normalizeTaskProject, parseTagsInput } from '../domain/task-input';
 import { dates } from '../domain/dates';
 import { createUniqueNumericId } from '../domain/ids';
@@ -86,9 +87,9 @@ function mintSubtaskId(tasks: readonly Task[], draftSubtasks: readonly Subtask[]
 
 function readStoredDraft(): Draft | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = readLocal(DRAFT_KEY);
     const draft = parseStoredDraft(raw);
-    if (raw && !draft) localStorage.removeItem(DRAFT_KEY);
+    if (raw && !draft) removeLocal(DRAFT_KEY);
     return draft;
   } catch {
     return null;
@@ -154,7 +155,7 @@ export function Editor() {
     if (!draft) return;
     if (dirty) {
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        writeLocal(DRAFT_KEY, JSON.stringify(draft));
       } catch {
         /* storage unavailable */
       }
@@ -163,7 +164,7 @@ export function Editor() {
       return () => window.removeEventListener('beforeunload', guard);
     }
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      removeLocal(DRAFT_KEY);
     } catch {
       /* ignore */
     }
@@ -178,7 +179,7 @@ export function Editor() {
 
   const close = (saved = false) => {
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      removeLocal(DRAFT_KEY);
     } catch {
       /* ignore */
     }

@@ -28,21 +28,9 @@ export function backupNotes(
   return notes;
 }
 
-export function readLocal(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function writeLocal(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* session-only preference */
-  }
-}
+// Session preferences live in localStorage via the shared wrapper;
+// re-exported here so store modules keep one IO import surface.
+export { readLocal, writeLocal } from '../local-storage';
 
 export function diffTasks(before: readonly Task[], after: readonly Task[]) {
   const beforeById = new Map(before.map((t) => [t.id, t]));

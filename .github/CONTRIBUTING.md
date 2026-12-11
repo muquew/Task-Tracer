@@ -39,7 +39,8 @@ npm run dev
 
 - `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）与共享记录类型 `types.ts`（Task/SavedView 等；data 与 domain 共用同一定义，依赖单向 data → domain，domain 不导入 data）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
 - `src/data/`：IndexedDB repository、备份 2.4 编解码、normalize、保存视图。不依赖 React，是数据兼容面。
-- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。
+- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。不依赖 React、views/components 与 pwa（eslint 分层规则强制，pwa 同理不依赖 views/components 与 data 值导入）。
+- `src/local-storage.ts`：唯一可直接访问 localStorage 的模块（eslint `no-restricted-globals` 强制，测试除外）；主题、偏好、编辑器草稿、跨标签 ping 都走 `readLocal/writeLocal/removeLocal`。
 - `src/views/`、`src/components/`：只读 store 快照并调用动作；不直接访问 IndexedDB，不接收整个应用 state。
 - `src/i18n/ui.ts`：中英字符串单一来源，`en` 以 `zh` 类型为准；组件不写死界面文案，新文案同批补齐 aria、placeholder、toast 与备份文案。
 - `src/styles/tokens.css`：全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
