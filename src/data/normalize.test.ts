@@ -1,0 +1,302 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getRepeatDeletionUpdates,
+  normalizeImportedTasks,
+  normalizeLoadedTasks,
+} from './normalize';
+import type { Task } from './types';
+
+const NOW = Date.parse('2026-12-11T00:00:00.000Z');
+let randomSeq = 0;
+const opts = { now: () => NOW, random: () => (randomSeq = (randomSeq + 0.001) % 1), timeZone: 'Asia/Tokyo' };
+
+function canonicalTask(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 1000,
+    name: 'Task',
+    description: '',
+    project: 'Work',
+    tags: [],
+    dueDate: null,
+    dueAt: null,
+    dueLocalDate: null,
+    dueLocalTime: null,
+    dueTimeZone: null,
+    reminderOffset: -1,
+    reminderRepeat: -1,
+    repeatType: 'none',
+    repeatInterval: 1,
+    repeatWeekdays: [],
+    repeatPaused: false,
+    repeatSourceId: null,
+    repeatCreatedFrom: null,
+    nextRepeatTaskId: null,
+    snoozedUntil: null,
+    lastReminderAt: null,
+    subtasks: [],
+    completed: false,
+    completedAt: null,
+    archived: false,
+    archivedAt: null,
+    focusDate: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    order: 10000,
+    ...overrides,
+  };
+}
+
+describe('normalizeLoadedTasks (§2.8)', () => {
+  it('leaves a canonical task unchanged', () => {
+    const { tasks, changed } = normalizeLoadedTasks([canonicalTask()], opts);
+    expect(changed).toBe(false);
+    expect(tasks[0]).toEqual(canonicalTask());
+  });
+
+  it('preserves unknown top-level and subtask fields', () => {
+    const raw = canonicalTask({
+      futureField: { nested: [1, 2] },
+      subtasks: [{ id: 7, text: 'Sub', completed: false, futureSub: 'x' }],
+    });
+    const { tasks, changed } = normalizeLoadedTasks([raw], opts);
+    expect(changed).toBe(false);
+    expect(tasks[0]?.futureField).toEqual({ nested: [1, 2] });
+    expect(tasks[0]?.subtasks[0]?.futureSub).toBe('x');
+  });
+
+  it('does not repair id, name, description, createdAt, order, reminderOffset', () => {
+    const raw = canonicalTask({ id: '123', order: undefined, reminderOffset: undefined });
+    delete raw.order;
+    delete raw.reminderOffset;
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]?.id).toBe('123');
+    expect(tasks[0] && 'order' in tasks[0]).toBe(false);
+    expect(tasks[0] && 'reminderOffset' in tasks[0]).toBe(false);
+  });
+
+  it('repairs subtask ids/completed, keeps empty-text subtasks', () => {
+    const raw = canonicalTask({
+      subtasks: [
+        { id: 5, text: '', completed: 'true' },
+        { id: 5, text: 'dup', completed: 0 },
+        { text: 'no id' },
+        'garbage',
+      ],
+    });
+    const { tasks, changed } = normalizeLoadedTasks([raw], opts);
+    expect(changed).toBe(true);
+    const subs = tasks[0]?.subtasks ?? [];
+    expect(subs).toHaveLength(4);
+    expect(subs[0]).toMatchObject({ id: 5, text: '', completed: true });
+    expect(subs[1]?.completed).toBe(false);
+    expect(new Set(subs.map((s) => s.id)).size).toBe(4);
+    expect(subs.every((s) => typeof s.id === 'number')).toBe(true);
+  });
+
+  it('coerces booleans, dates, project, tags, reminderRepeat (null → 0)', () => {
+    const raw = canonicalTask({
+      completed: 'true',
+      archived: 1,
+      completedAt: 'not a date',
+      project: '  Deep   work ',
+      tags: ['#Work', 'work', ' Home '],
+      reminderRepeat: null,
+      focusDate: '2026-02-30',
+    });
+    delete raw.snoozedUntil;
+    const { tasks, changed } = normalizeLoadedTasks([raw], opts);
+    expect(changed).toBe(true);
+    expect(tasks[0]).toMatchObject({
+      completed: true,
+      archived: true,
+      completedAt: null,
+      project: 'Deep work',
+      tags: ['Work', 'Home'],
+      reminderRepeat: 0,
+      focusDate: '2026-02-30', // regex-only validation
+      snoozedUntil: null,
+    });
+  });
+
+  it('dueAt wins and re-derives local fields in the stored zone', () => {
+    const raw = canonicalTask({
+      dueAt: '2026-12-18T14:59:00.000Z',
+      dueDate: '2020-01-01T00:00:00.000Z',
+      dueLocalDate: '2020-01-01',
+      dueLocalTime: '00:00',
+      dueTimeZone: 'Asia/Tokyo',
+    });
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]).toMatchObject({
+      dueDate: '2026-12-18T14:59:00.000Z',
+      dueAt: '2026-12-18T14:59:00.000Z',
+      dueLocalDate: '2026-12-18',
+      dueLocalTime: '23:59',
+      dueTimeZone: 'Asia/Tokyo',
+    });
+  });
+
+  it('dueLocalDate only: instant computed from wall time, default 23:59', () => {
+    const raw = canonicalTask({ dueLocalDate: '2026-12-18', dueTimeZone: 'Asia/Tokyo' });
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]).toMatchObject({
+      dueAt: '2026-12-18T14:59:00.000Z',
+      dueDate: '2026-12-18T14:59:00.000Z',
+      dueLocalTime: '23:59',
+    });
+  });
+
+  it('invalid zone falls back to the device zone', () => {
+    const raw = canonicalTask({ dueAt: '2026-12-18T14:59:00.000Z', dueTimeZone: 'Bogus/Zone' });
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]?.dueTimeZone).toBe('Asia/Tokyo');
+    expect(tasks[0]?.dueLocalTime).toBe('23:59');
+  });
+
+  it('no due fields → all five null', () => {
+    const raw = canonicalTask({ dueLocalDate: 'garbage', dueLocalTime: '25:00' });
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]).toMatchObject({
+      dueDate: null, dueAt: null, dueLocalDate: null, dueLocalTime: null, dueTimeZone: null,
+    });
+  });
+
+  it('weekly-days with empty list falls back to due weekday on load', () => {
+    // 2026-12-18 is a Friday (5).
+    const raw = canonicalTask({
+      repeatType: 'weekly-days',
+      repeatWeekdays: [],
+      dueAt: '2026-12-18T14:59:00.000Z',
+      dueTimeZone: 'Asia/Tokyo',
+    });
+    const { tasks } = normalizeLoadedTasks([raw], opts);
+    expect(tasks[0]?.repeatWeekdays).toEqual([5]);
+  });
+
+  it('repeat interval forced to 1 unless custom; clamped for custom', () => {
+    const { tasks } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, repeatType: 'weekly', repeatInterval: 9 }),
+        canonicalTask({ id: 2, repeatType: 'custom', repeatInterval: 9999 }),
+        canonicalTask({ id: 3, repeatType: 'bogus', repeatPaused: 'true' }),
+      ],
+      opts,
+    );
+    expect(tasks.map((t) => [t.repeatType, t.repeatInterval, t.repeatPaused])).toEqual([
+      ['weekly', 1, false],
+      ['custom', 365, false],
+      ['none', 1, false], // load: repeatPaused only literal true
+    ]);
+  });
+});
+
+describe('normalizeImportedTasks (§6.3)', () => {
+  it('whitelists to exactly 29 fields, dropping unknown fields', () => {
+    const [task] = normalizeImportedTasks(
+      [canonicalTask({ futureField: 1, subtasks: [{ id: 1, text: 'a', completed: false, extra: 2 }] })],
+      opts,
+    );
+    expect(Object.keys(task as Task)).toHaveLength(29);
+    expect(task && 'futureField' in task).toBe(false);
+    expect(task?.subtasks[0]).toEqual({ id: 1, text: 'a', completed: false });
+  });
+
+  it('subtask text field: name-only subtasks are dropped, empty text dropped', () => {
+    const [task] = normalizeImportedTasks(
+      [canonicalTask({
+        subtasks: [
+          { id: 1, name: 'wrong field', completed: false },
+          { id: 2, text: '  keep  ', completed: true },
+          { id: 3, text: '   ', completed: false },
+        ],
+      })],
+      opts,
+    );
+    expect(task?.subtasks).toEqual([{ id: 2, text: 'keep', completed: true }]);
+  });
+
+  it('reminder defaults: missing → 15 / -1, null → 0 / 0', () => {
+    const missing = canonicalTask({ id: 1 });
+    delete missing.reminderOffset;
+    delete missing.reminderRepeat;
+    const nulled = canonicalTask({ id: 2, reminderOffset: null, reminderRepeat: null });
+    const [a, b] = normalizeImportedTasks([missing, nulled], opts);
+    expect([a?.reminderOffset, a?.reminderRepeat]).toEqual([15, -1]);
+    expect([b?.reminderOffset, b?.reminderRepeat]).toEqual([0, 0]);
+  });
+
+  it('empty name gets fallback; description untrimmed; order null → 0, missing → step', () => {
+    const a = canonicalTask({ id: 1, name: '  ', description: '  spaced  ', order: null });
+    const b = canonicalTask({ id: 2 });
+    delete b.order;
+    const [ta, tb] = normalizeImportedTasks([a, b], opts);
+    expect(ta?.name).toBe('Imported task 1');
+    expect(ta?.description).toBe('  spaced  ');
+    expect(ta?.order).toBe(0);
+    expect(tb?.order).toBe(20000);
+  });
+
+  it('duplicate ids: first keeps, later fresh; lineage to duplicated id nulled', () => {
+    const tasks = normalizeImportedTasks(
+      [
+        canonicalTask({ id: 10, name: 'first', nextRepeatTaskId: 10 }),
+        canonicalTask({ id: 10, name: 'second' }),
+        canonicalTask({ id: '30', name: 'string id', repeatCreatedFrom: 10 }),
+        canonicalTask({ name: 'no id', repeatSourceId: 999 }),
+      ],
+      opts,
+    );
+    expect(tasks[0]?.id).toBe(10);
+    expect(tasks[1]?.id).not.toBe(10);
+    expect(tasks[2]?.id).toBe(30);
+    expect(new Set(tasks.map((t) => t.id)).size).toBe(4);
+    expect(tasks[0]?.nextRepeatTaskId).toBeNull();
+    expect(tasks[2]?.repeatCreatedFrom).toBeNull();
+    expect(tasks[3]?.repeatSourceId).toBeNull(); // dangling
+  });
+
+  it('weekly-days empty list → [1] on import (diverges from load)', () => {
+    const [task] = normalizeImportedTasks(
+      [canonicalTask({
+        repeatType: 'weekly-days',
+        repeatWeekdays: [],
+        dueAt: '2026-12-18T14:59:00.000Z',
+        dueTimeZone: 'Asia/Tokyo',
+      })],
+      opts,
+    );
+    expect(task?.repeatWeekdays).toEqual([1]);
+  });
+
+  it('non-object entries become fallback tasks; createdAt repaired to now', () => {
+    const tasks = normalizeImportedTasks([null, canonicalTask({ id: 5, createdAt: 'junk' })], opts);
+    expect(tasks[0]?.name).toBe('Imported task 1');
+    expect(tasks[0]?.createdAt).toBe(new Date(NOW).toISOString());
+    expect(tasks[1]?.createdAt).toBe(new Date(NOW).toISOString());
+  });
+});
+
+describe('getRepeatDeletionUpdates (§2.5)', () => {
+  const chain = () =>
+    normalizeImportedTasks(
+      [
+        canonicalTask({ id: 1, name: 'a', nextRepeatTaskId: 2 }),
+        canonicalTask({ id: 2, name: 'b', repeatCreatedFrom: 1, nextRepeatTaskId: 3 }),
+        canonicalTask({ id: 3, name: 'c', repeatCreatedFrom: 2 }),
+      ],
+      opts,
+    );
+
+  it('splices neighbours when the middle is deleted', () => {
+    const updates = getRepeatDeletionUpdates(chain(), [2]);
+    const byId = new Map(updates.map((t) => [t.id, t]));
+    expect(byId.get(1)?.nextRepeatTaskId).toBe(3);
+    expect(byId.get(3)?.repeatCreatedFrom).toBe(1);
+  });
+
+  it('nulls references when the whole chain is deleted', () => {
+    expect(getRepeatDeletionUpdates(chain(), [1, 2, 3])).toEqual([]);
+    const updates = getRepeatDeletionUpdates(chain(), [3]);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.nextRepeatTaskId).toBeNull();
+  });
+});
