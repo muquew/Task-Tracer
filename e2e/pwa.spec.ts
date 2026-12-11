@@ -189,3 +189,82 @@ test.describe('pwa update prompt', () => {
     }
   });
 });
+
+test.describe('pwa install prompt dismissal', () => {
+  async function fireInstallPrompt(page: import('@playwright/test').Page): Promise<void> {
+    await page.evaluate(() => {
+      const event = new Event('beforeinstallprompt') as Event & {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: string }>;
+      };
+      event.prompt = () => Promise.resolve();
+      event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(event);
+    });
+  }
+
+  test('explicit dismiss persists across reload and re-fired events', async ({ page }) => {
+    const install = page.locator('[data-pwa-install-prompt]');
+    await page.goto('/');
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await fireInstallPrompt(page);
+    await expect(install).toBeVisible();
+    // Re-firing in the same session must not duplicate or resurrect.
+    await install.getByRole('button', { name: /不用|Not now/ }).click();
+    await expect(install).toHaveCount(0);
+    await fireInstallPrompt(page);
+    await expect(install).toHaveCount(0);
+
+    // The regression: dismissal was in-memory only, so every refresh
+    // (browser re-fires beforeinstallprompt) brought the banner back.
+    await page.reload();
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await fireInstallPrompt(page);
+    await expect(install).toHaveCount(0);
+    const record = await page.evaluate(() =>
+      localStorage.getItem('task-tracer-install-prompt'),
+    );
+    expect(record).toContain('"kind":"explicit"');
+  });
+
+  test('passive ignore (refresh without answering) does not re-show', async ({ page }) => {
+    const install = page.locator('[data-pwa-install-prompt]');
+    await page.goto('/');
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await fireInstallPrompt(page);
+    await expect(install).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await fireInstallPrompt(page);
+    await expect(install).toHaveCount(0);
+    const record = await page.evaluate(() =>
+      localStorage.getItem('task-tracer-install-prompt'),
+    );
+    expect(record).toContain('"kind":"passive"');
+  });
+
+  test('never shows in standalone display mode', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) =>
+        query.includes('display-mode: standalone')
+          ? ({
+              matches: true,
+              media: query,
+              onchange: null,
+              addListener: () => undefined,
+              removeListener: () => undefined,
+              addEventListener: () => undefined,
+              removeEventListener: () => undefined,
+              dispatchEvent: () => false,
+            } as MediaQueryList)
+          : original(query);
+    });
+    const install = page.locator('[data-pwa-install-prompt]');
+    await page.goto('/');
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await fireInstallPrompt(page);
+    await expect(install).toHaveCount(0);
+  });
+});

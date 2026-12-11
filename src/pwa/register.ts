@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useTaskStore } from '../store/tasks';
 import { useUiStore } from '../store/ui';
-import { readLocal } from '../local-storage';
+import { readLocal, writeLocal } from '../local-storage';
 
 declare const __APP_VERSION__: string;
 
@@ -109,6 +109,88 @@ function schedulePeriodicUpdateChecks(): void {
   });
   window.addEventListener('online', check);
 }
+/**
+ * Install-banner dismissal persistence.
+ *
+ * Root cause of "pops on every refresh and stays": dismissal lived
+ * only in the in-memory store and the beforeinstallprompt handler
+ * reset `installDismissed: false` on every load, so the browser
+ * re-firing the event after each refresh resurrected the banner
+ * forever. The decision is now persisted in localStorage:
+ *  - explicit dismiss (or dismissing the native install dialog):
+ *    suppressed for 180 days;
+ *  - passive ignore: merely showing the banner provisionally
+ *    records a 30-day cooldown, so a refresh / navigation / the
+ *    30s auto-dismiss all count as "not now" and it never re-shows
+ *    in the same session or on the next refresh;
+ *  - already installed / standalone display: never shown.
+ * `canInstall` stays true while suppressed so the deliberate
+ * Settings install button keeps working — only the banner is gated.
+ */
+export const INSTALL_PROMPT_KEY = 'task-tracer-install-prompt';
+export const INSTALL_EXPLICIT_COOLDOWN_MS = 180 * 24 * 60 * 60 * 1000;
+export const INSTALL_PASSIVE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+export const INSTALL_AUTO_DISMISS_MS = 30 * 1000;
+
+export type InstallPromptKind = 'explicit' | 'passive' | 'installed';
+export interface InstallPromptRecord {
+  until: number;
+  kind: InstallPromptKind;
+}
+
+export function parseInstallPromptRecord(
+  raw: string | null,
+  now: number,
+): InstallPromptRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<InstallPromptRecord> | null;
+    if (!parsed || typeof parsed.until !== 'number' || !Number.isFinite(parsed.until)) {
+      return null;
+    }
+    if (parsed.kind !== 'explicit' && parsed.kind !== 'passive' && parsed.kind !== 'installed') {
+      return null;
+    }
+    // A record implausibly far in the future is corrupt (or a clock
+    // jump); ignore it rather than suppressing the banner forever.
+    if (parsed.until > now + INSTALL_EXPLICIT_COOLDOWN_MS + INSTALL_PASSIVE_COOLDOWN_MS) {
+      return null;
+    }
+    return { until: parsed.until, kind: parsed.kind };
+  } catch {
+    return null;
+  }
+}
+
+export function shouldShowInstallPrompt(input: {
+  now: number;
+  record: InstallPromptRecord | null;
+  standalone: boolean;
+}): boolean {
+  if (input.standalone) return false;
+  return !input.record || input.record.until <= input.now;
+}
+
+function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.matchMedia?.('(display-mode: standalone)').matches) return true;
+  // iOS Safari home-screen apps report this instead of display-mode.
+  return (navigator as { standalone?: boolean }).standalone === true;
+}
+
+function persistInstallPrompt(kind: InstallPromptKind, cooldownMs: number): void {
+  const record: InstallPromptRecord = { until: Date.now() + cooldownMs, kind };
+  writeLocal(INSTALL_PROMPT_KEY, JSON.stringify(record));
+}
+
+let installBannerDecided = false;
+let installAutoDismissTimer = 0;
+
+function clearInstallAutoDismiss(): void {
+  if (installAutoDismissTimer) window.clearTimeout(installAutoDismissTimer);
+  installAutoDismissTimer = 0;
+}
+
 let deferredInstall: BeforeInstallPromptEvent | null = null;
 let reloadOnControllerChange = false;
 let registered = false;
@@ -224,11 +306,40 @@ export function registerPwa(): void {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredInstall = event as BeforeInstallPromptEvent;
+    if (isStandaloneDisplay()) {
+      usePwaStore.setState({ canInstall: false, installDismissed: true });
+      return;
+    }
+    // The banner decision is made once per session: a re-fired event
+    // (refresh, SPA navigation, browser retry) must never resurrect
+    // a banner that was dismissed, auto-dismissed, or suppressed.
+    if (installBannerDecided) {
+      usePwaStore.setState({ canInstall: true });
+      return;
+    }
+    installBannerDecided = true;
+    const now = Date.now();
+    const record = parseInstallPromptRecord(readLocal(INSTALL_PROMPT_KEY), now);
+    if (!shouldShowInstallPrompt({ now, record, standalone: false })) {
+      usePwaStore.setState({ canInstall: true, installDismissed: true });
+      return;
+    }
+    // Provisional passive cooldown, written at show time: ignoring
+    // the banner (refresh, navigation, timeout) suppresses it for
+    // 30 days. An explicit dismiss or install overwrites this.
+    persistInstallPrompt('passive', INSTALL_PASSIVE_COOLDOWN_MS);
     usePwaStore.setState({ canInstall: true, installDismissed: false });
+    clearInstallAutoDismiss();
+    installAutoDismissTimer = window.setTimeout(() => {
+      installAutoDismissTimer = 0;
+      usePwaStore.setState({ installDismissed: true });
+    }, INSTALL_AUTO_DISMISS_MS);
   });
   window.addEventListener('appinstalled', () => {
     deferredInstall = null;
-    usePwaStore.setState({ canInstall: false });
+    clearInstallAutoDismiss();
+    persistInstallPrompt('installed', INSTALL_EXPLICIT_COOLDOWN_MS);
+    usePwaStore.setState({ canInstall: false, installDismissed: true });
   });
 
   if (!import.meta.env.PROD) return;
@@ -387,6 +498,8 @@ export function dismissUpdate(): void {
 }
 
 export function dismissInstall(): void {
+  clearInstallAutoDismiss();
+  persistInstallPrompt('explicit', INSTALL_EXPLICIT_COOLDOWN_MS);
   usePwaStore.setState({ installDismissed: true });
 }
 
@@ -394,9 +507,16 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
   if (!deferredInstall) return 'unavailable';
   const event = deferredInstall;
   deferredInstall = null;
-  usePwaStore.setState({ canInstall: false });
+  clearInstallAutoDismiss();
+  usePwaStore.setState({ canInstall: false, installDismissed: true });
   await event.prompt();
   const choice = await event.userChoice;
+  // Dismissing the native dialog is an explicit "no" too; accepting
+  // means the banner must never come back (standalone also guards).
+  persistInstallPrompt(
+    choice.outcome === 'accepted' ? 'installed' : 'explicit',
+    INSTALL_EXPLICIT_COOLDOWN_MS,
+  );
   return choice.outcome;
 }
 
