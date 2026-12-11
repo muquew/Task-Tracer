@@ -3,13 +3,20 @@ name: Release
 # Tag v<version> (matching package.json + CHANGELOG) → checks, portable
 # ZIP + SHA-256, GitHub Release with notes from the CHANGELOG section.
 # The ZIP exists only as a Release asset; it is never committed.
+#
+# Actions are pinned to major versions (@v4); Dependabot
+# (.github/dependabot.yml) proposes updates. Full-SHA pinning was
+# considered and not adopted: these are first-party actions/* only,
+# and major pins keep security fixes flowing without manual bumps.
 on:
   push:
     tags:
       - 'v*.*.*'
 
+# Least privilege: read by default; only the release job may write
+# (it creates/updates the GitHub Release and uploads assets).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,8 +26,13 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
+      # fetch-depth 0: the main-ancestry gate below needs full history.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -36,6 +48,21 @@ jobs:
             echo "Tag v$tag does not match package.json version $pkg" >&2
             exit 1
           fi
+      # A release tag must point at a commit that is on main, so a tag
+      # pushed from a side branch or a rewritten history cannot ship.
+      - name: Verify tag commit is on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Tag $GITHUB_REF_NAME ($GITHUB_SHA) is not on origin/main history" >&2
+            exit 1
+          fi
+      # Same drift gate as checks.yml: lockfile, diagnostics constants
+      # and the CONTRIBUTING header must already match package.json,
+      # and docs/changelog.md must have a section for this version.
+      - name: Version consistency
+        run: npm run version:sync -- --check
       - name: Checks (typecheck, lint, unit tests, round-trip proof)
         run: npm run check
       - name: Build portable ZIP
@@ -44,8 +71,13 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          awk -v ver="$version" '
-            $0 ~ "^## " ver " " { capture = 1; next }
+          # Heading rule is the same one scripts/version.mjs enforces:
+          # "## <version>" followed by whitespace or end of line, with
+          # the version's dots escaped so they cannot match other chars
+          # (double-escaped: awk string literals eat one level).
+          escaped="$(printf '%s' "$version" | sed 's/\./\\./g')"
+          awk -v ver="$escaped" '
+            $0 ~ "^## " ver "([[:space:]]|$)" { capture = 1; next }
             capture && /^## / { exit }
             capture { print }
           ' docs/changelog.md > release-notes.md
@@ -53,20 +85,39 @@ jobs:
             echo "No CHANGELOG section found for $version" >&2
             exit 1
           fi
+          # release:prepare scaffolds "- TODO: release notes."; a
+          # scaffold that was never filled in must not ship.
+          if grep -q 'TODO' release-notes.md; then
+            echo "CHANGELOG section for $version still contains TODO" >&2
+            exit 1
+          fi
+          # The changelog section already names the Portable ZIP asset;
+          # only append the serve-over-HTTP warning, not a duplicate.
           {
             echo ""
             echo "---"
             echo ""
-            echo "Portable ZIP: \`task-tracer-$version.zip\` (SHA-256 sidecar attached). Extract and serve over HTTP; opening \`index.html\` as a file does not work. Live app: https://todo.muquew.com/"
+            echo "Extract the ZIP and serve it over HTTP; opening \`index.html\` as a file does not work. Live app: https://todo.muquew.com/"
           } >> release-notes.md
-      - name: Create GitHub Release
+      # Idempotent: re-running the workflow for the same tag updates
+      # the existing release (notes/title) and replaces the assets
+      # instead of failing because the release already exists.
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" \
-            "release/task-tracer-${GITHUB_REF_NAME#v}.zip" \
-            "release/task-tracer-${GITHUB_REF_NAME#v}.zip.sha256" \
-            --title "Task Tracer $GITHUB_REF_NAME" \
-            --notes-file release-notes.md \
-            --verify-tag
+          zip="release/task-tracer-${GITHUB_REF_NAME#v}.zip"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
+            gh release edit "$GITHUB_REF_NAME" \
+              --title "Task Tracer $GITHUB_REF_NAME" \
+              --notes-file release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              "$zip" \
+              "$zip.sha256" \
+              --title "Task Tracer $GITHUB_REF_NAME" \
+              --notes-file release-notes.md \
+              --verify-tag
+          fi
