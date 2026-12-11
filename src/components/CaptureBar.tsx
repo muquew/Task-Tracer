@@ -150,9 +150,9 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
   }, [value, parsed, status, focusToday, sharedDescription]);
 
   return (
-    <div>
+    <div className={styles.wrap}>
       <form
-        className={styles.capture}
+        className={`${styles.capture} ${status !== 'ready' ? styles.captureDisabled : ''}`}
         role="search"
         aria-label={s.quickCapture}
         onSubmit={(e) => {

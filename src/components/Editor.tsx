@@ -9,7 +9,7 @@ import { summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { showToast } from '../store/toast';
-import { ArchiveIcon, XIcon } from './icons';
+import { ArchiveIcon, TargetIcon, XIcon } from './icons';
 import { isPickerOpen } from './Pickers';
 import {
   DRAFT_KEY,
@@ -34,6 +34,9 @@ export function Editor() {
   const editor = useUiStore((st) => st.editor);
   const prefill = useUiStore((st) => st.editorPrefill);
   const closeEditor = useUiStore((st) => st.closeEditor);
+  const setFocusTask = useUiStore((st) => st.setFocusTask);
+  const status = useTaskStore((st) => st.status);
+  const readOnly = status !== 'ready';
   const tasks = useTaskStore((st) => st.tasks);
   const revision = useTaskStore((st) => st.revision);
   const createTask = useTaskStore((st) => st.createTask);
@@ -325,12 +328,26 @@ export function Editor() {
               setDragSubtask={setDragSubtask}
             />
           </div>
-          <div className={sheet.foot}>
+          <div className={`${sheet.foot} ${styles.editorFoot}`}>
+            {draft.target !== 'new' && task && !task.completed && !task.archived && (
+              <button
+                type="button"
+                className={`${sheet.btn} ${styles.focusBtn}`}
+                disabled={readOnly}
+                onClick={() => {
+                  close();
+                  setFocusTask(task.id);
+                }}
+              >
+                <TargetIcon /> {s.startFocus}
+              </button>
+            )}
             {draft.target !== 'new' && task && (
               <>
                 <button
                   type="button"
                   className={`${sheet.btn} ${styles.footLeft}`}
+                  disabled={readOnly}
                   onClick={() => {
                     void archiveMany([task.id], !task.archived);
                     close();
@@ -341,6 +358,7 @@ export function Editor() {
                 <button
                   type="button"
                   className={`${sheet.btn} ${styles.deleteBtn}`}
+                  disabled={readOnly}
                   onClick={() => {
                     void deleteMany([task.id]);
                     close();
@@ -353,7 +371,12 @@ export function Editor() {
             <button type="button" className={sheet.btn} onClick={requestClose}>
               {s.cancel}
             </button>
-            <button type="button" className={`${sheet.btn} ${sheet.btnPrimary}`} onClick={() => void save()}>
+            <button
+              type="button"
+              className={`${sheet.btn} ${sheet.btnPrimary}`}
+              disabled={readOnly}
+              onClick={() => void save()}
+            >
               {s.save}
             </button>
           </div>

@@ -48,6 +48,8 @@ export function Rail() {
   const tasks = useTaskStore((st) => st.tasks);
   const snooze = useTaskStore((st) => st.snooze);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
+  const status = useTaskStore((st) => st.status);
+  const readOnly = status !== 'ready';
   const now = new Date();
   const todayKey = localDateKey(now);
 
@@ -95,6 +97,7 @@ export function Rail() {
             <button
               type="button"
               className={styles.focusBtn}
+              disabled={readOnly}
               onClick={() => setFocusTask(next.id)}
             >
               {s.startFocus}
@@ -102,6 +105,7 @@ export function Rail() {
             <button
               type="button"
               className={styles.postponeBtn}
+              disabled={readOnly}
               onClick={() => void snooze(next.id, 60)}
             >
               {s.postpone1h}

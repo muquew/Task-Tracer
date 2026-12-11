@@ -41,8 +41,11 @@ interface Props {
   onSelectToggle?: (id: number) => void;
   /** Hide the plan toggle (e.g. inside Today where everything is planned). */
   hidePlanToggle?: boolean;
-  /** Always show row actions (planning sheet). */
-  showActions?: boolean;
+  /**
+   * Planning-sheet picker: one add toggle per row, no complete
+   * circle or overflow menu (audit P1-13).
+   */
+  picker?: boolean;
   dragHandle?: ReactNode;
 }
 
@@ -55,7 +58,7 @@ function TaskRowInner({
   selected = false,
   onSelectToggle,
   hidePlanToggle = false,
-  showActions = false,
+  picker = false,
   dragHandle,
 }: Props) {
   const s = useStrings();
@@ -67,6 +70,9 @@ function TaskRowInner({
   const snooze = useTaskStore((st) => st.snooze);
   const skip = useTaskStore((st) => st.skip);
   const openEditor = useUiStore((st) => st.openEditor);
+  const setFocusTask = useUiStore((st) => st.setFocusTask);
+  const status = useTaskStore((st) => st.status);
+  const readOnly = status !== 'ready';
   const dragControls = useDragControls();
   const reducedMotion = useReducedMotion();
   const [revealed, setRevealed] = useState(false);
@@ -80,6 +86,20 @@ function TaskRowInner({
   const whenClass =
     whenTone === 'over' ? styles.whenOver : whenTone === 'soon' ? styles.whenSoon : '';
   const repeating = task.repeatType !== 'none';
+  const repeatLabel =
+    task.repeatType === 'daily'
+      ? s.repeatDaily
+      : task.repeatType === 'weekly'
+        ? s.repeatWeekly
+        : task.repeatType === 'weekly-days'
+          ? s.repeatWeeklyDays
+          : task.repeatType === 'monthly'
+            ? s.repeatMonthly
+            : task.repeatType === 'monthly-last'
+              ? s.repeatMonthlyLast
+              : task.repeatType === 'custom'
+                ? `${s.repeatCustom.replace('N', String(task.repeatInterval))}`
+                : '';
 
   const focusSibling = (delta: number, current: HTMLElement) => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-task-row]')];
@@ -133,7 +153,7 @@ function TaskRowInner({
       tabIndex={0}
       role="article"
       aria-label={task.name}
-      drag={selectMode || task.archived ? false : 'x'}
+      drag={selectMode || picker || readOnly || task.archived ? false : 'x'}
       dragListener={false}
       dragControls={dragControls}
       dragConstraints={{ left: -144, right: 110 }}
@@ -168,7 +188,7 @@ function TaskRowInner({
         } else if (e.key === 'Enter' && !task.archived) {
           e.preventDefault();
           openEditor(task.id);
-        } else if (e.key === ' ' && !task.archived) {
+        } else if (e.key === ' ' && !task.archived && !readOnly) {
           e.preventDefault();
           void toggleComplete(task.id);
         }
@@ -182,7 +202,14 @@ function TaskRowInner({
       }
     >
       {dragHandle}
-      {selectMode ? (
+      {picker ? (
+        <span
+          className={`${styles.pickerMark} ${planned ? styles.pickerMarkOn : ''}`}
+          aria-hidden
+        >
+          <TargetIcon />
+        </span>
+      ) : selectMode ? (
         <button
           type="button"
           className={`${styles.selectBox} ${selected ? styles.selectOn : ''}`}
@@ -204,6 +231,7 @@ function TaskRowInner({
           role="checkbox"
           aria-checked={task.completed}
           aria-label={`${task.completed ? s.markIncomplete : s.markComplete}: ${task.name}`}
+          disabled={readOnly}
           onClick={() => void toggleComplete(task.id)}
           whileTap={{ scale: reducedMotion ? 1 : 0.82 }}
           animate={{ scale: reducedMotion ? 1 : task.completed ? [1, 1.22, 1] : 1 }}
@@ -213,14 +241,18 @@ function TaskRowInner({
         </motion.button>
       )}
       <div className={styles.body}>
-        <button
-          type="button"
-          className={styles.title}
-          disabled={task.archived}
-          onClick={() => openEditor(task.id)}
-        >
-          {task.name}
-        </button>
+        {picker ? (
+          <span className={styles.title}>{task.name}</span>
+        ) : (
+          <button
+            type="button"
+            className={styles.title}
+            disabled={task.archived}
+            onClick={() => openEditor(task.id)}
+          >
+            {task.name}
+          </button>
+        )}
         <div className={styles.meta}>
           {task.project && (
             <>
@@ -244,7 +276,9 @@ function TaskRowInner({
               <span className={styles.sep}>·</span>
               <span className={styles.metaIcon} title={s.repeat}>
                 <RepeatIcon />
-                {task.repeatPaused ? s.repeatPaused : ''}
+                <span className={styles.repeatLabel}>
+                  {task.repeatPaused ? s.repeatPaused : repeatLabel}
+                </span>
               </span>
             </>
           )}
@@ -277,15 +311,28 @@ function TaskRowInner({
           {when}
         </div>
       )}
-      {!selectMode && (
-        <div className={`${styles.actions} ${showActions ? styles.actionsVisible : ''}`}>
+      {picker ? (
+        <button
+          type="button"
+          className={`${styles.pickerToggle} ${planned ? styles.pickerToggleOn : ''}`}
+          aria-pressed={planned}
+          aria-label={planned ? s.removeFromPlan : s.addToPlan}
+          disabled={readOnly}
+          onClick={() => void planToggle(task.id)}
+        >
+          {planned ? s.addedToToday : s.addShort}
+        </button>
+      ) : (
+        !selectMode && (
+        <div className={styles.actions}>
           {!hidePlanToggle && !task.completed && !task.archived && (
             <button
               type="button"
-              className={`${styles.actBtn} ${planned ? styles.actOn : ''}`}
+              className={`${styles.actBtn} ${styles.planBtn} ${planned ? styles.actOn : ''}`}
               aria-pressed={planned}
               aria-label={planned ? s.removeFromPlan : s.addToPlan}
               title={planned ? s.removeFromPlan : s.addToPlan}
+              disabled={readOnly}
               onClick={() => void planToggle(task.id)}
             >
               <TargetIcon />
@@ -320,6 +367,16 @@ function TaskRowInner({
                 {!task.completed && !task.archived && (
                   <DropdownMenu.Item
                     className={menuStyles.item}
+                    disabled={readOnly}
+                    onSelect={() => setFocusTask(task.id)}
+                  >
+                    <TargetIcon /> {s.startFocus}
+                  </DropdownMenu.Item>
+                )}
+                {!task.completed && !task.archived && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    disabled={readOnly}
                     onSelect={() => void planToggle(task.id)}
                   >
                     <TargetIcon /> {planned ? s.removeFromPlan : s.addToPlan}
@@ -328,6 +385,7 @@ function TaskRowInner({
                 {repeating && !task.repeatPaused && !task.completed && (
                   <DropdownMenu.Item
                     className={menuStyles.item}
+                    disabled={readOnly}
                     onSelect={() => void skip(task.id)}
                   >
                     <RepeatIcon /> {s.skipRepeat}
@@ -336,6 +394,7 @@ function TaskRowInner({
                 {!task.completed && !task.archived && (
                   <DropdownMenu.Item
                     className={menuStyles.item}
+                    disabled={readOnly}
                     onSelect={() => void snooze(task.id)}
                   >
                     <ClockIcon /> {s.snooze}
@@ -344,12 +403,14 @@ function TaskRowInner({
                 <DropdownMenu.Separator className={menuStyles.sep} />
                 <DropdownMenu.Item
                   className={menuStyles.item}
+                  disabled={readOnly}
                   onSelect={() => void archiveMany([task.id], !task.archived)}
                 >
                   <ArchiveIcon /> {task.archived ? s.restore : s.archive}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
                   className={`${menuStyles.item} ${menuStyles.danger}`}
+                  disabled={readOnly}
                   onSelect={() => setConfirmDelete(true)}
                 >
                   <TrashIcon /> {s.delete}
@@ -358,13 +419,18 @@ function TaskRowInner({
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         </div>
+        )
       )}
     </motion.div>
       {confirmDelete && (
       <Dialog.Root open={confirmDelete} onOpenChange={setConfirmDelete}>
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <Dialog.Content
+            className={`${sheet.sheet} ${sheet.confirmSheet}`}
+            aria-describedby={undefined}
+          >
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title>
                 {s.delete}: {task.name}
@@ -372,6 +438,14 @@ function TaskRowInner({
               <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
                 <XIcon />
               </Dialog.Close>
+            </div>
+            <div className={sheet.body}>
+              <p className={sheet.confirmBody}>{s.deleteConfirmBody}</p>
+              {(task.project || task.dueLocalDate) && (
+                <p className={sheet.confirmMeta}>
+                  {[task.project, task.dueLocalDate].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
             <div className={sheet.foot}>
               <button
@@ -391,7 +465,7 @@ function TaskRowInner({
                   void deleteMany([task.id]);
                 }}
               >
-                {s.confirmAction}
+                {s.delete}
               </button>
             </div>
           </Dialog.Content>
@@ -418,6 +492,6 @@ export const TaskRow = memo(TaskRowInner, (prev, next) =>
   prev.selected === next.selected &&
   Boolean(prev.onSelectToggle) === Boolean(next.onSelectToggle) &&
   prev.hidePlanToggle === next.hidePlanToggle &&
-  prev.showActions === next.showActions &&
+  prev.picker === next.picker &&
   prev.dragHandle === next.dragHandle,
 );

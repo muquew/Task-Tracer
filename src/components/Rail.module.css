@@ -196,3 +196,9 @@
   font-size: var(--text-md);
   padding: 8px 4px;
 }
+
+.focusBtn:disabled,
+.postponeBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

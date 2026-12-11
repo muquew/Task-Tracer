@@ -10,6 +10,7 @@ import {
   ClockIcon,
   FlagIcon,
   InboxIcon,
+  SearchIcon,
   SlidersIcon,
   SunIcon,
   XIcon,
@@ -32,6 +33,8 @@ export function Sidebar() {
   const setLibrary = useUiStore((st) => st.setLibrary);
   const applySavedView = useUiStore((st) => st.applySavedView);
   const openSettings = useUiStore((st) => st.openSettings);
+  const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
+  const status = useTaskStore((st) => st.status);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -112,7 +115,9 @@ export function Sidebar() {
                 className={styles.dot}
                 style={{ '--c': projectColor(p.name) } as CSSProperties}
               />
-              {p.name}
+              <span className={styles.projName} title={p.name}>
+                {p.name}
+              </span>
               <span className={styles.count}>{formatNumber(language, p.activeCount)}</span>
             </button>
           ))}
@@ -170,12 +175,36 @@ export function Sidebar() {
       ))}
 
       <div className={styles.sideFoot}>
-        <button type="button" className={styles.footItem} onClick={() => openSettings('data')}>
+        <button
+          type="button"
+          className={styles.footItem}
+          disabled={status !== 'ready'}
+          onClick={() => setPaletteOpen(true)}
+        >
+          <SearchIcon />
+          {s.commandPalette}
+          <kbd className={styles.kbd}>⌘K</kbd>
+        </button>
+        <button
+          type="button"
+          className={`${styles.footItem} ${route.kind === 'settings' ? styles.footActive : ''}`}
+          aria-current={route.kind === 'settings' ? 'page' : undefined}
+          onClick={() => openSettings('data')}
+        >
           <SlidersIcon />
           {s.settingsData}
           <kbd className={styles.kbd}>Ctrl M</kbd>
         </button>
-        <button type="button" className={styles.backup} onClick={() => openSettings('data')}>
+        <button
+          type="button"
+          className={styles.backup}
+          title={
+            currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
+              ? s.backupDue
+              : s.backedUp
+          }
+          onClick={() => openSettings('data')}
+        >
           <span
             className={`${styles.backupDot} ${
               currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
@@ -196,7 +225,11 @@ export function Sidebar() {
       >
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <Dialog.Content
+            className={`${sheet.sheet} ${sheet.confirmSheet}`}
+            aria-describedby={undefined}
+          >
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title>
                 {s.deleteView}: {deletingView?.name}
@@ -204,6 +237,9 @@ export function Sidebar() {
               <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
                 <XIcon />
               </Dialog.Close>
+            </div>
+            <div className={sheet.body}>
+              <p className={sheet.confirmBody}>{s.deleteConfirmBody}</p>
             </div>
             <div className={sheet.foot}>
               {/* eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog */}
@@ -218,7 +254,7 @@ export function Sidebar() {
                   setDeletingView(null);
                 }}
               >
-                {s.confirmAction}
+                {s.delete}
               </button>
             </div>
           </Dialog.Content>

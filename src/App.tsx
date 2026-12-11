@@ -1,4 +1,5 @@
-import { memo, Suspense, useEffect, useRef } from 'react';
+import { memo, Suspense, useEffect, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { importWithRetry, lazyWithRetry } from './lazy';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LazyMotion, MotionConfig } from 'motion/react';
@@ -69,14 +70,28 @@ function prefetchLazyChunks(): void {
   schedule(next);
 }
 import { NotificationStack } from './components/NotificationStack';
-import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
+import { formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
-import { currentBackupFreshness, localDateKey } from './store/selectors';
+import {
+  currentBackupFreshness,
+  localDateKey,
+  projectColor,
+  summarizeProjects,
+} from './store/selectors';
 import { useUiStore } from './store/ui';
 import { showToast, useToastStore } from './store/toast';
 import { dueReminders, nextReminderWakeAt } from './domain/reminders';
-import { FolderIcon, InboxIcon, PlusIcon, SlidersIcon, SunIcon } from './components/icons';
+import {
+  FolderIcon,
+  InboxIcon,
+  PlusIcon,
+  SearchIcon,
+  SlidersIcon,
+  SunIcon,
+  XIcon,
+} from './components/icons';
+import sheet from './components/Sheet.module.css';
 import styles from './App.module.css';
 
 function isField(target: EventTarget | null): boolean {
@@ -108,6 +123,8 @@ export default function App() {
   const paletteOpen = useUiStore((st) => st.paletteOpen);
   const chooseOpen = useUiStore((st) => st.chooseOpen);
   const focusTaskId = useUiStore((st) => st.focusTaskId);
+  const [projectSheetOpen, setProjectSheetOpen] = useState(false);
+  const [bootSkeleton, setBootSkeleton] = useState(false);
   const backupToastShown = useRef(false);
   const urlHandled = useRef(false);
 
@@ -115,6 +132,13 @@ export default function App() {
     void load();
     prefetchLazyChunks();
   }, [load]);
+
+  // Boot skeleton only if loading actually drags (audit P2-28).
+  useEffect(() => {
+    if (status !== 'loading') return;
+    const timer = window.setTimeout(() => setBootSkeleton(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -457,6 +481,13 @@ export default function App() {
             <main className={styles.boot} id="mainContent" tabIndex={-1} aria-busy="true">
               <div className={styles.bootMark} aria-hidden />
               <p>{s.loading}</p>
+              {bootSkeleton && (
+                <div className={styles.skeleton} aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              )}
             </main>
           ) : (
             <>
@@ -496,6 +527,16 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={styles.bbItem}
+            aria-label={s.commandPalette}
+            disabled={status !== 'ready'}
+            onClick={() => setPaletteOpen(true)}
+          >
+            <SearchIcon />
+            {s.paletteShort}
+          </button>
+          <button
+            type="button"
             className={styles.bbPlus}
             aria-label={s.quickCapture}
             disabled={status !== 'ready'}
@@ -506,7 +547,9 @@ export default function App() {
           <button
             type="button"
             className={`${styles.bbItem} ${route.kind === 'project' ? styles.active : ''}`}
-            onClick={() => navigate({ kind: 'library' })}
+            aria-current={route.kind === 'project' ? 'page' : undefined}
+            aria-haspopup="dialog"
+            onClick={() => setProjectSheetOpen(true)}
           >
             <FolderIcon />
             {s.projects}
@@ -533,9 +576,80 @@ export default function App() {
             <FocusView />
           </Suspense>
         </ErrorBoundary>
+        <ProjectSheet
+          open={projectSheetOpen}
+          onOpenChange={setProjectSheetOpen}
+        />
         <NotificationStack />
       </div>
     </MotionConfig>
     </LazyMotion>
+  );
+}
+
+
+/**
+ * Mobile project picker (audit P0-3): the sidebar is hidden on
+ * touch widths, so the bottom 项目 tab opens this sheet instead
+ * of silently landing in the Library.
+ */
+function ProjectSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
+  const tasks = useTaskStore((st) => st.tasks);
+  const navigate = useUiStore((st) => st.navigate);
+  const projects = summarizeProjects(tasks);
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={sheet.overlay} />
+        <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <div className={sheet.grabber} aria-hidden />
+          <div className={sheet.head}>
+            <Dialog.Title asChild>
+              <h2>{s.projects}</h2>
+            </Dialog.Title>
+            <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
+              <XIcon />
+            </Dialog.Close>
+          </div>
+          <div className={sheet.body}>
+            {projects.length === 0 ? (
+              <div className={styles.projectEmpty}>
+                <b>{s.noProjects}</b>
+                <span>{s.noProjectsHint}</span>
+              </div>
+            ) : (
+              projects.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className={styles.projectRow}
+                  onClick={() => {
+                    onOpenChange(false);
+                    navigate({ kind: 'project', name: p.name });
+                  }}
+                >
+                  <span
+                    className={styles.projectDot}
+                    style={{ background: projectColor(p.name) }}
+                  />
+                  <span className={styles.projectName}>{p.name}</span>
+                  <span className={styles.projectCount}>
+                    {formatTaskCount(language, p.activeCount)}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

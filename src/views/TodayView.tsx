@@ -141,7 +141,12 @@ export function TodayView() {
         </div>
 
         <div className={styles.planBar}>
-          <button type="button" className={styles.chooseBtn} onClick={() => setChooseOpen(true)}>
+          <button
+            type="button"
+            className={styles.chooseBtn}
+            disabled={status !== 'ready'}
+            onClick={() => setChooseOpen(true)}
+          >
             {s.chooseTasks}
             {carryoverCount > 0 && <span className={styles.carryBadge}>{formatNumber(language, carryoverCount)}</span>}
           </button>

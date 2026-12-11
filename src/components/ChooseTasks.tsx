@@ -44,12 +44,13 @@ export function ChooseTasks() {
       <Dialog.Portal>
         <Dialog.Overlay className={sheet.overlay} />
         <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <div className={sheet.grabber} aria-hidden />
           <div className={sheet.head}>
             <Dialog.Title asChild>
               <h2>{s.chooseTasks}</h2>
             </Dialog.Title>
             <span className={styles.count}>
-              {s.today} {formatTaskCount(language, plannedCount)}
+              {s.plannedToday} {formatTaskCount(language, plannedCount)}
             </span>
             <Dialog.Close asChild>
               <button type="button" className={sheet.closeBtn} aria-label={s.close}>
@@ -72,7 +73,7 @@ export function ChooseTasks() {
                     task={t}
                     when={t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined}
                     whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
-                    showActions
+                    picker
                   />
                 ))}
               </section>
@@ -96,7 +97,7 @@ export function ChooseTasks() {
                         : undefined
                   }
                   whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
-                  showActions
+                  picker
                 />
               ))}
               {candidates.length > shown && (
@@ -112,6 +113,15 @@ export function ChooseTasks() {
                 <p className={styles.empty}>{s.noMatches}</p>
               )}
             </section>
+          </div>
+          <div className={sheet.foot}>
+            <button
+              type="button"
+              className={`${sheet.btn} ${sheet.btnPrimary}`}
+              onClick={() => setOpen(false)}
+            >
+              {s.focusDone}
+            </button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

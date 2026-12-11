@@ -245,3 +245,20 @@ export function LogoIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export function DownloadIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 4v11M7.5 11.5 12 16l4.5-4.5M5 20h14" />
+    </svg>
+  );
+}
+
+export function AlertIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 6v7" />
+      <circle cx="12" cy="16.8" r="0.4" fill="currentColor" />
+    </svg>
+  );
+}
