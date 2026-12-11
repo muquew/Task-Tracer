@@ -34,6 +34,7 @@ export function CaptureSheet() {
           <div className={`${sheet.body} ${styles.body}`}>
             <CaptureBar
               focusToday
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- user tapped + to capture; input is the point
               autoFocus
               onSubmitted={() => setOpen(false)}
               onCleared={() => setOpen(false)}
