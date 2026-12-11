@@ -16,9 +16,9 @@ import { normalizeImportedTasks, normalizeLoadedTasks } from './normalize';
 import { normalizeSavedViews, planSavedViewsMerge } from './saved-views';
 import type { Task } from './types';
 
-import richFixture from '../../../task-tracer-audit/fixtures/task-backup-rich-5.3.0.json';
-import plainFixture from '../../../task-tracer-audit/fixtures/task-backup-5.3.0.json';
-import viewsFixture from '../../../task-tracer-audit/fixtures/saved-views-5.3.0.json';
+import richFixture from './fixtures/task-backup-rich-5.3.0.json';
+import plainFixture from './fixtures/task-backup-5.3.0.json';
+import viewsFixture from './fixtures/saved-views-5.3.0.json';
 
 const FIXTURES: Record<string, unknown> = {
   'task-backup-rich-5.3.0.json': richFixture,

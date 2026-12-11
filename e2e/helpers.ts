@@ -1,0 +1,130 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Shared drivers for the E2E suite. Semantic locators only
+ * (role/label/placeholder/text) — no CSS classes or ids — so the suite
+ * tracks user-visible behavior, not markup. UI language is zh-CN
+ * (pinned via `locale` in playwright.config.ts).
+ *
+ * The import fixture is the 5.3.0 rich backup generated from the legacy
+ * app during Phase 0 (byte-identical to `src/dev/rich-fixture.json` and
+ * to the audit copy in task-tracer-audit/fixtures/).
+ */
+export const FIXTURE_PATH = fileURLToPath(
+  new URL('./fixtures/task-backup-rich-5.3.0.json', import.meta.url),
+);
+
+export interface FixtureTask {
+  name: string;
+  project: string;
+  tags: string[];
+  repeatType: string;
+  completed: boolean;
+  archived: boolean;
+  [key: string]: unknown;
+}
+
+export function readFixture(): { version: string; tasks: FixtureTask[] } {
+  return JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as {
+    version: string;
+    tasks: FixtureTask[];
+  };
+}
+
+/** YYYY-MM-DD for `offsetDays` from today in Asia/Tokyo (app timezone). */
+export function tokyoDateKey(offsetDays = 0): string {
+  const base = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(base);
+}
+
+/** Load the app and wait until the data layer reports ready. */
+export async function gotoApp(page: Page): Promise<void> {
+  await page.goto('/');
+  // Capture input is disabled until IndexedDB load completes.
+  await expect(captureInput(page)).toBeEnabled();
+}
+
+export function captureInput(page: Page): Locator {
+  return page.getByPlaceholder(/添加任务/);
+}
+
+/** Type into quick capture and submit; asserts the input cleared. */
+export async function capture(page: Page, text: string): Promise<void> {
+  const input = captureInput(page);
+  await input.click();
+  await input.fill(text);
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+}
+
+/** A task row, located by its accessible name (the task title). */
+export function taskRow(page: Page, title: string): Locator {
+  return page.getByRole('article', { name: title, exact: true });
+}
+
+export function main(page: Page): Locator {
+  return page.getByRole('main');
+}
+
+export async function goToday(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^今天/ }).first().click();
+  await expect(captureInput(page)).toBeVisible();
+}
+
+export async function goLibrary(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^任务库/ }).first().click();
+  await expect(page.getByPlaceholder(/搜索任务/)).toBeVisible();
+}
+
+export async function goSettings(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '设置与数据' }).click();
+  await expect(page.getByRole('tablist', { name: '设置与数据' })).toBeVisible();
+}
+
+/** The single-toast status line, filtered by message text. */
+export function toast(page: Page, text: string | RegExp): Locator {
+  return page.getByRole('status').filter({ hasText: text });
+}
+
+/**
+ * Click the current toast's 撤销 (undo) action. Exiting toasts linger in
+ * the DOM during their exit animation, so several 撤销 buttons can
+ * coexist; the newest toast is last.
+ */
+export async function clickUndo(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '撤销', exact: true }).last().click();
+}
+
+/** Open the editor sheet for a task by clicking its title. */
+export async function openEditor(page: Page, title: string): Promise<Locator> {
+  await taskRow(page, title).getByRole('button', { name: title, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '编辑任务' })).toBeVisible();
+  return dialog;
+}
+
+/**
+ * Import the 5.3.0 rich fixture through Settings → 数据 → 导入备份,
+ * accepting the default replace mode. Assumes an empty database, so no
+ * pre-import snapshot step is required.
+ */
+export async function importFixture(page: Page): Promise<void> {
+  const fixture = readFixture();
+  await goSettings(page);
+  await page.getByRole('tab', { name: '数据' }).click();
+  await page.getByLabel('导入备份', { exact: true }).setInputFiles(FIXTURE_PATH);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '导入备份' })).toBeVisible();
+  await expect(dialog.getByText('完整性校验通过')).toBeVisible();
+  await dialog
+    .getByRole('button', { name: `继续替换 ${fixture.tasks.length}` })
+    .click();
+  await expect(toast(page, /已导入/)).toBeVisible();
+}

@@ -11,7 +11,7 @@
  * The TypeScript sources in src/data are compiled to a temp dir with the
  * repo's own typescript devDependency, then required as CommonJS.
  *
- * Usage: node scripts-verify/roundtrip.mjs
+ * Usage: node scripts/verify-roundtrip.mjs
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..');
-const fixturesDir = resolve(repoRoot, '..', 'task-tracer-audit', 'fixtures');
+const fixturesDir = resolve(repoRoot, 'src', 'data', 'fixtures');
 const require = createRequire(join(repoRoot, 'package.json'));
 
 const buildDir = mkdtempSync(join(tmpdir(), 'task-tracer-data-'));
@@ -81,10 +81,10 @@ try {
   );
 
   const { IDBFactory } = require('fake-indexeddb');
-  const { openTaskRepository } = require(join(buildDir, 'repository.js'));
-  const backup = require(join(buildDir, 'backup.js'));
-  const { normalizeLoadedTasks } = require(join(buildDir, 'normalize.js'));
-  const { planSavedViewsMerge } = require(join(buildDir, 'saved-views.js'));
+  const { openTaskRepository } = require(join(buildDir, 'data', 'repository.js'));
+  const backup = require(join(buildDir, 'data', 'backup.js'));
+  const { normalizeLoadedTasks } = require(join(buildDir, 'data', 'normalize.js'));
+  const { planSavedViewsMerge } = require(join(buildDir, 'data', 'saved-views.js'));
 
   const readFixture = (name) => JSON.parse(readFileSync(join(fixturesDir, name), 'utf8'));
 

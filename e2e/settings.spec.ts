@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+import {
+  capture,
+  captureInput,
+  goSettings,
+  gotoApp,
+  taskRow,
+} from './helpers';
+
+test.describe('settings', () => {
+  test('dark theme persists after reload', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '外观' }).click();
+
+    await page.getByLabel('主题', { exact: true }).selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('language switch zh → en changes UI and persists', async ({ page }) => {
+    await gotoApp(page);
+    await expect(page.getByRole('button', { name: /^任务库/ }).first()).toBeVisible();
+    await goSettings(page);
+    await page.getByRole('tab', { name: '外观' }).click();
+
+    await page.getByLabel('语言', { exact: true }).selectOption('en');
+    await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Today/ }).first()).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByPlaceholder(/Add a task/)).toBeEnabled();
+    await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
+  });
+});
+
+test.describe('offline / persistence', () => {
+  // Service worker precaches the shell: offline reload must serve the
+  // app and local data (IndexedDB) must persist.
+  test('task created and completed offline persists after reload', async ({ page, context }) => {
+    await gotoApp(page);
+    await capture(page, '离线任务E2E');
+    await expect(taskRow(page, '离线任务E2E')).toBeVisible();
+
+    await context.setOffline(true);
+    await taskRow(page, '离线任务E2E')
+      .getByRole('checkbox', { name: '标记为已完成: 离线任务E2E' })
+      .click();
+    await expect(
+      taskRow(page, '离线任务E2E').getByRole('checkbox', {
+        name: '标记为未完成: 离线任务E2E',
+      }),
+    ).toBeChecked();
+    // Back online: wait for the SW to control the page and precache,
+    // reload once online (first load may predate SW control), then
+    // reload fully offline.
+    await context.setOffline(false);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      // Precache must be populated before going offline.
+      for (let i = 0; i < 50; i += 1) {
+        const keys = await caches.keys();
+        if (keys.length > 0) {
+          const cache = await caches.open(keys[0]!);
+          if ((await cache.keys()).length > 10) break;
+        }
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    });
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await expect(
+      taskRow(page, '离线任务E2E').getByRole('checkbox', {
+        name: '标记为未完成: 离线任务E2E',
+      }),
+    ).toBeChecked();
+    await context.setOffline(false);
+  });
+});
