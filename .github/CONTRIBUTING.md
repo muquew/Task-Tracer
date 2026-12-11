@@ -1,6 +1,6 @@
 # Contributing
 
-Task Tracer 6.1.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。需要 Node.js 22+。
+Task Tracer 6.1.0：React 19 + Vite + TypeScript PWA。需要 Node.js 22+。
 
 数据契约见 [docs/data-format.md](../docs/data-format.md)，版本记录见 [docs/changelog.md](../docs/changelog.md)。
 
@@ -22,7 +22,7 @@ npm run dev
 | `npm run test:e2e` | Playwright 行为套件：Chromium / Firefox / WebKit / mobile |
 | `npm run test:a11y` | axe 无障碍审计，serious/critical 为门禁 |
 | `npm run build:icons` | 由单一 SVG 源生成 favicon 与 PWA 图标 |
-| `npm run build:social` | 生成独立的 GitHub social preview 产品图 |
+| `npm run build:social` | 生成 GitHub social preview（logo + 名称 + 一句话） |
 | `npm run build:release` | 生产构建 + 便携 ZIP 与 SHA-256 到 `release/` |
 | `npm run version:sync` | 以 `package.json` 为准同步全部版本引用并校验 |
 | `npm run release:prepare -- x.y.z` | 升版、同步版本、生成 changelog 段并跑 `check` |
@@ -31,7 +31,7 @@ npm run dev
 
 ## 架构与分层
 
-静态 PWA，无服务器。数据存于 IndexedDB，与 5.3.0 共用同一数据库和备份格式。技术栈：React 19、TypeScript、Vite、Zustand、Motion、Radix Dialog/DropdownMenu、CSS Modules + design tokens、原生 IndexedDB、Vitest + Playwright、Vercel 静态托管。Geist 字体自托管，不发第三方请求。
+静态 PWA；数据存于 IndexedDB，与 5.3.0 共用同一数据库和备份格式（承诺与契约见 data-format）。技术栈：React 19、TypeScript、Vite、Zustand、Motion、Radix Dialog/DropdownMenu、CSS Modules + design tokens、原生 IndexedDB、Vitest + Playwright、Vercel 静态托管。Geist 字体自托管。
 
 依赖方向：`views/components → store → data/domain`。
 
@@ -49,7 +49,7 @@ PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capt
 
 设计基准：Apple 方向、暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。`docs/assets/` 截图是视觉对照；可见变更后按生产构建、合成数据重新生成受影响截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素；交互元素使用真实按钮/输入框或 Radix primitive，不手写焦点陷阱。
 
-Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run build:icons`，同步 `src/components/icons.tsx` 的 `LogoIcon`，生成文件与 SVG 一并提交。Social preview 是独立产品介绍图，由 `npm run build:social` 生成，不随图标脚本覆盖。
+Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run build:icons`，同步 `src/components/icons.tsx` 的 `LogoIcon`，生成文件与 SVG 一并提交。Social preview 只含 logo、名称与一句话，由 `npm run build:social` 生成，不随图标脚本覆盖。
 
 ## 测试门禁
 
@@ -66,6 +66,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 - 版本以 `package.json` 为唯一来源。`npm run version:sync` 同步 `package-lock.json`、诊断常量与本文版本头，并要求 changelog 已有当前版本段；CI 以 `--check` 拦截漂移。
 - 发布后确认 Vercel 部署成功，在线验证新版本、既有本地数据、快速记录与备份导出。
 - 设计决策先出候选再定案：重要或难逆转的界面、品牌与方案选择，至少给出三个真正不同的候选，写明可核查的验收标准，挑刺迭代后再应用；主观门面（LOGO、README、social preview）须经维护者选定。琐碎可逆改动直接做。
+- 编辑分配：每条信息只有一个家——README 只讲是什么/长什么样/怎么开始，功能教育在应用内帮助，数据承诺在 data-format，开发与工作方式在本文，social preview 与各描述字段各一句话。同一卖点不在多个表面复述。
 - 不改写已发布 Git 历史；凭据、私有会话与个人数据不得进入源码、测试报告或站点。
 
 ### 数据红线
@@ -90,7 +91,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 
 ## 安全报告
 
-无账号、无服务器、无同步；数据按 origin 存于 IndexedDB，永不传输，静态资源全部自托管。
+数据边界见 [docs/data-format.md](../docs/data-format.md)。
 
 关注范围：任务文本、导入备份、`?add=` 与 share target 带来的 XSS/HTML 注入；伪造备份或保存视图在导入时破坏既有数据；Service Worker/缓存投毒；点击劫持；随包依赖漏洞；任何本地数据外泄。现有防线包括严格 CSP 与安全头、导入前预览与校验和、事务写入与乐观并发、破坏性操作前恢复点、导入/恢复/删除可撤销。
 

@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Task Tracer is a local-first task workspace. Describe your workflow with synthetic examples; do not include personal task data. A suggestion does not imply an implementation date or a paid-edition commitment.
+        Describe your workflow with synthetic examples; do not include personal task data. A suggestion does not imply an implementation date or a paid-edition commitment.
 
         请用示例说明实际需求，勿包含个人任务数据。功能建议不代表已确定开发时间或专业版承诺。
   - type: textarea
