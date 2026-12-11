@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+import { capture, captureInput, gotoApp, taskRow } from './helpers';
+
+test('global shortcuts: navigate, capture, search, help deep-link highlight', async ({ page }) => {
+  await gotoApp(page);
+  await capture(page, '快捷键任务');
+
+  // Mod+2 → library, / → search focused, Mod+1 → today.
+  await page.keyboard.press('Control+2');
+  await expect(page.getByRole('heading', { name: '全部任务' })).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(page.getByPlaceholder(/搜索任务/)).toBeFocused();
+  await page.keyboard.press('Control+1');
+  await expect(captureInput(page)).toBeVisible();
+
+  // c focuses capture from anywhere outside a field.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('c');
+  await expect(captureInput(page)).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+
+  // ? opens Help at the model chapter, highlighted.
+  await page.keyboard.press('Shift+/');
+  const model = page.locator('#help-model');
+  await expect(model).toBeVisible();
+  await expect(model).toHaveClass(/helpHighlight/);
+  // Shortcut table is registry-generated, platform-formatted.
+  await expect(page.locator('#help-shortcuts')).toContainText(/Ctrl\+K|⌘K/);
+});
+
+test('row shortcuts: t toggles today, f opens focus', async ({ page }) => {
+  await gotoApp(page);
+  await page.keyboard.press('Control+2');
+  await capture(page, '行内快捷键任务');
+  const row = taskRow(page, '行内快捷键任务');
+  await row.focus();
+  await page.keyboard.press('t');
+  await page.keyboard.press('Control+1');
+  await expect(taskRow(page, '行内快捷键任务')).toBeVisible();
+  await taskRow(page, '行内快捷键任务').focus();
+  await page.keyboard.press('f');
+  await expect(page.getByRole('dialog')).toContainText('行内快捷键任务');
+});
+
+test('onboarding: first run once, skippable, replayable from settings', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => localStorage.removeItem('onboarding-done'));
+  await page.reload();
+  await expect(page.getByRole('dialog')).toContainText('随手写下');
+  await page.getByRole('button', { name: '下一步' }).click();
+  await expect(page.getByRole('dialog')).toContainText('只把今天要做的');
+  await page.getByRole('button', { name: '跳过' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Once only: reload does not bring it back.
+  await page.reload();
+  await expect(captureInput(page)).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Replay from Settings > Appearance.
+  await page.keyboard.press('Control+,');
+  await page.getByRole('tab', { name: /通用|外观|General|Appearance/ }).click();
+  await page.getByRole('button', { name: '重看引导' }).click();
+  await expect(page.getByRole('dialog')).toContainText('随手写下');
+});

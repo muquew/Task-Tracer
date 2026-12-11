@@ -34,6 +34,17 @@ export default defineConfig({
     // The app honors prefers-reduced-motion; this keeps row/toast
     // animations from racing assertions.
     reducedMotion: 'reduce',
+    // The first-run intro is covered by its own spec; every other
+    // test starts as a returning user.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: BASE_URL,
+          localStorage: [{ name: 'onboarding-done', value: '1' }],
+        },
+      ],
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

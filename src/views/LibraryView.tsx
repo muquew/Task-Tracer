@@ -402,7 +402,7 @@ export function LibraryView() {
             <CalendarIcon /> <span className={styles.segLabel}>{s.calendar}</span>
           </button>
         </div>
-        <HelpLink anchor="search" label={s.helpSearch} />
+        <HelpLink anchor="desk" label={s.helpSearch} />
       </div>
 
       <div className={styles.chips}>

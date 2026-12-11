@@ -25,6 +25,7 @@ import {
   TrashIcon,
 } from './icons';
 import { springSnappy } from '../motion-tokens';
+import { shortcutLabel } from '../shortcuts';
 import styles from './TaskRow.module.css';
 import menuStyles from './Menu.module.css';
 import sheet from './Sheet.module.css';
@@ -196,6 +197,12 @@ function TaskRowInner({
         } else if (e.key === ' ' && !task.archived && !readOnly) {
           e.preventDefault();
           void toggleComplete(task.id);
+        } else if (e.key === 'f' && !task.completed && !task.archived && !readOnly) {
+          e.preventDefault();
+          setFocusTask(task.id);
+        } else if (e.key === 't' && !task.completed && !task.archived && !readOnly) {
+          e.preventDefault();
+          void planToggle(task.id);
         }
       }}
       className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''} ${planned && !picker && !hidePlanToggle ? styles.rowPlanned : ''}`}
@@ -337,7 +344,7 @@ function TaskRowInner({
               className={`${styles.actBtn} ${styles.planBtn} ${planned ? styles.actOn : ''}`}
               aria-pressed={planned}
               aria-label={planned ? s.removeFromPlan : s.addToPlan}
-              title={planned ? s.removeFromPlan : s.addToPlan}
+              title={`${planned ? s.removeFromPlan : s.addToPlan} (${shortcutLabel('rowPlan')})`}
               disabled={readOnly}
               onClick={() => void planToggle(task.id)}
             >
@@ -367,7 +374,7 @@ function TaskRowInner({
                     className={menuStyles.item}
                     onSelect={() => openEditor(task.id)}
                   >
-                    <PencilIcon /> {s.edit}
+                    <PencilIcon /> {s.edit}<span className={menuStyles.hint}>{shortcutLabel('rowEdit')}</span>
                   </DropdownMenu.Item>
                 )}
                 {!task.completed && !task.archived && (
@@ -376,7 +383,7 @@ function TaskRowInner({
                     disabled={readOnly}
                     onSelect={() => setFocusTask(task.id)}
                   >
-                    <FocusIcon size={16} /> {s.startFocus}
+                    <FocusIcon size={16} /> {s.startFocus}<span className={menuStyles.hint}>{shortcutLabel('rowFocus')}</span>
                   </DropdownMenu.Item>
                 )}
                 {!task.completed && !task.archived && (
@@ -386,7 +393,7 @@ function TaskRowInner({
                     onSelect={() => void planToggle(task.id)}
                   >
                     {planned ? <ReturnToLibraryIcon size={16} /> : <AddToTodayIcon size={16} />}
-                    {planned ? s.removeFromPlan : s.addToPlan}
+                    {planned ? s.removeFromPlan : s.addToPlan}<span className={menuStyles.hint}>{shortcutLabel('rowPlan')}</span>
                   </DropdownMenu.Item>
                 )}
                 {repeating && !task.repeatPaused && !task.completed && (

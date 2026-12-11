@@ -1,124 +1,152 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { checkForUpdate } from '../../pwa';
-import { useUiStore } from '../../store/ui';
+import { SHORTCUTS, formatShortcut } from '../../shortcuts';
+import { useUiStore, type HelpAnchor } from '../../store/ui';
 import styles from '../SettingsView.module.css';
 import type { SettingsState } from './useSettingsState';
 
-/** Settings "help" tab markup; state lives in useSettingsState. */
+/**
+ * Settings "help" tab. Order follows the product: the model first,
+ * then capture, the desk/library, Focus, reminders, data, and the
+ * shortcut table generated from the registry. A title-side info
+ * icon deep-links here: scroll to the chapter and pulse it so the
+ * eye lands on the exact section asked about.
+ */
 export function HelpPanel({ ctx }: { ctx: SettingsState }) {
   const {
     s, unavailable, setPaletteOpen, updateStatus, setUpdateStatus,
     canInstall, promptInstall,
   } = ctx;
   const helpAnchor = useUiStore((st) => st.helpAnchor);
-  // Deep link from a title-side info icon: land on that chapter.
+  const setOnboardingOpen = useUiStore((st) => st.setOnboardingOpen);
+  const [highlight, setHighlight] = useState<HelpAnchor | null>(null);
+
   useEffect(() => {
     if (!helpAnchor) return;
-    const el = document.getElementById(`help-${helpAnchor}`);
-    el?.scrollIntoView({ block: 'start' });
-    el?.focus({ preventScroll: true });
+    // Wait a frame: the panel may have just mounted (lazy chunk),
+    // and layout must settle before scrolling the chapter in.
+    const raf = window.requestAnimationFrame(() => {
+      const el = document.getElementById(`help-${helpAnchor}`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      el.focus({ preventScroll: true });
+      setHighlight(helpAnchor);
+    });
+    const timer = window.setTimeout(() => setHighlight(null), 2200);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, [helpAnchor]);
+
+  const section = (anchor: HelpAnchor, title: string, lines: string[]) => (
+    <section
+      key={anchor}
+      id={`help-${anchor}`}
+      tabIndex={-1}
+      aria-label={title}
+      className={`${styles.helpSection} ${highlight === anchor ? styles.helpHighlight : ''}`}
+    >
+      <h2 className={styles.sectionTitle}>{title}</h2>
+      <div className={styles.group}>
+        {lines.map((line) => (
+          <div key={line} className={styles.row}>
+            <span>{line}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
   return (
-  <>
-    <h2 className={styles.sectionTitle} id="help-model" tabIndex={-1}>{s.helpModel}</h2>
-    <div className={styles.group}>
-      {[
+    <>
+      {section('model', s.helpModel, [
         s.helpModelToday,
         s.helpModelLibrary,
         s.helpModelPlan,
         s.helpModelReturn,
-        s.helpModelDeskOnly,
+      ])}
+      {section('capture', s.helpCapture, [
+        s.helpCaptureExample,
+        s.helpCaptureDate,
+        s.helpCaptureTime,
+        s.helpCaptureTagProject,
+      ])}
+      {section('desk', s.helpDesk, [
         s.helpModelPick,
         s.helpModelCalendar,
         s.helpSubtasks,
-      ].map((line) => (
-        <div key={line} className={styles.row}>
-          <span>{line}</span>
-        </div>
-      ))}
-    </div>
-    <h2 className={styles.sectionTitle} id="help-shortcuts" tabIndex={-1}>{s.shortcuts}</h2>
-    <div className={styles.group}>
-      {[
-        ['Ctrl+I', s.shortcutEditor],
-        ['Ctrl/⌘+K', s.shortcutPalette],
-        ['Ctrl+,', s.shortcutSettings],
-        ['Ctrl/⌘+Z', s.shortcutUndo],
-        ['Esc', s.close],
-      ].map(([keys, label]) => (
-        <div key={keys} className={styles.row}>
-          <span>{label}</span>
-          <kbd>{keys}</kbd>
-        </div>
-      ))}
-      <button
-        type="button"
-        className={styles.actionRow}
-        disabled={unavailable}
-        onClick={() => setPaletteOpen(true)}
-      >
-        {s.paletteCommands}
-      </button>
-    </div>
-    <h2 className={styles.sectionTitle} id="help-capture" tabIndex={-1}>{s.helpCapture}</h2>
-    <div className={styles.group}>
-      {[s.helpCaptureExample, s.helpCaptureDate, s.helpCaptureTime, s.helpCaptureTagProject].map(
-        (line) => (
-          <div key={line} className={styles.row}>
-            <span>{line}</span>
-          </div>
-        ),
-      )}
-    </div>
-    <h2 className={styles.sectionTitle} id="help-search" tabIndex={-1}>{s.helpSearch}</h2>
-    <div className={styles.group}>
-      <div className={styles.row}>
-        <span>{s.helpSearchExample}</span>
-      </div>
-    </div>
-    <h2 className={styles.sectionTitle} id="help-rules" tabIndex={-1}>{s.helpRules}</h2>
-    <div className={styles.group}>
-      {[
+        `${s.helpSearch} — ${s.helpSearchExample}`,
+      ])}
+      {section('focus', s.helpFocus, [s.helpFocusEnter, s.helpFocusActions])}
+      {section('rules', s.helpRules, [
         s.helpRecurrence,
         s.helpReminderDefault,
         s.helpReminderClick,
         s.helpReminder,
-      ].map((line) => (
-        <div key={line} className={styles.row}>
-          <span>{line}</span>
-        </div>
-      ))}
-    </div>
-    <div className={styles.group}>
-      <button
-        type="button"
-        className={styles.actionRow}
-        onClick={() => {
-          setUpdateStatus(s.checkingUpdate);
-          void checkForUpdate().then((result) =>
-            setUpdateStatus(
-              result === 'ready'
-                ? s.updateReady
-                : result === 'latest'
-                  ? s.updateLatest
-                  : result,
-            ),
-          );
-        }}
+      ])}
+      {section('data', s.helpData, [s.helpDataLocal, s.helpDataBackup])}
+      <section
+        id="help-shortcuts"
+        tabIndex={-1}
+        aria-label={s.shortcuts}
+        className={`${styles.helpSection} ${highlight === 'shortcuts' ? styles.helpHighlight : ''}`}
       >
-        {s.checkForUpdate}
-        {updateStatus ? <span className={styles.value}>{updateStatus}</span> : null}
-      </button>
-      {canInstall && (
+        <h2 className={styles.sectionTitle}>{s.shortcuts}</h2>
+        <div className={styles.group}>
+          {SHORTCUTS.map((def) => (
+            <div key={def.id} className={styles.row}>
+              <span>{s[def.labelKey]}</span>
+              <kbd>{formatShortcut(def)}</kbd>
+            </div>
+          ))}
+          <button
+            type="button"
+            className={styles.actionRow}
+            disabled={unavailable}
+            onClick={() => setPaletteOpen(true)}
+          >
+            {s.paletteCommands}
+          </button>
+        </div>
+      </section>
+      <div className={styles.group}>
         <button
           type="button"
           className={styles.actionRow}
-          onClick={() => void promptInstall()}
+          onClick={() => {
+            setUpdateStatus(s.checkingUpdate);
+            void checkForUpdate().then((result) =>
+              setUpdateStatus(
+                result === 'ready'
+                  ? s.updateReady
+                  : result === 'latest'
+                    ? s.updateLatest
+                    : result,
+              ),
+            );
+          }}
         >
-          {s.installApp}
+          {s.checkForUpdate}
+          {updateStatus ? <span className={styles.value}>{updateStatus}</span> : null}
         </button>
-      )}
-    </div>
-  </>
+        <button
+          type="button"
+          className={styles.actionRow}
+          onClick={() => setOnboardingOpen(true)}
+        >
+          {s.onboardingReplay}
+        </button>
+        {canInstall && (
+          <button
+            type="button"
+            className={styles.actionRow}
+            onClick={() => void promptInstall()}
+          >
+            {s.installApp}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

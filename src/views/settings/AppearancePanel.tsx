@@ -3,6 +3,7 @@ import type { ThemePreference } from '../../store/theme';
 import { SelectField } from '../../components/Pickers';
 import styles from '../SettingsView.module.css';
 import type { SettingsState } from './useSettingsState';
+import { useUiStore } from '../../store/ui';
 
 /** Accent swatches show each accent's light-scheme color. */
 const ACCENTS = [
@@ -15,11 +16,13 @@ const ACCENTS = [
 
 /** Settings "appearance" tab markup; state lives in useSettingsState. */
 export function AppearancePanel({ ctx }: { ctx: SettingsState }) {
+  const setOnboardingOpen = useUiStore((st) => st.setOnboardingOpen);
   const {
     s, language, unavailable, store, themePreference, setThemePreference, accent,
   } = ctx;
   return (
-  <div className={styles.group}>
+  <>
+    <div className={styles.group}>
     <div className={styles.row}>
       <span>{s.language}</span>
       <SelectField
@@ -69,6 +72,16 @@ export function AppearancePanel({ ctx }: { ctx: SettingsState }) {
         ))}
       </div>
     </div>
-  </div>
+    </div>
+    <div className={styles.group}>
+      <button
+        type="button"
+        className={styles.actionRow}
+        onClick={() => setOnboardingOpen(true)}
+      >
+        {s.onboardingReplay}
+      </button>
+    </div>
+  </>
   );
 }

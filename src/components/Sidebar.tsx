@@ -12,6 +12,7 @@ import {
   TodayIcon,
 } from './icons';
 import styles from './Sidebar.module.css';
+import { shortcutLabel } from '../shortcuts';
 
 /**
  * Sidebar: today / library / projects / search / settings. Nothing
@@ -54,6 +55,7 @@ export function Sidebar() {
           type="button"
           className={`${styles.navItem} ${route.kind === 'today' ? styles.active : ''}`}
           aria-current={route.kind === 'today' ? 'page' : undefined}
+          title={`${s.today} (${shortcutLabel('goToday')})`}
           onClick={() => navigate({ kind: 'today' })}
         >
           <TodayIcon />
@@ -64,6 +66,7 @@ export function Sidebar() {
           type="button"
           className={`${styles.navItem} ${route.kind === 'library' && projectFilter.kind === 'all' ? styles.active : ''}`}
           aria-current={route.kind === 'library' && projectFilter.kind === 'all' ? 'page' : undefined}
+          title={`${s.library} (${shortcutLabel('goLibrary')})`}
           onClick={() => navigate({ kind: 'library' })}
         >
           <InboxIcon />
@@ -111,6 +114,7 @@ export function Sidebar() {
           type="button"
           className={styles.footItem}
           disabled={status !== 'ready'}
+          title={`${s.commandPalette} (${shortcutLabel('palette')})`}
           onClick={() => setPaletteOpen(true)}
         >
           <SearchIcon />
@@ -120,6 +124,7 @@ export function Sidebar() {
           type="button"
           className={`${styles.footItem} ${route.kind === 'settings' ? styles.footActive : ''}`}
           aria-current={route.kind === 'settings' ? 'page' : undefined}
+          title={`${s.settingsData} (${shortcutLabel('settings')})`}
           onClick={() => openSettings('data')}
         >
           <SlidersIcon />

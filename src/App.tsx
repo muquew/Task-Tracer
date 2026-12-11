@@ -66,7 +66,7 @@ function prefetchLazyChunks(): void {
 }
 import { NotificationStack } from './components/NotificationStack';
 import { formatLastBackup, formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
-import { writeLocal } from './local-storage';
+import { readLocal, writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
 import {
   currentBackupFreshness,
@@ -76,6 +76,8 @@ import {
 } from './store/selectors';
 import { useUiStore } from './store/ui';
 import { useProjectColorStore } from './store/project-colors';
+import { matchesShortcut, shortcutById } from './shortcuts';
+import { Onboarding, ONBOARDING_KEY } from './components/Onboarding';
 import { showToast, useToastStore } from './store/toast';
 import {
   dueReminders,
@@ -162,6 +164,13 @@ export default function App() {
     void load();
     prefetchLazyChunks();
   }, [load]);
+
+  // First run only: the three-step intro, once, persisted on finish.
+  useEffect(() => {
+    if (status === 'ready' && !readLocal(ONBOARDING_KEY)) {
+      useUiStore.getState().setOnboardingOpen(true);
+    }
+  }, [status]);
 
   // Boot skeleton only if loading actually drags (audit P2-28).
   useEffect(() => {
@@ -413,61 +422,83 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const focusSoon = (selector: string) => {
+      let tries = 0;
+      const attempt = () => {
+        const el = document.querySelector<HTMLInputElement>(selector);
+        if (el) {
+          el.focus();
+          el.select();
+        } else if (tries++ < 20) {
+          window.requestAnimationFrame(attempt);
+        }
+      };
+      window.requestAnimationFrame(attempt);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      const key = e.key.toLowerCase();
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && key === 'p') {
+      const ui = useUiStore.getState();
+      const ready = useTaskStore.getState().status === 'ready';
+      const hit = (id: Parameters<typeof shortcutById>[0]) =>
+        matchesShortcut(e, shortcutById(id));
+      if (hit('palette')) {
         e.preventDefault();
-        if (useTaskStore.getState().status === 'ready') {
-          setPaletteOpen(!useUiStore.getState().paletteOpen);
-        }
+        if (ready) setPaletteOpen(!ui.paletteOpen);
         return;
       }
-      if (mod && key === 'k') {
+      if (hit('settings')) {
         e.preventDefault();
-        const search = document.querySelector<HTMLInputElement>('[data-library-search]');
-        if (e.ctrlKey && !e.metaKey && search) {
-          search.focus();
-          search.select();
-        } else if (useTaskStore.getState().status === 'ready') {
-          setPaletteOpen(!useUiStore.getState().paletteOpen);
-        }
-        return;
-      }
-      if (e.ctrlKey && key === ',') {
-        e.preventDefault();
-        if (useUiStore.getState().route.kind === 'settings') closeSettings();
+        if (ui.route.kind === 'settings') closeSettings();
         else openSettings('data');
         return;
       }
-      if (e.ctrlKey && key === 'i') {
+      if (hit('newToday')) {
         e.preventDefault();
-        if (useTaskStore.getState().status !== 'ready') return;
+        if (!ready) return;
         const capture = document.querySelector<HTMLInputElement>('[data-capture-input]');
-        if (capture && capture.value.trim()) {
+        if (capture && capture.value.trim() && document.activeElement === capture) {
           capture.dispatchEvent(new CustomEvent('task-tracer:capture-details'));
         } else {
           openEditor('new', { focusDate: localDateKey(new Date()) });
         }
         return;
       }
+      if (hit('goToday') || hit('goLibrary')) {
+        e.preventDefault();
+        navigate({ kind: hit('goToday') ? 'today' : 'library' });
+        return;
+      }
+      if (hit('undo') && !isField(e.target)) {
+        e.preventDefault();
+        void undo();
+        return;
+      }
       if (
-        e.key === 'Escape' &&
-        useUiStore.getState().route.kind === 'settings' &&
+        hit('close') &&
+        ui.route.kind === 'settings' &&
         !isField(e.target)
       ) {
         closeSettings();
         return;
       }
-      if (mod && key === 'z' && !e.shiftKey && !isField(e.target)) {
+      // Plain keys never fire while typing or under an overlay.
+      if (isField(e.target) || ui.paletteOpen || ui.editor !== null || ui.focusTaskId !== null || ui.chooseOpen) return;
+      if (hit('capture')) {
         e.preventDefault();
-        void undo();
+        if (ui.route.kind === 'settings') navigate({ kind: 'today' });
+        focusSoon('[data-capture-input]');
+      } else if (hit('search')) {
+        e.preventDefault();
+        if (ui.route.kind !== 'library') navigate({ kind: 'library' });
+        focusSoon('[data-library-search]');
+      } else if (hit('help')) {
+        e.preventDefault();
+        ui.openHelp('model');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [closeSettings, openEditor, openSettings, setPaletteOpen, undo]);
+  }, [closeSettings, navigate, openEditor, openSettings, setPaletteOpen, undo]);
 
   return (
     <LazyMotion features={loadMotionFeatures} strict>
@@ -625,6 +656,7 @@ export default function App() {
             <Editor />
             <Palette />
             <ChooseTasks />
+            <Onboarding />
             <FocusView />
           </Suspense>
         </ErrorBoundary>

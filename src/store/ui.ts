@@ -4,7 +4,7 @@ import type { ProjectFilter, SavedViewFilter, SavedViewSort } from '../domain/ty
 export type SettingsTab = 'appearance' | 'reminders' | 'data' | 'help';
 
 /** Help sections a title-side info icon can deep-link to. */
-export type HelpAnchor = 'model' | 'capture' | 'search' | 'rules' | 'shortcuts';
+export type HelpAnchor = 'model' | 'capture' | 'desk' | 'focus' | 'rules' | 'data' | 'shortcuts';
 
 type Route =
   | { kind: 'today' }
@@ -44,6 +44,7 @@ interface UiState {
   paletteOpen: boolean;
   focusTaskId: number | null;
   chooseOpen: boolean;
+  onboardingOpen: boolean;
   returnRoute: Route;
   captureRequest: CaptureRequest | null;
   navigate: (route: NavigateTarget) => void;
@@ -63,6 +64,7 @@ interface UiState {
   setPaletteOpen: (open: boolean) => void;
   setFocusTask: (id: number | null) => void;
   setChooseOpen: (open: boolean) => void;
+  setOnboardingOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -80,6 +82,7 @@ export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   focusTaskId: null,
   chooseOpen: false,
+  onboardingOpen: false,
   returnRoute: { kind: 'today' },
   helpAnchor: null,
   captureRequest: null,
@@ -137,4 +140,5 @@ export const useUiStore = create<UiState>((set) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setFocusTask: (focusTaskId) => set({ focusTaskId }),
   setChooseOpen: (chooseOpen) => set({ chooseOpen }),
+  setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
 }));

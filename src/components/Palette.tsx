@@ -18,6 +18,7 @@ import {
   TodayIcon,
 } from './icons';
 import styles from './Palette.module.css';
+import { shortcutLabel } from '../shortcuts';
 
 interface Item {
   key: string;
@@ -118,6 +119,7 @@ export function Palette() {
     const commands: Item[] = [
       {
         key: 'cmd-new',
+        hint: shortcutLabel('newToday'),
         group: s.paletteCommands,
         label: q ? `${s.cmdNewTask}「${query.trim()}」` : s.cmdNewTask,
         icon: <PlusIcon />,
@@ -143,7 +145,7 @@ export function Palette() {
               key: 'cmd-focus',
               group: s.paletteCommands,
               label: s.startFocus,
-              hint: focusCandidate.name,
+              hint: `${focusCandidate.name} · ${shortcutLabel('rowFocus')}`,
               icon: <FocusIcon size={16} />,
               run: () => {
                 close();
@@ -176,6 +178,7 @@ export function Palette() {
       },
       {
         key: 'cmd-settings',
+        hint: shortcutLabel('settings'),
         group: s.paletteCommands,
         label: s.settingsData,
         icon: <SlidersIcon />,
@@ -186,6 +189,7 @@ export function Palette() {
       },
       {
         key: 'cmd-today',
+        hint: shortcutLabel('goToday'),
         group: s.paletteCommands,
         label: s.cmdGoToday,
         icon: <TodayIcon size={16} />,
@@ -196,6 +200,7 @@ export function Palette() {
       },
       {
         key: 'cmd-library',
+        hint: shortcutLabel('goLibrary'),
         group: s.paletteCommands,
         label: s.cmdGoLibrary,
         icon: <InboxIcon />,
