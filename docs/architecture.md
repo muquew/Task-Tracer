@@ -53,7 +53,7 @@ src/
   components/         跨视图组件
     Sidebar / Rail / CaptureBar / Palette（命令面板）/ Editor /
     TaskRow / ChooseTasks（计划模式）/ FocusView / Toast / Menu / Sheet / icons
-  i18n/               zh-CN.json + en.json 字符串表，ui.ts 取词与语言解析
+  i18n/               ui.ts 中英字符串表（单一来源）与语言解析
   styles/             tokens.css（设计 token）+ global.css
   dev/                开发夹具（rich-fixture.json 等，不进生产包逻辑）
 public/               manifest.json、图标、字体、历史下载包、robots/sitemap

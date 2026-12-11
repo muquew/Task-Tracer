@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 
 /**
- * New-IA UI strings (zh + en). Legacy translation JSONs in this folder
- * cover editor/settings vocabulary and get wired in later milestones;
- * language persistence lives in the IndexedDB `language` config key
- * (as in v5.3.0) once the data layer lands.
+ * UI strings (zh + en) — the single string table. Both languages live
+ * here; `en` is typed against `zh` so a missing key fails typecheck.
+ * Language persistence lives in the IndexedDB `language` config key
+ * (as in v5.3.0).
  */
 export type Language = 'zh-CN' | 'en';
 
@@ -669,7 +669,7 @@ const en: UiStrings = {
   close: 'Close',
   todayWord: 'Today',
   tomorrowWord: 'Tomorrow',
-  overdueBy: '已逾期',
+  overdueBy: 'Overdue',
   inMinutes: 'min',
   inHours: 'h',
   inDays: 'd',

@@ -31,7 +31,7 @@ See [docs/architecture.md](docs/architecture.md) for the full module map. In sho
 - `src/data/` — IndexedDB repository, backup 2.4 codec, normalization, saved views. No React. This is the compatibility surface (red lines below).
 - `src/store/` — Zustand stores and action orchestration. `store/tasks.ts` is the only layer that talks to both the repository and the UI.
 - `src/views/`, `src/components/` — render store snapshots, call store actions. Never touch IndexedDB directly, never receive the whole app state as a prop.
-- `src/i18n/` — `zh-CN.json` + `en.json` string tables. No hardcoded UI strings in components.
+- `src/i18n/ui.ts` — the zh + en string table (single source; `en` is typed against `zh`). No hardcoded UI strings in components.
 - `src/styles/tokens.css` — all design tokens. Component CSS Modules reference tokens only; no hard-coded colors.
 - `public/` — manifest, icons, fonts, historical download ZIPs. Published download bytes and checksums are never overwritten.
 
@@ -49,7 +49,7 @@ The 5.3.0 backup fixtures must keep importing with zero-difference round-trip. U
 
 ## i18n rule
 
-Every user-visible string exists in both `src/i18n/zh-CN.json` and `src/i18n/en.json` in the same change — including aria labels, placeholders, toasts, backup-file version notes, and default names for imported tasks. Switching language must re-render fully and must never rewrite task/project/tag text. Review changed flows in both languages.
+Every user-visible string exists in both the `zh` and `en` tables in `src/i18n/ui.ts` in the same change — including aria labels, placeholders, toasts, backup-file version notes, and default names for imported tasks. Switching language must re-render fully and must never rewrite task/project/tag text. Review changed flows in both languages.
 
 ## Accessibility
 
