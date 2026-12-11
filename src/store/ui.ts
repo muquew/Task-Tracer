@@ -3,6 +3,9 @@ import type { ProjectFilter, SavedViewFilter, SavedViewSort } from '../domain/ty
 
 export type SettingsTab = 'appearance' | 'reminders' | 'data' | 'help';
 
+/** Help sections a title-side info icon can deep-link to. */
+export type HelpAnchor = 'model' | 'capture' | 'search' | 'rules' | 'shortcuts';
+
 type Route =
   | { kind: 'today' }
   | { kind: 'library' }
@@ -45,6 +48,9 @@ interface UiState {
   captureRequest: CaptureRequest | null;
   navigate: (route: NavigateTarget) => void;
   openSettings: (tab?: SettingsTab) => void;
+  /** Section to scroll to in Settings > Help; null = top. */
+  helpAnchor: HelpAnchor | null;
+  openHelp: (anchor: HelpAnchor) => void;
   closeSettings: () => void;
   requestCapture: (request: Omit<CaptureRequest, 'nonce'>) => void;
   clearCaptureRequest: () => void;
@@ -75,6 +81,7 @@ export const useUiStore = create<UiState>((set) => ({
   focusTaskId: null,
   chooseOpen: false,
   returnRoute: { kind: 'today' },
+  helpAnchor: null,
   captureRequest: null,
   navigate: (target) =>
     set((st) => {
@@ -109,8 +116,15 @@ export const useUiStore = create<UiState>((set) => ({
     set((st) => ({
       route: { kind: 'settings', tab },
       returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
+      helpAnchor: null,
     })),
-  closeSettings: () => set((st) => ({ route: st.returnRoute })),
+  openHelp: (anchor) =>
+    set((st) => ({
+      route: { kind: 'settings', tab: 'help' } as Route,
+      returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
+      helpAnchor: anchor,
+    })),
+  closeSettings: () => set((st) => ({ route: st.returnRoute, helpAnchor: null })),
   requestCapture: (request) =>
     set((st) => ({
       route: { kind: 'today' },

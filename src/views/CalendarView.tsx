@@ -7,6 +7,7 @@ import { useUiStore } from '../store/ui';
 import { formatDayLabel, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
 import styles from './CalendarView.module.css';
+import { HelpLink } from '../components/HelpLink';
 
 /** Month grid: due chips (solid dot) and planned chips (hollow
  * ring, dashed edge) per day — decision 11. Click a day to filter
@@ -63,7 +64,10 @@ export function CalendarView({
   return (
     <div className={styles.cal}>
       <div className={styles.calHead}>
-        <h2>{monthLabel}</h2>
+        <span className={styles.calTitle}>
+          <h2>{monthLabel}</h2>
+          <HelpLink anchor="model" label={s.helpModel} />
+        </span>
         <div className={styles.calNav}>
           <button type="button" aria-label={s.prevMonth} onClick={() => move(-1)}>
             <ChevronLeftIcon />
@@ -87,14 +91,6 @@ export function CalendarView({
         {weekdayHeads.map((w, i) => (
           <span key={i}>{w}</span>
         ))}
-      </div>
-      <div className={styles.legend}>
-        <span>
-          <i className={styles.legendDue} aria-hidden /> {s.calendarDue}
-        </span>
-        <span>
-          <i className={styles.legendPlanned} aria-hidden /> {s.calendarPlanned}
-        </span>
       </div>
       <div className={styles.grid}>
         {cells.map((cell) => {

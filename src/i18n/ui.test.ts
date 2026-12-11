@@ -25,13 +25,6 @@ describe('ui strings', () => {
     expect(stringsFor('zh-CN').overdueBy).toBe('已逾期');
   });
 
-  it('canonical tagline is unified in both languages (audit P6)', () => {
-    expect(stringsFor('en').appTagline).toBe(
-      'Plan today. Let the rest wait.',
-    );
-    expect(stringsFor('zh-CN').appTagline).toBe('计划今天，其余放下。');
-  });
-
   it('english pluralization: 1 task / 1 thing today, not 1 tasks', () => {
     expect(formatTaskCount('en', 1)).toBe('1 task');
     expect(formatTaskCount('en', 2)).toBe('2 tasks');
@@ -54,22 +47,31 @@ describe('ui strings', () => {
     expect(formatDayLabel('zh-CN', '2026-12-11')).toContain('12月11日');
   });
 
-  it('today capture copy teaches today, not a future date (core alignment)', () => {
+  it('capture placeholders stay bare; syntax lives in Help (clean-page rule)', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
     expect(zh.capturePlaceholderToday).toContain('今天');
-    expect(zh.capturePlaceholderToday).not.toContain('明天');
     expect(en.capturePlaceholderToday.toLowerCase()).toContain('today');
-    expect(en.capturePlaceholderToday.toLowerCase()).not.toContain('tomorrow');
+    // No syntax lesson in the placeholder itself.
+    for (const ph of [zh.capturePlaceholder, zh.capturePlaceholderToday]) {
+      expect(ph).not.toMatch(/#|\/|10:00/);
+    }
+    for (const ph of [en.capturePlaceholder, en.capturePlaceholderToday]) {
+      expect(ph).not.toMatch(/#|\/|10:00/);
+    }
     for (const example of zh.captureExamples) {
       expect(example).not.toMatch(/明天|周五/);
     }
     for (const example of en.captureExamples) {
       expect(example.toLowerCase()).not.toMatch(/tomorrow|friday/);
     }
-    // Warehouse capture keeps the future-date example: the rest waits there.
-    expect(zh.capturePlaceholder).toContain('明天');
-    expect(en.capturePlaceholder.toLowerCase()).toContain('tomorrow');
+    // The syntax is taught once, in Help.
+    expect(zh.helpCaptureExample).toContain('#');
+    expect(en.helpCaptureExample).toContain('#');
+    expect(zh.helpSearchExample).toContain('project:');
+    expect(en.helpSearchExample).toContain('project:');
+    expect(zh.searchPlaceholder).not.toContain('project:');
+    expect(en.searchPlaceholder).not.toContain('project:');
   });
 
   it('help states the desk/warehouse model in both languages', () => {
@@ -122,28 +124,31 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
 });
 
 describe('reminder/snooze labels (decisions 5/8)', () => {
-  it('every snooze label says reminder and plan, both languages', () => {
+  it('snooze labels stay short; reminder+plan logic lives in Help', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
     for (const label of [zh.snooze, zh.focusSnooze, zh.postpone1h, zh.snoozedToast]) {
-      expect(label).toContain('推迟提醒与计划');
+      expect(label).toContain('推迟');
+      expect(label).not.toContain('提醒与计划');
     }
     for (const label of [en.snooze, en.focusSnooze, en.postpone1h, en.snoozedToast]) {
-      expect(label).toMatch(/Snoozed? reminder & plan/);
+      expect(label).toMatch(/Snooz/);
+      expect(label).not.toContain('reminder & plan');
     }
+    expect(zh.helpReminderClick).toContain('推迟计划');
+    expect(en.helpReminderClick.toLowerCase()).toContain('postpones the plan');
   });
 
   it('one ring label distinguishes all-tasks vs this-task, default off', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
-    expect(zh.ring).toContain('响铃');
-    expect(zh.ring).toContain('所有任务');
+    expect(zh.ring).toBe('响铃');
     expect(zh.taskRing).toContain('此任务');
-    expect(zh.ringHint).toContain('单个任务');
-    expect(en.ring.toLowerCase()).toContain('ring');
-    expect(en.ring.toLowerCase()).toContain('all tasks');
+    expect(en.ring).toBe('Ring');
     expect(en.taskRing.toLowerCase()).toContain('this task');
-    expect(en.ringHint.toLowerCase()).toContain('single task');
+    // Scope (all vs single task, sound & vibration) is Help copy.
+    expect(zh.helpReminderDefault).toContain('单个任务');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('per task');
     // Editor disclosure + project color + subtask help exist in both.
     expect(zh.moreOptions).toBe('更多');
     expect(en.moreOptions).toBe('More');

@@ -143,12 +143,6 @@ export function SettingsDialogs({
                       {s.importMerge}
                     </label>
                   </fieldset>
-                  {importState.mode === 'merge' &&
-                    importState.preview.conflictIndexes.length > 0 && (
-                      <p className={styles.muted} role="status">
-                        {s.conflictKeepBoth}
-                      </p>
-                    )}
                   {importState.mode === 'merge' && mergeCounts && (
                     <p className={styles.muted} role="status">
                       +{formatNumber(language, mergeCounts.added)} ·{' '}

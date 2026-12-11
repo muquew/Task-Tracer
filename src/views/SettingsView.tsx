@@ -28,7 +28,6 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
         <button type="button" className={styles.back} onClick={closeSettings}>
           <ChevronLeftIcon /> {s.back}
         </button>
-        <div className={styles.eyebrow}>{s.settingsData}</div>
         <h1>{tabLabel(tab)}</h1>
       </div>
 

@@ -4,13 +4,6 @@
   height: 100dvh;
   max-width: 1060px;
 }
-.eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 640;
-  letter-spacing: 0.11em;
-  color: var(--ink2);
-  text-transform: uppercase;
-}
 .title {
   font-size: var(--text-title);
   font-weight: 660;
@@ -342,9 +335,6 @@
     height: auto;
     overflow: visible;
   }
-  .eyebrow {
-    display: none;
-  }
   .title {
     font-size: 26px;
     margin-top: 0;
@@ -383,11 +373,6 @@
   }
   .group {
     margin-top: 24px;
-  }
-}
-@media (pointer: coarse) {
-  .searchKbd {
-    display: none;
   }
 }
 .groupHeadBtn {

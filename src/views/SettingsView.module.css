@@ -23,13 +23,6 @@
   width: 17px;
   height: 17px;
 }
-.eyebrow {
-  font-size: var(--eyebrow-size);
-  font-weight: 640;
-  letter-spacing: var(--eyebrow-spacing);
-  text-transform: uppercase;
-  color: var(--ink2);
-}
 .head h1 {
   font-size: var(--page-title-size);
   line-height: 1.16;
@@ -85,6 +78,7 @@
   min-width: 0;
 }
 .sectionTitle {
+  scroll-margin-top: 16px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -130,6 +124,11 @@
 .group > .actionRow:first-child,
 .group > .row:first-child {
   border-top: 0;
+}
+.labelWithHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 .row small,
 .recoveryRow small {

@@ -99,7 +99,7 @@ test.describe('library', () => {
 });
 
 test.describe('library calendar planned days (decision 11)', () => {
-  test('due and planned markers are distinct, with legend', async ({ page }) => {
+  test('due and planned markers are distinct; legend lives in Help', async ({ page }) => {
     await gotoApp(page);
     // Planned today, no due date.
     await capture(page, '仅计划任务E2E');
@@ -112,8 +112,12 @@ test.describe('library calendar planned days (decision 11)', () => {
     await goLibrary(page);
 
     await main(page).getByRole('tab', { name: /日历/ }).click();
-    await expect(main(page).getByText('截止日', { exact: true })).toBeVisible();
-    await expect(main(page).getByText('计划日', { exact: true })).toBeVisible();
+    // No legend row on the page; the title-side info icon links to
+    // the Help chapter explaining the markers.
+    await expect(main(page).getByText('截止日', { exact: true })).toHaveCount(0);
+    await expect(
+      main(page).getByRole('button', { name: '帮助: 今天与任务库' }),
+    ).toBeVisible();
     await expect(
       main(page).getByRole('button', { name: '仅计划任务E2E · 计划日', exact: true }),
     ).toBeVisible();

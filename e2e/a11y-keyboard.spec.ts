@@ -38,7 +38,7 @@ test.describe('a11y keyboard (audit P3)', () => {
     // Tab cycles exit → complete → postpone → exit, never escaping.
     const exit = dialog.getByRole('button', { name: '退出专注' });
     const done = dialog.getByRole('button', { name: '完成', exact: true });
-    const snooze = dialog.getByRole('button', { name: '推迟提醒与计划 1 小时', exact: true });
+    const snooze = dialog.getByRole('button', { name: '推迟 1 小时', exact: true });
     await page.keyboard.press('Tab');
     await expect(exit).toBeFocused();
     await page.keyboard.press('Tab');

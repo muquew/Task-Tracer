@@ -16,6 +16,7 @@ Today is the desk, the library is the warehouse.
 - A recurring task's next occurrence is planned for its date.
 - Adding more than 8 tasks to today earns a "today is getting full" hint.
 - The library calendar marks planned days alongside due days.
+- Pages stay clean: explanations live once in Help, reached by the info icon beside a block; placeholders and labels carry no lessons.
 
 ## 6.2.0 — 2026-12-11
 

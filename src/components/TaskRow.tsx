@@ -198,7 +198,7 @@ function TaskRowInner({
           void toggleComplete(task.id);
         }
       }}
-      className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''}`}
+      className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''} ${planned && !picker && !hidePlanToggle ? styles.rowPlanned : ''}`}
       style={{ '--c': color } as MotionStyle}
       transition={
         reducedMotion

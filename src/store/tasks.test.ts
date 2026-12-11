@@ -459,7 +459,7 @@ describe('snooze postpones reminder and plan (decision 8)', () => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
 
-  it('focusDate moves to the snooze target local date, toast says so', async () => {
+  it('focusDate moves to the snooze target local date, toast stays short', async () => {
     const useTaskStore = await freshStore();
     await useTaskStore.getState().commit([
       makeTask(1, { focusDate: localKey(0) }),
@@ -472,7 +472,7 @@ describe('snooze postpones reminder and plan (decision 8)', () => {
     expect(snoozed?.focusDate).toBe(localDateOf(snoozed?.snoozedUntil as string));
     expect(snoozed?.focusDate).not.toBe(localKey(0)); // off today's desk
     const { useToastStore } = await import('./toast');
-    expect(useToastStore.getState().toast?.message).toMatch(/Snooze reminder & plan|推迟提醒与计划/);
+    expect(useToastStore.getState().toast?.message).toMatch(/Snooze|推迟/);
 
     await useTaskStore.getState().snooze(2, 10);
     const unplanned = useTaskStore.getState().tasks.find((task) => task.id === 2);

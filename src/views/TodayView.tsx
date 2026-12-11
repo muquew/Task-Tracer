@@ -116,7 +116,6 @@ export function TodayView() {
   return (
     <div className={styles.grid}>
       <main className={styles.scroll} id="mainContent" tabIndex={-1}>
-        <div className={styles.eyebrow}>{s.today}</div>
         <h1 className={styles.title}>{dateTitle}</h1>
         {planned.length > 0 && (
           <p className={styles.brief}>
@@ -160,16 +159,16 @@ export function TodayView() {
             type="button"
             className={styles.chooseBtn}
             disabled={status !== 'ready'}
+            aria-label={
+              carryoverCount > 0
+                ? `${s.chooseTasks} · ${s.previouslyPlanned} ${formatTaskCount(language, carryoverCount)}`
+                : undefined
+            }
             onClick={() => setChooseOpen(true)}
           >
             {s.chooseTasks}
             {carryoverCount > 0 && <span className={styles.carryBadge}>{formatNumber(language, carryoverCount)}</span>}
           </button>
-          {carryoverCount > 0 && (
-            <span className={styles.carryHint}>
-              {s.previouslyPlanned} {formatTaskCount(language, carryoverCount)}
-            </span>
-          )}
         </div>
 
         {nextUp && (

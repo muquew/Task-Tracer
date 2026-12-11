@@ -46,10 +46,7 @@ export function Sidebar() {
         <div className={styles.mark}>
           <LogoIcon />
         </div>
-        <div>
-          <span className={styles.logoName}>Task Tracer</span>
-          <span className={styles.logoTag}>{s.appTagline}</span>
-        </div>
+        <span className={styles.logoName}>Task Tracer</span>
       </div>
 
       <nav aria-label={s.today}>
@@ -118,7 +115,6 @@ export function Sidebar() {
         >
           <SearchIcon />
           {s.commandPalette}
-          <kbd className={styles.kbd}>⌘K</kbd>
         </button>
         <button
           type="button"
@@ -128,7 +124,6 @@ export function Sidebar() {
         >
           <SlidersIcon />
           {s.settingsData}
-          <kbd className={styles.kbd}>Ctrl+,</kbd>
         </button>
         <button
           type="button"

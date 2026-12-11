@@ -64,9 +64,15 @@ test.describe('settings', () => {
     await gotoApp(page);
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
-    const ring = page.getByRole('switch', { name: /响铃（声音与振动，所有任务）/ });
+    const ring = page.getByRole('switch', { name: '响铃', exact: true });
     await expect(ring).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText(/也可以只为单个任务开启/).first()).toBeVisible();
+    // Clean page: no per-task hint sentence; the info icon deep-links
+    // to the Help chapter that explains ring scope.
+    await expect(page.getByText(/也可以只为单个任务开启/)).toHaveCount(0);
+    await page.getByRole('button', { name: '帮助: 重复与提醒' }).click();
+    await expect(page.getByRole('heading', { name: '重复与提醒' })).toBeVisible();
+    await expect(page.getByText(/单个任务里开启/)).toBeVisible();
+    await page.getByRole('tab', { name: '提醒' }).click();
 
     await ring.click();
     await expect(ring).toHaveAttribute('aria-checked', 'true');
@@ -75,7 +81,7 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
     await expect(
-      page.getByRole('switch', { name: /响铃（声音与振动，所有任务）/ }),
+      page.getByRole('switch', { name: '响铃', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
   });
 

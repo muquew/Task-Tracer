@@ -55,14 +55,6 @@
 .capture input::placeholder {
   color: var(--ink3);
 }
-.captureHint {
-  font-size: 13px;
-  color: var(--ink3);
-  white-space: nowrap;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
 .wrap {
   position: relative;
 }
@@ -100,9 +92,6 @@
   .capture {
     height: 50px;
     border-radius: 15px;
-  }
-  .captureHint {
-    display: none;
   }
 }
 .shelfToggle {
@@ -158,10 +147,4 @@
 .captureDisabled input,
 .captureDisabled button {
   cursor: not-allowed;
-}
-/* Preview shelf overlays instead of pushing sections (P2-26). */
-@media (max-width: 900px) {
-  .captureHint {
-    display: none;
-  }
 }

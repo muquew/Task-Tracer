@@ -1,4 +1,5 @@
 import styles from '../SettingsView.module.css';
+import { HelpLink } from '../../components/HelpLink';
 import { Switch } from './controls';
 import type { SettingsState } from './useSettingsState';
 
@@ -25,9 +26,9 @@ export function RemindersPanel({ ctx }: { ctx: SettingsState }) {
         />
       </div>
       <div className={styles.row}>
-        <span>
+        <span className={styles.labelWithHelp}>
           {s.ring}
-          <small>{s.ringHint}</small>
+          <HelpLink anchor="rules" label={s.helpRules} />
         </span>
         <Switch
           checked={ring}

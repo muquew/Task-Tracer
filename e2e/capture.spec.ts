@@ -13,6 +13,16 @@ import {
 } from './helpers';
 
 test.describe('quick capture', () => {
+  // Clean-page rule: the capture bar carries no syntax lesson or
+  // shortcut hint; its info icon deep-links to the Help chapter.
+  test('info icon deep-links to capture syntax in Help', async ({ page }) => {
+    await gotoApp(page);
+    await expect(captureInput(page)).toHaveAttribute('placeholder', '添加任务到今天…');
+    await page.getByRole('button', { name: '帮助: 快速捕获语法' }).click();
+    await expect(page.getByRole('heading', { name: '快速捕获语法' })).toBeVisible();
+    await expect(page.getByText(/明天 10:00 开会/)).toBeVisible();
+  });
+
   test('grammar: date + time + tag + project are previewed and parsed', async ({ page }) => {
     await gotoApp(page);
     const input = captureInput(page);

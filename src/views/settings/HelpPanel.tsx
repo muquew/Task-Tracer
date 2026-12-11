@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { checkForUpdate } from '../../pwa';
+import { useUiStore } from '../../store/ui';
 import styles from '../SettingsView.module.css';
 import type { SettingsState } from './useSettingsState';
 
@@ -8,9 +10,17 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
     s, unavailable, setPaletteOpen, updateStatus, setUpdateStatus,
     canInstall, promptInstall,
   } = ctx;
+  const helpAnchor = useUiStore((st) => st.helpAnchor);
+  // Deep link from a title-side info icon: land on that chapter.
+  useEffect(() => {
+    if (!helpAnchor) return;
+    const el = document.getElementById(`help-${helpAnchor}`);
+    el?.scrollIntoView({ block: 'start' });
+    el?.focus({ preventScroll: true });
+  }, [helpAnchor]);
   return (
   <>
-    <h2 className={styles.sectionTitle}>{s.helpModel}</h2>
+    <h2 className={styles.sectionTitle} id="help-model" tabIndex={-1}>{s.helpModel}</h2>
     <div className={styles.group}>
       {[
         s.helpModelToday,
@@ -27,6 +37,7 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
         </div>
       ))}
     </div>
+    <h2 className={styles.sectionTitle} id="help-shortcuts" tabIndex={-1}>{s.shortcuts}</h2>
     <div className={styles.group}>
       {[
         ['Ctrl+I', s.shortcutEditor],
@@ -49,7 +60,7 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
         {s.paletteCommands}
       </button>
     </div>
-    <h2 className={styles.sectionTitle}>{s.helpCapture}</h2>
+    <h2 className={styles.sectionTitle} id="help-capture" tabIndex={-1}>{s.helpCapture}</h2>
     <div className={styles.group}>
       {[s.helpCaptureExample, s.helpCaptureDate, s.helpCaptureTime, s.helpCaptureTagProject].map(
         (line) => (
@@ -59,13 +70,13 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
         ),
       )}
     </div>
-    <h2 className={styles.sectionTitle}>{s.helpSearch}</h2>
+    <h2 className={styles.sectionTitle} id="help-search" tabIndex={-1}>{s.helpSearch}</h2>
     <div className={styles.group}>
       <div className={styles.row}>
         <span>{s.helpSearchExample}</span>
       </div>
     </div>
-    <h2 className={styles.sectionTitle}>{s.helpRules}</h2>
+    <h2 className={styles.sectionTitle} id="help-rules" tabIndex={-1}>{s.helpRules}</h2>
     <div className={styles.group}>
       {[
         s.helpRecurrence,

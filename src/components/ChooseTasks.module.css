@@ -1,6 +1,17 @@
+/* Secondary count must not squeeze the title into wrapping:
+   it drops to its own line on narrow widths instead. */
+.head {
+  flex-wrap: wrap;
+}
+.head h2 {
+  flex: none;
+  white-space: nowrap;
+}
 .count {
   color: var(--ink2);
   font-size: var(--text-md);
+  margin-left: auto;
+  white-space: nowrap;
 }
 .secHead {
   display: flex;
@@ -42,4 +53,11 @@
   place-items: center;
   color: var(--accent);
   flex: none;
+}
+@media (max-width: 560px) {
+  .count {
+    order: 4;
+    flex-basis: 100%;
+    text-align: right;
+  }
 }

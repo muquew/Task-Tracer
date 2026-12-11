@@ -9,6 +9,7 @@ import { localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatShortDate, useLanguageStore, useStrings } from '../i18n/ui';
 import { CalendarIcon, FolderIcon, PlusIcon, SlidersIcon } from './icons';
+import { HelpLink } from './HelpLink';
 import styles from './CaptureBar.module.css';
 
 interface Props {
@@ -211,9 +212,7 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
         >
           <SlidersIcon />
         </button>
-        <span className={styles.captureHint}>
-          {s.captureDetails} <kbd>Ctrl+I</kbd>
-        </span>
+        <HelpLink anchor="capture" label={s.helpCapture} />
       </form>
       <AnimatePresence>
         {(shelfOpen || hasMeta || tagSuggestions.length > 0) && (

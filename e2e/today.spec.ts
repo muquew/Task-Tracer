@@ -117,7 +117,7 @@ test.describe('day rollover (decision 4)', () => {
     await expect(captureInput(page)).toBeEnabled();
 
     // Gentle note once; desk is clean; task waits in the library.
-    await expect(page.getByText(/1 件来自此前的计划，已回到任务库/)).toBeVisible();
+    await expect(page.getByText(/1 件已回到任务库/)).toBeVisible();
     await expect(main(page).getByRole('article', { name: '昨日计划E2E' })).toHaveCount(0);
     await page.getByRole('button', { name: '知道了', exact: true }).click();
     await expect(page.getByText(/已回到任务库/)).toHaveCount(0);

@@ -122,15 +122,15 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </div>
     </div>
 
-    <h2 className={styles.sectionTitle}>{s.cleanup}</h2>
+    <h2 className={styles.sectionTitle}>
+      {s.cleanup}
+      <span id="cleanup-status">
+        {completedCount > 0
+          ? formatTasksCount(language, completedCount)
+          : s.nothingToClean}
+      </span>
+    </h2>
     <div className={styles.group}>
-      <div className={styles.row}>
-        <span id="cleanup-status">
-          {completedCount > 0
-            ? formatTasksCount(language, completedCount)
-            : s.nothingToClean}
-        </span>
-      </div>
       <button
         type="button"
         className={styles.actionRow}

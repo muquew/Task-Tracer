@@ -46,7 +46,7 @@ export function ChooseTasks() {
         <Dialog.Overlay className={sheet.overlay} />
         <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
           <div className={sheet.grabber} aria-hidden />
-          <div className={sheet.head}>
+          <div className={`${sheet.head} ${styles.head}`}>
             <span className={styles.headIcon} aria-hidden>
               <AddToTodayIcon size={20} />
             </span>
@@ -54,7 +54,7 @@ export function ChooseTasks() {
               <h2>{s.chooseTasks}</h2>
             </Dialog.Title>
             <span className={styles.count}>
-              {s.plannedToday} {formatTaskCount(language, plannedCount)}
+              {formatTaskCount(language, plannedCount)}
               {isTodayFull(tasks, todayKey) && (
                 <span className={styles.fullHint}> · {s.todayFullHint}</span>
               )}

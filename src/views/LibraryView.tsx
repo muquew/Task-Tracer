@@ -38,6 +38,7 @@ import {
   XIcon,
 } from '../components/icons';
 import sheet from '../components/Sheet.module.css';
+import { HelpLink } from '../components/HelpLink';
 import styles from './LibraryView.module.css';
 
 const PAGE = 100;
@@ -117,16 +118,6 @@ export function LibraryView() {
   const projectColors = useProjectColorStore((st) => st.colors);
   const setProjectColor = useProjectColorStore((st) => st.setProjectColor);
   const status = useTaskStore((st) => st.status);
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 760px)');
-    const onChange = () => setNarrow(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [shown, setShown] = useState(PAGE);
@@ -259,7 +250,6 @@ export function LibraryView() {
 
   return (
     <main className={styles.scroll} id="mainContent" tabIndex={-1}>
-      <div className={styles.eyebrow}>{projectName ? s.projects : s.library}</div>
       {projectName ? (
         <div className={styles.projectHead}>
           <i
@@ -339,7 +329,7 @@ export function LibraryView() {
           <input
             data-library-search
             value={library.searchQuery}
-            placeholder={narrow ? s.searchShort : s.searchPlaceholder}
+            placeholder={s.searchPlaceholder}
             aria-label={s.searchPlaceholder}
             onChange={(e) => setLibrary({ searchQuery: e.target.value })}
             onKeyDown={(e) => {
@@ -349,7 +339,7 @@ export function LibraryView() {
               }
             }}
           />
-          {library.searchQuery ? (
+          {library.searchQuery && (
             <button
               type="button"
               aria-label={s.close}
@@ -357,8 +347,6 @@ export function LibraryView() {
             >
               <XIcon />
             </button>
-          ) : (
-            <kbd className={styles.searchKbd}>Ctrl+K</kbd>
           )}
         </label>
         {/* Roving tabindex: the tab buttons are focusable, the
@@ -414,6 +402,7 @@ export function LibraryView() {
             <CalendarIcon /> <span className={styles.segLabel}>{s.calendar}</span>
           </button>
         </div>
+        <HelpLink anchor="search" label={s.helpSearch} />
       </div>
 
       <div className={styles.chips}>

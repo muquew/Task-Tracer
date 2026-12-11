@@ -147,6 +147,11 @@
   border-radius: var(--radius-pill);
   background: linear-gradient(90deg, #3d9a7c, #226350);
 }
+/* The planned toggle overlays left of the … button; keep the
+   time clear of it instead of sliding underneath. */
+.rowPlanned .when {
+  padding-right: 34px;
+}
 .when {
   font-size: var(--text-md);
   color: var(--ink2);

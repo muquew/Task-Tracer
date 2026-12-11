@@ -136,20 +136,6 @@
   text-align: center;
   color: var(--ink2);
 }
-.foot {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  padding: 11px 18px;
-  border-top: 0.5px solid var(--hair2);
-  font-size: var(--text-sm);
-  color: var(--ink3);
-  background: var(--fill);
-}
-.footCheck,
-.footFolder {
-  display: none;
-}
 @media (max-width: 760px) {
   .palette {
     top: 8dvh;
@@ -179,10 +165,6 @@
   height: 14px;
 }
 @media (pointer: coarse) {
-  .foot,
-  .escKbd {
-    display: none;
-  }
   .paletteClose {
     display: grid;
   }

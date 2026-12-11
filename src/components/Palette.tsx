@@ -8,8 +8,6 @@ import { nextDeadlineToday } from '../domain/planning';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import {
   ArchiveIcon,
-  CheckIcon,
-  FolderIcon,
   InboxIcon,
   SlidersIcon,
   PlusIcon,
@@ -180,7 +178,6 @@ export function Palette() {
         key: 'cmd-settings',
         group: s.paletteCommands,
         label: s.settingsData,
-        hint: 'Ctrl+,',
         icon: <SlidersIcon />,
         run: () => {
           close();
@@ -298,7 +295,6 @@ export function Palette() {
                 }
               }}
             />
-            <kbd className={styles.escKbd}>Esc</kbd>
             <button
               type="button"
               className={styles.paletteClose}
@@ -350,20 +346,6 @@ export function Palette() {
           </div>
           <div className="sr-only" role="status" aria-live="polite">
             {announcement}
-          </div>
-          <div className={styles.foot}>
-            <span>
-              <kbd>↑</kbd> <kbd>↓</kbd> {s.paletteSelect}
-            </span>
-            <span>
-              <kbd>↵</kbd> {s.paletteOpen}
-            </span>
-            <span className={styles.footCheck}>
-              <CheckIcon />
-            </span>
-            <span className={styles.footFolder}>
-              <FolderIcon />
-            </span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
