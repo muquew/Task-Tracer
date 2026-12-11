@@ -1,0 +1,72 @@
+name: Release
+
+# Tag v<version> (matching package.json + CHANGELOG) → checks, portable
+# ZIP + SHA-256, GitHub Release with notes from the CHANGELOG section.
+# The ZIP exists only as a Release asset; it is never committed.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify tag matches package.json version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "Tag v$tag does not match package.json version $pkg" >&2
+            exit 1
+          fi
+      - name: Checks (typecheck, lint, unit tests, round-trip proof)
+        run: npm run check
+      - name: Build portable ZIP
+        run: npm run build:release
+      - name: Extract release notes from CHANGELOG
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          awk -v ver="$version" '
+            $0 ~ "^## " ver " " { capture = 1; next }
+            capture && /^## / { exit }
+            capture { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "No CHANGELOG section found for $version" >&2
+            exit 1
+          fi
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "Portable ZIP: \`task-tracer-$version.zip\` (SHA-256 sidecar attached). Extract and serve over HTTP; opening \`index.html\` as a file does not work. Live app: https://todo.muquew.com/"
+          } >> release-notes.md
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            "release/task-tracer-${GITHUB_REF_NAME#v}.zip" \
+            "release/task-tracer-${GITHUB_REF_NAME#v}.zip.sha256" \
+            --title "Task Tracer $GITHUB_REF_NAME" \
+            --notes-file release-notes.md \
+            --verify-tag

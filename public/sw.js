@@ -169,10 +169,9 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept the worker script itself (update checks must hit
-  // the network / HTTP cache policy) or portable-ZIP downloads.
+  // Never intercept the worker script itself: update checks must hit
+  // the network / HTTP cache policy.
   if (url.pathname === new URL('./sw.js', self.registration.scope).pathname) return;
-  if (url.pathname.startsWith(new URL('./downloads/', self.registration.scope).pathname)) return;
   event.respondWith(serveRequest(event, url));
 });
 
