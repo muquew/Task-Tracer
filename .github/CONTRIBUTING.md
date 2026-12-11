@@ -1,6 +1,6 @@
 # Contributing
 
-Task Tracer 6.0.0: React 19 + Vite + TypeScript, local-first PWA, no backend. Requires Node.js 22+.
+Task Tracer 6.1.0: React 19 + Vite + TypeScript, local-first PWA, no backend. Requires Node.js 22+.
 
 ```bash
 npm ci

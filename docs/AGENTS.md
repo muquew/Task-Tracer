@@ -1,6 +1,6 @@
 # 项目修改规范
 
-Task Tracer 6.0.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。以下规则适用于本仓库所有页面、面板、表单、弹窗、界面文案与文档。
+Task Tracer 6.1.0：React 19 + Vite + TypeScript 本地优先 PWA，无后端。以下规则适用于本仓库所有页面、面板、表单、弹窗、界面文案与文档。
 
 ## 文案纪律
 

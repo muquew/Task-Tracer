@@ -2,6 +2,17 @@
 
 All notable changes to Task Tracer are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/); versions match `package.json` and the portable ZIP names on the [releases page](https://github.com/muquew/Task-Tracer/releases).
 
+## 6.1.0 — 2026-12-11
+
+- New logo: a day arc — today resting on the arc of the day. Single-source SVG with a build script generating every icon size.
+- Toasts: the newest feedback always wins; install, update, and toast notices stack without covering each other.
+- Language choice now persists reliably across reloads.
+- Help page: diagnostics display in full without widening the page.
+- Repository and docs cleanup: downloads live only on the releases page, documentation consolidated, portable ZIP is smaller (compressed install screenshots).
+- Same database and backup format as 6.0.0; upgrading keeps all data.
+
+Portable ZIP: [task-tracer-6.1.0.zip](https://github.com/muquew/Task-Tracer/releases/latest) with SHA-256 sidecar, on the releases page.
+
 ## 6.0.0 — 2026-12-11 — total rewrite
 
 The app was rewritten from scratch: React 19 + Vite + TypeScript, Zustand, Motion, Radix primitives, CSS design tokens. Data did not change — see Compatibility.
