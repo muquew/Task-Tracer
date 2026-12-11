@@ -1,7 +1,7 @@
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useToastStore } from '../store/toast';
 import { useLanguageStore, stringsFor } from '../i18n/ui';
-import { CheckIcon, XIcon } from './icons';
+import { AlertIcon, CheckIcon, XIcon } from './icons';
 import { springSnappy } from '../motion-tokens';
 import styles from './Toast.module.css';
 
@@ -27,8 +27,8 @@ export function ToastHost() {
             onFocus={pause}
             onBlur={resume}
           >
-            <span className={styles.mark}>
-              <CheckIcon />
+            <span className={styles.mark} aria-hidden>
+              {toast.tone === 'error' ? <AlertIcon /> : <CheckIcon />}
             </span>
             <span className={styles.message} role="status" aria-live="polite" aria-atomic="true">{toast.message}</span>
             {toast.actionLabel && (

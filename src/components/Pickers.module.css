@@ -32,7 +32,9 @@
   outline: 0;
 }
 .trigger:disabled {
-  opacity: 0.45;
+  color: var(--ink3);
+  opacity: 0.75;
+  cursor: not-allowed;
 }
 .triggerIcon {
   display: grid;

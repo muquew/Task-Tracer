@@ -24,3 +24,12 @@
     max-width: none;
   }
 }
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .stack {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    align-items: center;
+  }
+}

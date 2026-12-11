@@ -617,6 +617,7 @@ export function LibraryView() {
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
           <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title asChild>
                 <h2>{s.moveToProject}</h2>
@@ -664,6 +665,7 @@ export function LibraryView() {
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
           <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title asChild>
                 <h2>{s.saveView}</h2>
@@ -717,6 +719,7 @@ export function LibraryView() {
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
           <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title asChild>
                 <h2>{s.deleteConfirmTitle}</h2>

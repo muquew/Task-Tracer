@@ -38,6 +38,20 @@ export function PwaPrompt() {
       )}
       {canInstall && !installDismissed && (
         <div className={styles.prompt} role="status" data-pwa-install-prompt>
+          {/* Inline mark: pwa/ must not import components (lint). */}
+          <span className={styles.appIcon} aria-hidden>
+            <svg viewBox="0 0 512 512">
+              <rect width="512" height="512" rx="114" fill="#171B28" />
+              <path
+                d="M88 332 A162 162 0 0 1 412 332"
+                fill="none"
+                stroke="#EDE6D6"
+                strokeWidth="44"
+                strokeLinecap="round"
+              />
+              <circle cx="370.4" cy="223.6" r="46" fill="#E8A33D" />
+            </svg>
+          </span>
           <span className={styles.message}>{s.pwaInstall}</span>
           <span className={styles.actions}>
             <button

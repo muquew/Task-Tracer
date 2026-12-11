@@ -141,6 +141,7 @@ export function ProjectView({ name }: { name: string }) {
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
           <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title asChild>
                 <h2>{s.renameProject}</h2>

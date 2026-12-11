@@ -1,4 +1,5 @@
 import { formatTasksCount } from '../../i18n/ui';
+import { DownloadIcon } from '../../components/icons';
 import styles from '../SettingsView.module.css';
 import { formatBytes } from './controls';
 import type { SettingsState } from './useSettingsState';
@@ -48,7 +49,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
           <small>
             {s.lastBackup} ·{' '}
             {lastBackupAt
-              ? new Date(lastBackupAt).toLocaleString(language)
+              ? new Date(lastBackupAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
               : s.never}
           </small>
         </span>
@@ -56,27 +57,36 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </div>
       <button
         type="button"
-        className={styles.actionRow}
+        className={`${styles.actionRow} ${styles.downloadRow}`}
         disabled={unavailable}
         onClick={() => void store.getState().exportBackup()}
       >
         {s.exportBackup}
+        <span className={styles.downloadIcon} aria-hidden>
+          <DownloadIcon />
+        </span>
       </button>
       <button
         type="button"
-        className={styles.actionRow}
+        className={`${styles.actionRow} ${styles.downloadRow}`}
         disabled={unavailable}
         onClick={() => void store.getState().exportCsv()}
       >
         {s.exportCsv}
+        <span className={styles.downloadIcon} aria-hidden>
+          <DownloadIcon />
+        </span>
       </button>
       <button
         type="button"
-        className={styles.actionRow}
+        className={`${styles.actionRow} ${styles.downloadRow}`}
         disabled={unavailable}
         onClick={() => void store.getState().exportSavedViews()}
       >
         {s.exportViews}
+        <span className={styles.downloadIcon} aria-hidden>
+          <DownloadIcon />
+        </span>
       </button>
       <button
         type="button"
@@ -96,10 +106,13 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
       </button>
       <button
         type="button"
-        className={styles.actionRow}
+        className={`${styles.actionRow} ${styles.downloadRow}`}
         onClick={() => store.getState().exportEmergencyBackup()}
       >
         {s.emergencyBackup}
+        <span className={styles.downloadIcon} aria-hidden>
+          <DownloadIcon />
+        </span>
       </button>
       <input
         ref={importInput}
@@ -178,7 +191,7 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
               }}
             />
             <span>
-              {new Date(point.createdAt).toLocaleString(language)}
+              {new Date(point.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
               <small>
                 {formatTasksCount(language, point.tasks.length)}
               </small>

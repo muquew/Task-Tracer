@@ -60,3 +60,10 @@
   width: 13px;
   height: 13px;
 }
+
+.toast {
+  max-width: 320px;
+}
+.error .mark svg {
+  stroke-width: 2.6;
+}

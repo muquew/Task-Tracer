@@ -285,6 +285,7 @@ export function SettingsDialogs({
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
           <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title>{s.viewsImportTitle}</Dialog.Title>
               <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
@@ -367,7 +368,11 @@ export function SettingsDialogs({
       >
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <Dialog.Content
+            className={`${sheet.sheet} ${sheet.confirmSheet}`}
+            aria-describedby={undefined}
+          >
+            <div className={sheet.grabber} aria-hidden />
             <div className={sheet.head}>
               <Dialog.Title>
                 {confirm?.kind === 'delete-view'
@@ -383,6 +388,13 @@ export function SettingsDialogs({
               </Dialog.Close>
             </div>
             <div className={sheet.body}>
+              <p className={sheet.confirmBody}>
+                {confirm?.kind === 'clear-history'
+                  ? s.clearHistoryBody
+                  : confirm?.kind === 'clear-all'
+                    ? s.clearAllBody
+                    : s.deleteConfirmBody}
+              </p>
               {confirm?.kind === 'clear-all' && (
                 <label className={styles.clearField}>
                   <span>{s.clearAllConfirm}</span>
@@ -422,7 +434,13 @@ export function SettingsDialogs({
                   }
                 }}
               >
-                {s.confirmAction}
+                {confirm?.kind === 'delete-view'
+                  ? s.delete
+                  : confirm?.kind === 'clear-completed'
+                    ? s.clearCompleted
+                    : confirm?.kind === 'clear-history'
+                      ? s.clearAction
+                      : s.clearAllData}
               </button>
             </div>
           </Dialog.Content>
