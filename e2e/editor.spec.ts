@@ -44,4 +44,37 @@ test.describe('editor', () => {
     await expect(toast(page, /已恢复未保存的草稿/)).toBeVisible();
     await expect(reopened.getByLabel('任务名称')).toHaveValue('草稿改名E2E');
   });
+
+  test('stale editor save is refused until latest is loaded', async ({ page, context }) => {
+    await gotoApp(page);
+    await capture(page, '跨窗口任务E2E');
+    const dialog = await openEditor(page, '跨窗口任务E2E');
+    await dialog.getByLabel('任务名称').fill('本窗口旧草稿E2E');
+
+    // Another tab saves a newer version of the same task.
+    const other = await context.newPage();
+    await gotoApp(other);
+    const otherDialog = await openEditor(other, '跨窗口任务E2E');
+    await otherDialog.getByLabel('任务名称').fill('另一窗口新版E2E');
+    await otherDialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(otherDialog).toBeHidden();
+    await other.close();
+
+    // Back in the first tab, saving the stale draft is refused: banner,
+    // dialog stays, draft intact — and retrying is still refused.
+    await page.bringToFront();
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('已在其他窗口变更');
+    await expect(dialog.getByLabel('任务名称')).toHaveValue('本窗口旧草稿E2E');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+
+    // Loading the latest version re-baselines; saving then succeeds.
+    await dialog.getByRole('button', { name: '载入最新版本' }).click();
+    await expect(dialog.getByLabel('任务名称')).toHaveValue('另一窗口新版E2E');
+    await dialog.getByLabel('任务名称').fill('载入后保存E2E');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(taskRow(page, '载入后保存E2E')).toBeVisible();
+  });
 });
