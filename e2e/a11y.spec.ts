@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import axe from 'axe-core';
-import { capture, goLibrary, goSettings, gotoApp, openEditor, taskRow } from './helpers';
+import { capture, goLibrary, goSettings, gotoApp } from './helpers';
 
 /**
  * Scripted axe-core audit (npm run test:a11y, playwright.a11y.config.ts;
