@@ -54,3 +54,91 @@ describe('project palette contrast (audit P3)', () => {
     }
   });
 });
+
+/** Body of the first block whose selector contains `selector`. */
+function blockBody(selector: string): string {
+  const start = tokensCss.indexOf(selector);
+  expect(start, selector).toBeGreaterThanOrEqual(0);
+  const open = tokensCss.indexOf('{', start);
+  const close = tokensCss.indexOf('}', open);
+  return tokensCss.slice(open, close);
+}
+
+function token(body: string, name: string): string {
+  const match = body.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i'));
+  expect(match, name).not.toBeNull();
+  return (match as RegExpMatchArray)[1] as string;
+}
+
+function gradStops(body: string): string[] {
+  const grad = body.match(/--accent-grad:[^;]+;/);
+  expect(grad).not.toBeNull();
+  return [...(grad as RegExpMatchArray)[0].matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0]);
+}
+
+const ACCENTS = ['pine', 'amber', 'indigo', 'rose', 'slate'] as const;
+
+describe('accent contrast (chunk C)', () => {
+  it('light accents clear 4.5:1 as text on light/paper/contrast surfaces and under white', () => {
+    for (const accent of ACCENTS) {
+      const body =
+        accent === 'pine' ? blockBody(':root {') : blockBody(`:root[data-accent='${accent}'] {`);
+      const color = token(body, '--accent');
+      for (const surface of ['#f2eee5', '#f6ecd8', '#ffffff']) {
+        expect(contrast(color, surface), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const stop of gradStops(body)) {
+        expect(contrast('#ffffff', stop), `${accent} grad ${stop}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('dark accents clear 4.5:1 as text on dark/night surfaces and over dark button text', () => {
+    for (const accent of ACCENTS) {
+      const body =
+        accent === 'pine'
+          ? blockBody(":root[data-theme='dark'],")
+          : blockBody(`:root[data-scheme='dark'][data-accent='${accent}'] {`);
+      const color = token(body, '--accent');
+      for (const surface of ['#2e2d29', '#1d2739']) {
+        expect(contrast(color, surface), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const stop of gradStops(body)) {
+        expect(contrast('#0e1a15', stop), `${accent} grad ${stop}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('theme variant contrast (chunk C)', () => {
+  it('paper ink scale clears 4.5:1 on its darkest surface and card', () => {
+    const body = blockBody(":root[data-theme='paper'] {");
+    for (const name of ['--ink', '--ink2', '--ink3']) {
+      for (const surface of ['#f6ecd8', '#fffaf0']) {
+        expect(contrast(token(body, name), surface), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const color of projectPalette('light')) {
+      expect(contrast(color, '#f6ecd8'), color).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('night ink scale clears 4.5:1 on its lightest surface and paper', () => {
+    const body = blockBody(":root[data-theme='night'] {");
+    for (const name of ['--ink', '--ink2', '--ink3']) {
+      for (const surface of ['#1d2739', '#101827']) {
+        expect(contrast(token(body, name), surface), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const color of projectPalette('dark')) {
+      expect(contrast(color, '#1d2739'), color).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('contrast ink scale clears 7:1 on white', () => {
+    const body = blockBody(":root[data-theme='contrast'] {");
+    for (const name of ['--ink', '--ink2', '--ink3']) {
+      expect(contrast(token(body, name), '#ffffff'), name).toBeGreaterThanOrEqual(7);
+    }
+  });
+});

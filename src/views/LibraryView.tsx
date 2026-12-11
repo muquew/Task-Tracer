@@ -33,7 +33,7 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
-  TargetIcon,
+  AddToTodayIcon,
   TrashIcon,
   XIcon,
 } from '../components/icons';
@@ -498,7 +498,7 @@ export function LibraryView() {
             disabled={selected.size === 0}
             onClick={() => void planMany([...selected], true)}
           >
-            <TargetIcon /> {s.bulkPlan}
+            <AddToTodayIcon size={16} /> {s.bulkPlan}
           </button>
           <button
             type="button"

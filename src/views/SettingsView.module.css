@@ -71,7 +71,7 @@
   color: var(--ink) !important;
   box-shadow: 0 2px 10px rgba(60, 48, 30, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
-:root[data-theme='dark'] .tabActive {
+:root[data-scheme='dark'] .tabActive {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .panel {
@@ -213,7 +213,7 @@ a.actionRow {
   height: 18px;
   border-radius: 50%;
   background: var(--accent-grad);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 7px rgba(31, 92, 77, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 7px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .switch {
   width: 50px;
@@ -262,7 +262,7 @@ a.actionRow {
   background: var(--accent-grad);
   color: #fff;
   font-weight: 580;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 10px rgba(31, 92, 77, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 10px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .primaryBtn:disabled {
   opacity: 0.42;
@@ -508,4 +508,20 @@ kbd {
 }
 .fold[open] > summary::after {
   transform: rotate(135deg);
+}
+
+.accentGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.accentChoice {
+  transition: transform var(--motion-micro), opacity var(--motion-micro);
+}
+.accentChoice:hover {
+  transform: translateY(-1px);
+}
+.accentChoice:active {
+  transform: scale(0.96);
 }

@@ -27,7 +27,7 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 5px rgba(84, 70, 50, 0.05),
     0 8px 20px rgba(84, 70, 50, 0.05);
 }
-:root[data-theme='dark'] .row:hover {
+:root[data-scheme='dark'] .row:hover {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.04));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 26px rgba(0, 0, 0, 0.35);
 }
@@ -69,7 +69,7 @@
 }
 /* Dark project colors are lightened for 4.5:1 on dark surfaces
    (tokens.css), so the white check would wash out on them. */
-:root[data-theme='dark'] .done .check {
+:root[data-scheme='dark'] .done .check {
   color: #171512;
 }
 .body {
@@ -231,8 +231,8 @@
   color: var(--ink3);
 }
 .actBtn svg {
-  width: 18px;
-  height: 18px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .actBtn:hover {
   background: var(--fill);
@@ -272,7 +272,7 @@
 .selectOn {
   background: var(--accent-grad);
   border-color: transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(31, 92, 77, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .selectOn svg {
   opacity: 1;
@@ -411,8 +411,8 @@
   margin-top: 1px;
 }
 .pickerMark svg {
-  width: 18px;
-  height: 18px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .pickerMarkOn {
   color: var(--accent);
@@ -435,9 +435,9 @@
 .pickerToggleOn {
   background: var(--accent-grad);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 9px rgba(31, 92, 77, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 9px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-:root[data-theme='dark'] .pickerToggleOn {
+:root[data-scheme='dark'] .pickerToggleOn {
   color: #0e1a15;
 }
 /* Readonly/unavailable: mutating controls visibly inert (P0-5). */
@@ -454,4 +454,25 @@
   .repeatLabel {
     display: none;
   }
+}
+
+.actBtn svg,
+.pickerToggle svg {
+  transition: transform var(--motion-micro);
+}
+.actBtn:hover:not(:disabled) svg {
+  transform: scale(1.12);
+}
+.actBtn:active:not(:disabled) svg,
+.pickerToggle:active:not(:disabled) svg {
+  transform: scale(0.9);
+}
+.pickerToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform var(--motion-micro), opacity var(--motion-micro);
+}
+.pickerToggle:active:not(:disabled) {
+  transform: scale(0.96);
 }

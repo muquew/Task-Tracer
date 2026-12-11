@@ -4,7 +4,7 @@ import { useTaskStore } from '../store/tasks';
 import { useProjectColor } from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
-import { CheckIcon, ClockIcon, XIcon } from './icons';
+import { CheckIcon, ClockIcon, FocusIcon, XIcon } from './icons';
 import { springGentle } from '../motion-tokens';
 import styles from './FocusView.module.css';
 
@@ -122,7 +122,8 @@ export function FocusView() {
             exit={{ opacity: 0, y: 12, scale: 0.99 }}
             transition={springGentle}
           >
-            <div className={styles.eyebrow}>
+            <div className={`${styles.eyebrow} tt-focus-pulse`}>
+              <FocusIcon size={20} />
               {task.project && (
                 <>
                   <span

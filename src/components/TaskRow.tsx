@@ -15,10 +15,13 @@ import {
   CheckIcon,
   ClockIcon,
   DotsIcon,
-  FlagFilledIcon,
+  AddToTodayIcon,
+  AlertIcon,
+  FocusIcon,
+  ReturnToLibraryIcon,
+  TodayIcon,
   PencilIcon,
   RepeatIcon,
-  TargetIcon,
   TrashIcon,
 } from './icons';
 import { springSnappy } from '../motion-tokens';
@@ -209,7 +212,7 @@ function TaskRowInner({
           className={`${styles.pickerMark} ${planned ? styles.pickerMarkOn : ''}`}
           aria-hidden
         >
-          <TargetIcon />
+          {planned ? <TodayIcon size={16} /> : <AddToTodayIcon size={16} />}
         </span>
       ) : selectMode ? (
         <button
@@ -307,7 +310,7 @@ function TaskRowInner({
         <div className={`${styles.when} ${whenClass}`}>
           {whenTone === 'over' && (
             <span className={styles.flag}>
-              <FlagFilledIcon />
+              <AlertIcon size={16} />
             </span>
           )}
           {when}
@@ -322,6 +325,7 @@ function TaskRowInner({
           disabled={readOnly}
           onClick={() => void planToggle(task.id)}
         >
+          {planned ? <ReturnToLibraryIcon size={16} /> : <AddToTodayIcon size={16} />}
           {planned ? s.addedToToday : s.addShort}
         </button>
       ) : (
@@ -337,7 +341,7 @@ function TaskRowInner({
               disabled={readOnly}
               onClick={() => void planToggle(task.id)}
             >
-              <TargetIcon />
+              {planned ? <ReturnToLibraryIcon size={16} /> : <AddToTodayIcon size={16} />}
             </button>
           )}
           <DropdownMenu.Root>
@@ -372,7 +376,7 @@ function TaskRowInner({
                     disabled={readOnly}
                     onSelect={() => setFocusTask(task.id)}
                   >
-                    <TargetIcon /> {s.startFocus}
+                    <FocusIcon size={16} /> {s.startFocus}
                   </DropdownMenu.Item>
                 )}
                 {!task.completed && !task.archived && (
@@ -381,7 +385,8 @@ function TaskRowInner({
                     disabled={readOnly}
                     onSelect={() => void planToggle(task.id)}
                   >
-                    <TargetIcon /> {planned ? s.removeFromPlan : s.addToPlan}
+                    {planned ? <ReturnToLibraryIcon size={16} /> : <AddToTodayIcon size={16} />}
+                    {planned ? s.removeFromPlan : s.addToPlan}
                   </DropdownMenu.Item>
                 )}
                 {repeating && !task.repeatPaused && !task.completed && (

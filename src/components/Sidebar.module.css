@@ -10,7 +10,7 @@
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 14px 0 36px rgba(84, 70, 50, 0.05);
   overflow-y: auto;
 }
-:root[data-theme='dark'] .sidebar {
+:root[data-scheme='dark'] .sidebar {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 34%),
     var(--glass);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 14px 0 36px rgba(0, 0, 0, 0.22);
@@ -60,8 +60,8 @@
   text-align: left;
 }
 .navItem svg {
-  width: 19px;
-  height: 19px;
+  width: var(--icon-md);
+  height: var(--icon-md);
   color: var(--ink2);
   flex: none;
 }
@@ -142,8 +142,8 @@
   background: var(--fill);
 }
 .footItem svg {
-  width: 17px;
-  height: 17px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   flex: none;
 }
 .backup {
@@ -158,9 +158,9 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #57b98f, var(--accent2) 75%);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent2) 72%, white), var(--accent2) 75%);
   flex: none;
-  box-shadow: 0 0 0 3.5px rgba(42, 122, 99, 0.14);
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent2) 14%, transparent);
 }
 .backupDotStale {
   background: radial-gradient(circle at 35% 30%, #d8a04a, var(--amber) 75%);
@@ -212,4 +212,17 @@ button.backup:hover {
   .logoTag {
     display: none;
   }
+}
+
+.navItem svg,
+.footItem svg {
+  transition: transform var(--motion-micro), opacity var(--motion-micro);
+}
+.navItem:hover svg,
+.footItem:hover svg {
+  transform: translateY(-1px);
+}
+.navItem:active svg,
+.footItem:active svg {
+  transform: scale(0.92);
 }

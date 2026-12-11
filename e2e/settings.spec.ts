@@ -22,6 +22,26 @@ test.describe('settings', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 
+  test('theme variant + accent persist after reload', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '外观' }).click();
+
+    await page.getByRole('button', { name: /^主题 / }).click();
+    await page.getByRole('option', { name: '夜蓝' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+
+    await page.getByRole('radio', { name: '琥珀' }).check();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'amber');
+
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'amber');
+  });
+
   test('language switch zh → en changes UI and persists', async ({ page }) => {
     await gotoApp(page);
     await expect(page.getByRole('button', { name: /^任务库/ }).first()).toBeVisible();

@@ -7,7 +7,7 @@
   z-index: 90;
   animation: fadeIn 0.12s ease;
 }
-:root[data-theme='dark'] .overlay {
+:root[data-scheme='dark'] .overlay {
   background: rgba(0, 0, 0, 0.5);
 }
 @keyframes fadeIn {
@@ -54,8 +54,8 @@
   color: var(--ink3);
 }
 .inputRow svg {
-  width: 20px;
-  height: 20px;
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex: none;
 }
 .inputRow input {
@@ -105,8 +105,8 @@
   flex: none;
 }
 .itemIcon svg {
-  width: 17px;
-  height: 17px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .ring {
   width: 15px;

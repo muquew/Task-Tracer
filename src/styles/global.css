@@ -103,6 +103,53 @@ kbd {
   box-shadow: var(--kbd-shadow);
   white-space: nowrap;
 }
+/* Micro-animations (transform/opacity only; the reduced-motion
+   rule below neutralizes all of them). */
+/* Add-to-today: the entering dot travels up the arc on hover/focus. */
+.tt-arc-dot {
+  transition: transform var(--motion-arc);
+}
+button:hover .tt-arc-dot,
+button:focus-visible .tt-arc-dot,
+[role='menuitem'][data-highlighted] .tt-arc-dot {
+  transform: translate(3.4px, -2.8px);
+}
+/* Focus: apex sun breathes in the focus screen; grows on hover. */
+.tt-focus-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--motion-micro), opacity var(--motion-micro);
+}
+.tt-focus-pulse .tt-focus-dot {
+  animation: tt-focus-pulse 2.8s ease-in-out infinite;
+}
+button:hover .tt-focus-dot {
+  transform: scale(1.14);
+}
+@keyframes tt-focus-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.13);
+    opacity: 0.82;
+  }
+}
+/* Check draw when a checkbox flips to checked. */
+[aria-checked='true'] .tt-check-path {
+  stroke-dasharray: 26;
+  animation: tt-check-draw 0.3s ease;
+}
+@keyframes tt-check-draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -90,9 +90,18 @@
      springs live in src/motion-tokens.ts. */
   --motion-sheet: 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
   --motion-fade: 0.14s ease;
+  /* Micro-interactions: transform/opacity only, <=0.35s, killed by
+     the global prefers-reduced-motion rule. */
+  --motion-micro: 0.16s ease;
+  --motion-arc: 0.35s cubic-bezier(0.3, 0.9, 0.3, 1);
+  /* Icon size scale: meta/buttons, navigation, empty states. */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root[data-theme='night'] {
   --ink: #f6f3ec;
   --ink2: #a8a198;
   --ink3: #989186;
@@ -143,4 +152,145 @@
   --proj-5: #af8f80;
   --proj-6: #799c9a;
   --proj-7: #b28b95;
+}
+
+/* ---- Theme variants -------------------------------------------------
+   data-theme = variant (light/dark default pair unchanged, plus
+   paper/night/contrast); data-scheme = light|dark family, which
+   component-level dark overrides key off. Variants only retune
+   tokens. Ink/accent/project contrast for every variant is pinned
+   by tokens.test.ts. */
+
+/* Paper 暖纸: deeper warm cream, brown ink. Darkest bg stop
+   #f6ecd8 keeps the light project palette >= 4.5:1. */
+:root[data-theme='paper'] {
+  --ink: #33291d;
+  --ink2: #6b5b45;
+  --ink3: #6f6049;
+  --hair: rgba(101, 79, 50, 0.22);
+  --hair2: rgba(101, 79, 50, 0.12);
+  --red: #c40012;
+  --amber: #9a4a00;
+  --glass: rgba(250, 243, 228, 0.66);
+  --glass2: rgba(255, 250, 240, 0.78);
+  --fill: rgba(140, 112, 76, 0.12);
+  --fill2: rgba(140, 112, 76, 0.2);
+  --bg:
+    radial-gradient(880px 560px at 6% -8%, rgba(255, 240, 210, 0.9), transparent 62%),
+    radial-gradient(760px 620px at 102% 108%, rgba(198, 154, 96, 0.16), transparent 64%),
+    linear-gradient(178deg, #fbf4e2 0%, #f8efdb 55%, #f6ecd8 100%);
+  --grain-opacity: 0.045;
+  --row-hover: rgba(255, 250, 240, 0.5);
+  --card: #fffaf0;
+  --paper: #f9f1de;
+}
+
+/* Contrast 高对比: white/black, strong hairlines, no grain/glass
+   tint. Accents keep their light values (all >= 6.2:1 on white). */
+:root[data-theme='contrast'] {
+  --ink: #000000;
+  --ink2: #333333;
+  --ink3: #3d3d3d;
+  --hair: rgba(0, 0, 0, 0.42);
+  --hair2: rgba(0, 0, 0, 0.28);
+  --red: #b00010;
+  --amber: #8a3f00;
+  --glass: rgba(255, 255, 255, 0.92);
+  --glass2: rgba(255, 255, 255, 0.96);
+  --fill: rgba(0, 0, 0, 0.07);
+  --fill2: rgba(0, 0, 0, 0.13);
+  --shadow: 0 24px 56px rgba(0, 0, 0, 0.22), 0 4px 14px rgba(0, 0, 0, 0.12);
+  --bg: linear-gradient(178deg, #ffffff 0%, #ffffff 100%);
+  --grain-opacity: 0;
+  --nav-active-bg: linear-gradient(180deg, #ffffff, #f2f2f2);
+  --row-hover: rgba(0, 0, 0, 0.045);
+  --kbd-bg: linear-gradient(180deg, #ffffff, #eeeeee);
+  --kbd-border: rgba(0, 0, 0, 0.4);
+  --card: #ffffff;
+  --paper: #ffffff;
+}
+
+/* Night 夜蓝: deep navy; inherits the dark block above, retunes
+   surfaces/ink. Lightest surface --card #1d2739 keeps the dark
+   project palette >= 5:1. */
+:root[data-theme='night'] {
+  --ink: #e9edf6;
+  --ink2: #a7b0c4;
+  --ink3: #9aa5bb;
+  --hair: rgba(199, 212, 240, 0.24);
+  --hair2: rgba(199, 212, 240, 0.1);
+  --red: #ff7a72;
+  --glass: rgba(24, 33, 52, 0.62);
+  --glass2: rgba(32, 43, 66, 0.74);
+  --fill: rgba(199, 212, 240, 0.09);
+  --fill2: rgba(199, 212, 240, 0.16);
+  --bg:
+    radial-gradient(920px 620px at 96% -14%, rgba(64, 92, 168, 0.28), transparent 62%),
+    radial-gradient(700px 520px at -10% 108%, rgba(232, 163, 61, 0.08), transparent 62%),
+    linear-gradient(178deg, #16202f 0%, #101827 58%, #0c1320 100%);
+  --card: #1d2739;
+  --paper: #101827;
+}
+
+/* ---- Accents --------------------------------------------------------
+   pine (default, in :root/dark blocks above) / amber / indigo /
+   rose / slate. Light values clear 4.5:1 as text on every light
+   surface (incl. paper #f6ecd8) and under white button text;
+   dark values clear 4.5:1 on dark/night surfaces. Pinned by
+   tokens.test.ts. Declared last so they win over theme blocks. */
+:root[data-accent='amber'] {
+  --accent: #9a4a00;
+  --accent2: #b25a08;
+  --accent-grad: linear-gradient(180deg, #a85408 0%, #8a3f00 100%);
+  --accent-soft: rgba(154, 74, 0, 0.1);
+  --selection: rgba(178, 90, 8, 0.24);
+}
+:root[data-accent='indigo'] {
+  --accent: #3f4a9c;
+  --accent2: #4f5cb0;
+  --accent-grad: linear-gradient(180deg, #4a56a8 0%, #38448c 100%);
+  --accent-soft: rgba(63, 74, 156, 0.1);
+  --selection: rgba(79, 92, 176, 0.24);
+}
+:root[data-accent='rose'] {
+  --accent: #a8324f;
+  --accent2: #bc4262;
+  --accent-grad: linear-gradient(180deg, #b23a5a 0%, #962a47 100%);
+  --accent-soft: rgba(168, 50, 79, 0.1);
+  --selection: rgba(188, 66, 98, 0.22);
+}
+:root[data-accent='slate'] {
+  --accent: #475569;
+  --accent2: #57697e;
+  --accent-grad: linear-gradient(180deg, #52657c 0%, #3f5064 100%);
+  --accent-soft: rgba(71, 85, 105, 0.11);
+  --selection: rgba(87, 105, 126, 0.24);
+}
+:root[data-scheme='dark'][data-accent='amber'] {
+  --accent: #f0b45a;
+  --accent2: #eaa844;
+  --accent-grad: linear-gradient(180deg, #f6c26e 0%, #eaa844 100%);
+  --accent-soft: rgba(240, 180, 90, 0.15);
+  --selection: rgba(234, 168, 68, 0.34);
+}
+:root[data-scheme='dark'][data-accent='indigo'] {
+  --accent: #a3b0ee;
+  --accent2: #93a4e6;
+  --accent-grad: linear-gradient(180deg, #b3bff2 0%, #93a4e6 100%);
+  --accent-soft: rgba(163, 176, 238, 0.16);
+  --selection: rgba(147, 164, 230, 0.34);
+}
+:root[data-scheme='dark'][data-accent='rose'] {
+  --accent: #efa3b8;
+  --accent2: #e88ca6;
+  --accent-grad: linear-gradient(180deg, #f5b3c6 0%, #e88ca6 100%);
+  --accent-soft: rgba(239, 163, 184, 0.15);
+  --selection: rgba(232, 140, 166, 0.34);
+}
+:root[data-scheme='dark'][data-accent='slate'] {
+  --accent: #a9b8c6;
+  --accent2: #9db0c0;
+  --accent-grad: linear-gradient(180deg, #bcc9d6 0%, #9db0c0 100%);
+  --accent-soft: rgba(169, 184, 198, 0.15);
+  --selection: rgba(157, 176, 192, 0.32);
 }

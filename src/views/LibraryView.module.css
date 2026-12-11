@@ -330,7 +330,7 @@
 }
 .dialogInput:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(31, 92, 77, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 .dialogBody {
   color: var(--ink2);
@@ -419,17 +419,17 @@
   border-radius: 50%;
   box-shadow:
     var(--spec),
-    0 0 0 14px rgba(42, 122, 99, 0.05),
-    0 0 0 34px rgba(42, 122, 99, 0.03);
+    0 0 0 14px color-mix(in srgb, var(--accent2) 5%, transparent),
+    0 0 0 34px color-mix(in srgb, var(--accent2) 3%, transparent);
   display: grid;
   place-items: center;
   color: var(--accent);
-  background: linear-gradient(158deg, rgba(42, 122, 99, 0.12), rgba(42, 122, 99, 0.04));
+  background: linear-gradient(158deg, color-mix(in srgb, var(--accent2) 12%, transparent), color-mix(in srgb, var(--accent2) 4%, transparent));
   border: 0.5px solid var(--hair2);
 }
 .emptyMark svg {
-  width: 27px;
-  height: 27px;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
 }
 
 @media (pointer: coarse) {

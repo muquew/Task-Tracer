@@ -16,7 +16,7 @@ import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
 import { Rail, ReviewBrief } from '../components/Rail';
 import { nextDeadlineToday } from '../domain/planning';
-import { CheckIcon, SunIcon } from '../components/icons';
+import { CheckIcon, FocusIcon, TodayIcon } from '../components/icons';
 import styles from './TodayView.module.css';
 
 function bucket(t: Task, todayKey: string): 'morning' | 'afternoon' | 'evening' | 'anytime' {
@@ -192,7 +192,7 @@ export function TodayView() {
               disabled={status !== 'ready'}
               onClick={() => setFocusTask(nextUp.id)}
             >
-              {s.startFocus}
+              <FocusIcon size={16} /> {s.startFocus}
             </button>
             <button
               type="button"
@@ -211,7 +211,7 @@ export function TodayView() {
         {status === 'ready' && planned.length === 0 && (
           <div className={styles.empty}>
             <div className={styles.emptyMark}>
-              <SunIcon />
+              <TodayIcon size={24} />
             </div>
             <b>{s.emptyToday}</b>
             {s.emptyTodayHint}

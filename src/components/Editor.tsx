@@ -9,7 +9,7 @@ import { summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { showToast } from '../store/toast';
-import { ArchiveIcon, ChevronDownIcon, TargetIcon, XIcon } from './icons';
+import { ArchiveIcon, ChevronDownIcon, FocusIcon, XIcon } from './icons';
 import { isPickerOpen } from './Pickers';
 import {
   DRAFT_KEY,
@@ -400,7 +400,7 @@ export function Editor() {
                   setFocusTask(task.id);
                 }}
               >
-                <TargetIcon /> {s.startFocus}
+                <FocusIcon size={16} /> {s.startFocus}
               </button>
             )}
             {draft.target !== 'new' && task && (

@@ -1,16 +1,46 @@
 import { create } from 'zustand';
 import { readLocal, writeLocal } from '../local-storage';
 
-export type ThemePreference = 'light' | 'dark' | 'system';
-type ResolvedTheme = 'light' | 'dark';
+/**
+ * Theme variants. `system` resolves to the default light/dark pair;
+ * paper/contrast are light-scheme, night is dark-scheme. The DOM
+ * carries both: data-theme=<variant> (token blocks) and
+ * data-scheme=<light|dark> (component dark overrides).
+ */
+export type ThemePreference = 'light' | 'dark' | 'system' | 'paper' | 'night' | 'contrast';
+export type ResolvedTheme = Exclude<ThemePreference, 'system'>;
+export type ColorScheme = 'light' | 'dark';
+
+export const THEME_PREFERENCES: ThemePreference[] = [
+  'system',
+  'light',
+  'dark',
+  'paper',
+  'night',
+  'contrast',
+];
 
 /** localStorage key shared with v5.3.0 (`theme`: light|dark|system). */
 const STORAGE_KEY = 'theme';
 
+/** Browser-chrome / first-paint background per variant. */
+const THEME_BG: Record<ResolvedTheme, string> = {
+  light: '#f6f2ea',
+  dark: '#171512',
+  paper: '#f8efdb',
+  night: '#101827',
+  contrast: '#ffffff',
+};
+
+export function schemeOf(theme: ResolvedTheme): ColorScheme {
+  return theme === 'dark' || theme === 'night' ? 'dark' : 'light';
+}
+
 function readPreference(): ThemePreference {
   const v = readLocal(STORAGE_KEY);
-  if (v === 'light' || v === 'dark' || v === 'system') return v;
-  return 'system';
+  return (THEME_PREFERENCES as string[]).includes(v ?? '')
+    ? (v as ThemePreference)
+    : 'system';
 }
 
 function resolve(pref: ThemePreference): ResolvedTheme {
@@ -20,6 +50,7 @@ function resolve(pref: ThemePreference): ResolvedTheme {
 
 function apply(theme: ResolvedTheme) {
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.scheme = schemeOf(theme);
   // index.html carries media-scoped theme-color metas; the resolved
   // theme (persisted preference included) wins, so set them all.
   let metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
@@ -30,13 +61,14 @@ function apply(theme: ResolvedTheme) {
     metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   }
   metas.forEach((meta) => {
-    meta.content = theme === 'dark' ? '#171512' : '#f6f2ea';
+    meta.content = THEME_BG[theme];
   });
 }
 
 interface ThemeState {
   preference: ThemePreference;
   resolved: ResolvedTheme;
+  scheme: ColorScheme;
   setPreference: (pref: ThemePreference) => void;
   toggle: () => void;
 }
@@ -44,14 +76,15 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>((set, get) => ({
   preference: readPreference(),
   resolved: resolve(readPreference()),
+  scheme: schemeOf(resolve(readPreference())),
   setPreference: (pref) => {
     writeLocal(STORAGE_KEY, pref);
     const resolved = resolve(pref);
     apply(resolved);
-    set({ preference: pref, resolved });
+    set({ preference: pref, resolved, scheme: schemeOf(resolved) });
   },
   toggle: () => {
-    get().setPreference(get().resolved === 'dark' ? 'light' : 'dark');
+    get().setPreference(get().scheme === 'dark' ? 'light' : 'dark');
   },
 }));
 
@@ -64,7 +97,7 @@ export function initThemeSync() {
     if (preference === 'system') {
       const resolved = resolve('system');
       apply(resolved);
-      useThemeStore.setState({ resolved });
+      useThemeStore.setState({ resolved, scheme: schemeOf(resolved) });
     }
   });
   window.addEventListener('storage', (e) => {
@@ -72,6 +105,6 @@ export function initThemeSync() {
     const pref = readPreference();
     const resolved = resolve(pref);
     apply(resolved);
-    useThemeStore.setState({ preference: pref, resolved });
+    useThemeStore.setState({ preference: pref, resolved, scheme: schemeOf(resolved) });
   });
 }

@@ -24,7 +24,10 @@ export const useTaskStore = create<TaskState>((set, get) => {
   revision: 0,
   lastBackupAt: null,
   backupCoverage: null,
-  accent: readLocal('accent') ?? 'iris',
+  // Legacy values (e.g. 'iris') normalize to pine, the default.
+  accent: ['pine', 'amber', 'indigo', 'rose', 'slate'].includes(readLocal('accent') ?? '')
+    ? (readLocal('accent') as string)
+    : 'pine',
   notificationsEnabled: false,
   // Decision 5: sound/vibration default OFF. Only an explicitly
   // stored 'true' (the user turned it on) enables them; a missing

@@ -86,7 +86,8 @@ test.describe('recurrence', () => {
     await row.getByRole('button', { name: '每日重复E2E', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: '编辑任务' })).toBeVisible();
-    // Custom picker: open the repeat field (shows 不重复), pick 每天.
+    // Repeat lives behind 更多; open it, then the repeat field.
+    await dialog.getByRole('button', { name: '更多', exact: true }).click();
     await dialog.getByRole('button', { name: /^重复 / }).click();
     await page.getByRole('option', { name: '每天', exact: true }).click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();

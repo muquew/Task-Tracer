@@ -36,3 +36,10 @@
 .fullHint {
   color: var(--ink2);
 }
+
+.headIcon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex: none;
+}

@@ -89,7 +89,7 @@ import {
   PlusIcon,
   SearchIcon,
   SlidersIcon,
-  SunIcon,
+  TodayIcon,
   XIcon,
 } from './components/icons';
 import sheet from './components/Sheet.module.css';
@@ -565,7 +565,7 @@ export default function App() {
             aria-current={route.kind === 'today' ? 'page' : undefined}
             onClick={() => navigate({ kind: 'today' })}
           >
-            <SunIcon />
+            <TodayIcon />
             {s.today}
           </button>
           <button

@@ -9,7 +9,7 @@ import {
   InboxIcon,
   SearchIcon,
   SlidersIcon,
-  SunIcon,
+  TodayIcon,
 } from './icons';
 import styles from './Sidebar.module.css';
 
@@ -59,7 +59,7 @@ export function Sidebar() {
           aria-current={route.kind === 'today' ? 'page' : undefined}
           onClick={() => navigate({ kind: 'today' })}
         >
-          <SunIcon />
+          <TodayIcon />
           {s.today}
           <span className={styles.count}>{formatNumber(language, todayCount)}</span>
         </button>

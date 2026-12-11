@@ -15,8 +15,9 @@ import {
   PlusIcon,
   SearchIcon,
   XIcon,
-  SunIcon,
-  TargetIcon,
+  AddToTodayIcon,
+  FocusIcon,
+  TodayIcon,
 } from './icons';
 import styles from './Palette.module.css';
 
@@ -131,7 +132,7 @@ export function Palette() {
         key: 'cmd-choose',
         group: s.paletteCommands,
         label: s.chooseTasks,
-        icon: <TargetIcon />,
+        icon: <AddToTodayIcon size={16} />,
         run: () => {
           close();
           navigate({ kind: 'today' });
@@ -145,7 +146,7 @@ export function Palette() {
               group: s.paletteCommands,
               label: s.startFocus,
               hint: focusCandidate.name,
-              icon: <TargetIcon />,
+              icon: <FocusIcon size={16} />,
               run: () => {
                 close();
                 setFocusTask(focusCandidate.id);
@@ -157,7 +158,7 @@ export function Palette() {
         key: 'cmd-plan',
         group: s.paletteCommands,
         label: s.cmdAddToToday,
-        icon: <TargetIcon />,
+        icon: <AddToTodayIcon size={16} />,
         run: () => {
           const first = taskItems[0];
           close();
@@ -190,7 +191,7 @@ export function Palette() {
         key: 'cmd-today',
         group: s.paletteCommands,
         label: s.cmdGoToday,
-        icon: <SunIcon />,
+        icon: <TodayIcon size={16} />,
         run: () => {
           close();
           navigate({ kind: 'today' });

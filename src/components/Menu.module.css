@@ -30,8 +30,8 @@
   user-select: none;
 }
 .item svg {
-  width: 17px;
-  height: 17px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   color: var(--ink2);
 }
 .item[data-highlighted] {
@@ -55,4 +55,11 @@
   height: 0.5px;
   background: var(--hair);
   margin: 5px 10px;
+}
+
+.item svg {
+  transition: transform var(--motion-micro);
+}
+.item[data-highlighted] svg {
+  transform: translateX(1px);
 }
