@@ -28,7 +28,7 @@ import type { ImportApplyResult, ImportPreview, LoadStatus } from './task-types'
  * structural (no import of tasks.ts) so the dependency stays one-way:
  * tasks.ts spreads these actions into the store.
  */
-export interface TransferHost {
+interface TransferHost {
   get: () => {
     status: LoadStatus;
     tasks: Task[];

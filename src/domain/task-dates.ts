@@ -12,7 +12,7 @@
 import type { RepeatType, Task } from './types';
 
 /** Legacy CONFIG.DEFAULTS.TIME: a due date without a time means 23:59 local. */
-export const DEFAULT_DUE_TIME = '23:59';
+const DEFAULT_DUE_TIME = '23:59';
 
 /** The five-field due group (data-compat §2.3): all set together or all null. */
 export type DueFields = Pick<
@@ -26,7 +26,7 @@ export type DueFields = Pick<
  * tolerate records written by other builds; a canonical {@link Task}
  * is assignable as-is.
  */
-export interface DueFieldSource {
+interface DueFieldSource {
   readonly dueDate?: unknown;
   readonly dueAt?: unknown;
   readonly dueLocalDate?: unknown;
@@ -35,7 +35,7 @@ export interface DueFieldSource {
 }
 
 /** Anything carrying repeat fields; same tolerance rationale as above. */
-export interface RepeatFieldSource extends DueFieldSource {
+interface RepeatFieldSource extends DueFieldSource {
   readonly repeatType?: unknown;
   readonly repeatInterval?: unknown;
   readonly repeatWeekdays?: unknown;
@@ -63,7 +63,7 @@ export interface RepeatRule {
 }
 
 /** Wall-clock parts of an instant in a zone: `YYYY-MM-DD` + `HH:MM` (24h). */
-export interface WallParts {
+interface WallParts {
   date: string;
   time: string;
 }
@@ -105,7 +105,7 @@ export const systemLocalCalendar: LocalCalendarPort & {
   },
 });
 
-export interface TaskDatesOptions {
+interface TaskDatesOptions {
   /** Wall time used when a due date has no (valid) time. Default '23:59'. */
   defaultTime?: string;
   /** Current device zone, used when a zone is missing/invalid. */

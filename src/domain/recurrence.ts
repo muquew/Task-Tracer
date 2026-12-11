@@ -8,7 +8,7 @@ import type { Task } from './types';
 import type { TaskDates } from './task-dates';
 import { createUniqueNumericId, type IdMintOptions } from './ids';
 
-export interface CompleteResult {
+interface CompleteResult {
   tasks: Task[];
   /** Successors created by this completion (for the toast). */
   successors: Task[];

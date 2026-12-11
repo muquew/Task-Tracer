@@ -375,7 +375,7 @@ const zh = {
   backupNoteEmergency: '此文件由存储不可用模式下的内存快照创建。请尽快恢复浏览器存储并导入。',
 } as const;
 
-export type UiStrings = {
+type UiStrings = {
   [K in keyof typeof zh]: (typeof zh)[K] extends readonly string[] ? readonly string[] : string;
 };
 

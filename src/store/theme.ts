@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
+type ResolvedTheme = 'light' | 'dark';
 
 /** localStorage key shared with v5.3.0 (`theme`: light|dark|system). */
 const STORAGE_KEY = 'theme';

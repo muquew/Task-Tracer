@@ -25,7 +25,7 @@ export function localDateKey(d: Date): string {
   return dates.formatDateInputValue(d);
 }
 
-export interface ProjectSummary {
+interface ProjectSummary {
   name: string;
   activeCount: number;
   completedCount: number;

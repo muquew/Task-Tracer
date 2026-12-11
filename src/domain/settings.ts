@@ -8,14 +8,14 @@ export interface BackupCoverage {
   taskRevision: number;
 }
 
-export type BackupFreshness =
+type BackupFreshness =
   | { state: 'empty'; due: false }
   | { state: 'fresh'; due: false; backedUpAt: number }
   | { state: 'due-revision'; due: true; backedUpAt: number | null }
   | { state: 'due-age'; due: true; backedUpAt: number }
   | { state: 'due-unknown'; due: true; backedUpAt: number | null };
 
-export const BACKUP_REMINDER_DAYS = 7;
+const BACKUP_REMINDER_DAYS = 7;
 
 /**
  * Freshness is revision coverage first, age second (v5.3.0 semantics):
@@ -51,7 +51,7 @@ export function backupFreshness(input: {
   return { state: 'fresh', due: false, backedUpAt: coverageTime };
 }
 
-export interface DiagnosticsInput {
+interface DiagnosticsInput {
   generatedAt: string;
   appVersion: string;
   resourceVersion: string;

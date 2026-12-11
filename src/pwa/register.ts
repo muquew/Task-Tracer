@@ -14,7 +14,7 @@ declare const __APP_VERSION__: string;
  * Dismissing hides the prompt; checkForUpdate() rediscovers it.
  */
 
-export type UpdateCheckStatus = 'idle' | 'checking' | 'latest' | 'ready' | 'offline' | 'error';
+type UpdateCheckStatus = 'idle' | 'checking' | 'latest' | 'ready' | 'offline' | 'error';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -130,7 +130,7 @@ const EDITOR_DRAFT_KEY = 'task-tracer-editor-draft';
  * (persisted by the editor while dirty, incl. a recovered draft) or
  * unsubmitted quick-capture text.
  */
-export function hasUnsavedWork(): boolean {
+function hasUnsavedWork(): boolean {
   try {
     if (localStorage.getItem(EDITOR_DRAFT_KEY)) return true;
   } catch {

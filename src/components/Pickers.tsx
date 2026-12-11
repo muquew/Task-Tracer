@@ -12,7 +12,7 @@ import styles from './Pickers.module.css';
  * closes and returns focus to the trigger.
  */
 
-export type PickerVariant = 'field' | 'value' | 'pill';
+type PickerVariant = 'field' | 'value' | 'pill';
 
 /**
  * Open-panel count, consulted by surrounding Radix dialogs: their
@@ -122,7 +122,7 @@ function Shell({
 
 /* ---------------- Select ---------------- */
 
-export interface SelectOption<T extends string | number> {
+interface SelectOption<T extends string | number> {
   value: T;
   label: string;
 }

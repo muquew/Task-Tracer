@@ -3,20 +3,20 @@ import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewSort } from '.
 
 export type SettingsTab = 'appearance' | 'data' | 'experience' | 'cleanup' | 'help';
 
-export type Route =
+type Route =
   | { kind: 'today' }
   | { kind: 'library' }
   | { kind: 'project'; name: string }
   | { kind: 'settings'; tab: SettingsTab };
 
-export interface CaptureRequest {
+interface CaptureRequest {
   value: string;
   description?: string;
   /** Increment to refocus/replace even when value is unchanged. */
   nonce: number;
 }
 
-export interface LibraryState {
+interface LibraryState {
   searchQuery: string;
   filter: SavedViewFilter;
   projectFilter: ProjectFilter;

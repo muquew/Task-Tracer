@@ -1,13 +1,1 @@
-export {
-  applyUpdate,
-  checkForUpdate,
-  dismissInstall,
-  dismissUpdate,
-  hasUnsavedWork,
-  promptInstall,
-  registerPwa,
-  useInstallPrompt,
-  usePwaStore,
-  type UpdateCheckStatus,
-} from './register';
-export { PwaPrompt } from './PwaPrompt';
+export { checkForUpdate, registerPwa, useInstallPrompt } from './register';

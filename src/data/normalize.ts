@@ -21,12 +21,10 @@ import { createTaskDates, normalizeRepeatAnchorDay } from '../domain/task-dates'
 import { MAX_REMINDER_REPEATS } from '../domain/reminders';
 import { createUniqueNumericId } from '../domain/ids';
 
-export { createUniqueNumericId } from '../domain/ids';
-
 // Small field normalizers live in the domain layer; re-exported here under
 // their data-layer names so existing imports keep working.
 export const normalizeProject = normalizeTaskProject;
-export const normalizeTags = normalizeTaskTags;
+const normalizeTags = normalizeTaskTags;
 export const normalizeSearchQuery = domainNormalizeSearchQuery;
 export const renameProjectQuery = (
   query: string,
@@ -66,7 +64,7 @@ export const ORDER_STEP = 10000;
 // Small field normalizers
 // ---------------------------------------------------------------------------
 
-export function normalizeBoolean(value: unknown, defaultValue = false): boolean {
+function normalizeBoolean(value: unknown, defaultValue = false): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase();
@@ -89,7 +87,7 @@ export function normalizeStoredDate(value: unknown): string | null {
  * Reference-id coercion (§2.2): numbers and numeric strings pass (including
  * 0, negatives, non-integers); empty strings / other types / non-finite → null.
  */
-export function normalizeReferenceId(value: unknown): number | null {
+function normalizeReferenceId(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
   const numeric = Number(value);
@@ -97,7 +95,7 @@ export function normalizeReferenceId(value: unknown): number | null {
 }
 
 /** Regex-only (§2.4): impossible dates like 2026-02-30 pass through. */
-export function normalizeFocusDate(value: unknown): string | null {
+function normalizeFocusDate(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
 
@@ -118,7 +116,7 @@ export function normalizeUniqueNumericId(
 // Due-date field group (§2.3) — ported from domain/task-dates.js
 // ---------------------------------------------------------------------------
 
-export interface DueFields {
+interface DueFields {
   dueDate: string | null;
   dueAt: string | null;
   dueLocalDate: string | null;
@@ -126,11 +124,11 @@ export interface DueFields {
   dueTimeZone: string | null;
 }
 
-export function clearDueFields(): DueFields {
+function clearDueFields(): DueFields {
   return { dueDate: null, dueAt: null, dueLocalDate: null, dueLocalTime: null, dueTimeZone: null };
 }
 
-export function normalizeDueDateValue(value: unknown): string {
+function normalizeDueDateValue(value: unknown): string {
   const text = String(value || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
   const [year, month, day] = text.split('-').map(Number) as [number, number, number];
@@ -141,7 +139,7 @@ export function normalizeDueDateValue(value: unknown): string {
   return text;
 }
 
-export function normalizeDueTimeValue(value: unknown): string {
+function normalizeDueTimeValue(value: unknown): string {
   const text = String(value || '').trim();
   if (!/^\d{2}:\d{2}$/.test(text)) return '';
   const [hours, minutes] = text.split(':').map(Number) as [number, number];
@@ -156,7 +154,7 @@ function deviceTimeZone(options: NormalizeOptions): string {
 const timeZoneValidity = new Map<string, boolean>();
 const timeZonePartFormatters = new Map<string, Intl.DateTimeFormat>();
 
-export function isValidTimeZoneName(value: unknown): boolean {
+function isValidTimeZoneName(value: unknown): boolean {
   if (typeof value !== 'string' || !value || value.length > 128) return false;
   const cached = timeZoneValidity.get(value);
   if (cached !== undefined) return cached;
@@ -175,12 +173,12 @@ export function isValidTimeZoneName(value: unknown): boolean {
   return valid;
 }
 
-export function normalizeTimeZoneName(value: unknown, options: NormalizeOptions = {}): string {
+function normalizeTimeZoneName(value: unknown, options: NormalizeOptions = {}): string {
   const timeZone = typeof value === 'string' && value.trim() ? value.trim() : deviceTimeZone(options);
   return isValidTimeZoneName(timeZone) ? timeZone : deviceTimeZone(options);
 }
 
-export function getInstantWallPartsInTimeZone(
+function getInstantWallPartsInTimeZone(
   iso: string,
   timeZoneName: unknown,
   options: NormalizeOptions = {},
@@ -225,7 +223,7 @@ function getTimeZoneOffsetMs(instant: Date, timeZoneName: string, options: Norma
  * Wall time in a zone → instant. DST-gap wall times shift forward to the
  * first valid instant; ambiguous fall-back times take the earlier occurrence.
  */
-export function localDateTimeToInstantISO(
+function localDateTimeToInstantISO(
   dateValue: unknown,
   timeValue: unknown,
   timeZoneName?: unknown,
@@ -254,7 +252,7 @@ export function localDateTimeToInstantISO(
   return new Date(selected.instant).toISOString();
 }
 
-export function createDueFieldsFromInstant(
+function createDueFieldsFromInstant(
   iso: string,
   timeZoneName?: unknown,
   options: NormalizeOptions = {},
@@ -265,7 +263,7 @@ export function createDueFieldsFromInstant(
   return { dueDate: iso, dueAt: iso, dueLocalDate: parts.date, dueLocalTime: parts.time, dueTimeZone };
 }
 
-export function createDueFields(
+function createDueFields(
   dateValue: unknown,
   timeValue: unknown,
   timeZoneName?: unknown,
@@ -292,7 +290,7 @@ function formatLocalTimeInputValue(date: Date): string {
  * valid dueAt wins; else dueLocalDate (+dueDate as instant if present);
  * else legacy dueDate-only via the verbatim legacy shift algorithm.
  */
-export function normalizeDueFields(
+function normalizeDueFields(
   task: Record<string, unknown>,
   options: NormalizeOptions = {},
 ): DueFields {
@@ -329,15 +327,15 @@ export function normalizeDueFields(
 
 const repeatDates = createTaskDates();
 
-export function normalizeRepeatType(value: unknown): RepeatType {
+function normalizeRepeatType(value: unknown): RepeatType {
   return repeatDates.normalizeTaskRepeatType(value);
 }
 
-export function normalizeRepeatInterval(type: RepeatType, value: unknown): number {
+function normalizeRepeatInterval(type: RepeatType, value: unknown): number {
   return repeatDates.normalizeTaskRepeatInterval(type, value);
 }
 
-export function normalizeRepeatWeekdays(value: unknown): number[] {
+function normalizeRepeatWeekdays(value: unknown): number[] {
   return repeatDates.normalizeTaskRepeatWeekdays(value);
 }
 

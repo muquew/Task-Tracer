@@ -23,7 +23,7 @@ const VALID_SORTS = new Set<string>(['smart', 'created-desc', 'due-asc', 'alpha-
 const VALID_MODES = new Set<string>(['list', 'calendar', 'timeline', 'stats']);
 
 /** Canonical decoder for both object and legacy string project filters. */
-export function normalizeProjectFilter(value: unknown): ProjectFilter {
+function normalizeProjectFilter(value: unknown): ProjectFilter {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
     if (record.kind === 'unassigned') return { kind: 'unassigned' };
@@ -52,11 +52,11 @@ export function isValidProjectFilter(value: unknown): value is ProjectFilter {
   );
 }
 
-export function projectFilterKey(value: unknown): string {
+function projectFilterKey(value: unknown): string {
   return JSON.stringify(normalizeProjectFilter(value));
 }
 
-export interface SavedViewSnapshot {
+interface SavedViewSnapshot {
   searchQuery: string;
   filter: SavedViewFilter;
   projectFilter: ProjectFilter;
@@ -75,7 +75,7 @@ export function normalizeSavedViewSnapshot(view: Record<string, unknown>): Saved
   };
 }
 
-export function createSavedViewId(options: SavedViewOptions = {}): string {
+function createSavedViewId(options: SavedViewOptions = {}): string {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
   return `view-${now()}-${random().toString(36).slice(2, 8)}`;

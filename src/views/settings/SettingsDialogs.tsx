@@ -34,7 +34,7 @@ export type ConfirmState =
   | { kind: 'clear-all' }
   | null;
 
-export interface MergeCounts {
+interface MergeCounts {
   added: number;
   skipped: number;
   replaced: number;
