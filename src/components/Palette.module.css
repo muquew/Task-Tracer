@@ -160,7 +160,9 @@
   position: sticky;
   top: -8px;
   z-index: 1;
-  background: var(--glass2);
+  background: color-mix(in srgb, var(--glass2) 55%, transparent);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
 }
 .paletteClose {
   display: none;

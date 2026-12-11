@@ -462,6 +462,7 @@
     text-align: left;
     border-bottom: 0.5px solid var(--hair2);
     border-radius: 0;
+    background: transparent;
     padding-inline: 2px;
   }
   .editorFoot button {
