@@ -41,10 +41,7 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
     if (i >= startOffset + daysInMonth - 1 && i % 7 === 6) break;
   }
 
-  const monthLabel =
-    language === 'zh-CN'
-      ? `${cursor.year} 年 ${cursor.month + 1} 月`
-      : first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthLabel = first.toLocaleDateString(language, { month: 'long', year: 'numeric' });
   const weekdayHeads = [1, 2, 3, 4, 5, 6, 0].map((d) => s.weekShort[d]);
 
   const move = (delta: number) =>

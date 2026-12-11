@@ -10,7 +10,7 @@ export function ToastHost() {
   const resume = useToastStore((st) => st.resume);
 
   return (
-    <div className={styles.host} aria-live="polite">
+    <div className={styles.host}>
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -24,12 +24,11 @@ export function ToastHost() {
             onMouseLeave={resume}
             onFocus={pause}
             onBlur={resume}
-            role="status"
           >
             <span className={styles.mark}>
               <CheckIcon />
             </span>
-            <span className={styles.message}>{toast.message}</span>
+            <span className={styles.message} role="status" aria-live="polite" aria-atomic="true">{toast.message}</span>
             {toast.actionLabel && (
               <button
                 type="button"

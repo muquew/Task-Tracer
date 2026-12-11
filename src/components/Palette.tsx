@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { isActive, projectColor, summarizeProjects, useTaskStore } from '../store/tasks';
 import { useUiStore } from '../store/ui';
-import { useThemeStore } from '../store/theme';
 import { useStrings } from '../i18n/ui';
 import {
   ArchiveIcon,
   CheckIcon,
   FolderIcon,
   InboxIcon,
-  MoonIcon,
+  SlidersIcon,
   PlusIcon,
   SearchIcon,
   SunIcon,
@@ -35,7 +34,8 @@ export function Palette() {
   const tasks = useTaskStore((st) => st.tasks);
   const planMany = useTaskStore((st) => st.planMany);
   const exportBackup = useTaskStore((st) => st.exportBackup);
-  const toggleTheme = useThemeStore((st) => st.toggle);
+  const openSettings = useUiStore((st) => st.openSettings);
+  const exportSavedViews = useTaskStore((st) => st.exportSavedViews);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -123,13 +123,34 @@ export function Palette() {
         },
       },
       {
-        key: 'cmd-theme',
+        key: 'cmd-settings',
         group: s.paletteCommands,
-        label: s.cmdToggleTheme,
-        icon: <MoonIcon />,
+        label: s.settingsData,
+        hint: 'Ctrl M',
+        icon: <SlidersIcon />,
         run: () => {
           close();
-          toggleTheme();
+          openSettings('data');
+        },
+      },
+      {
+        key: 'cmd-export-views',
+        group: s.paletteCommands,
+        label: s.exportViews,
+        icon: <ArchiveIcon />,
+        run: () => {
+          close();
+          void exportSavedViews();
+        },
+      },
+      {
+        key: 'cmd-import-views',
+        group: s.paletteCommands,
+        label: s.importViews,
+        icon: <ArchiveIcon />,
+        run: () => {
+          close();
+          openSettings('data');
         },
       },
       {
@@ -154,7 +175,7 @@ export function Palette() {
       },
     ].filter((c) => match(c.label) || c.key === 'cmd-new');
     return [...taskItems, ...projectItems, ...commands];
-  }, [query, tasks, s, navigate, openEditor, planMany, exportBackup, toggleTheme, setOpen]);
+  }, [query, tasks, s, navigate, openEditor, planMany, exportBackup, exportSavedViews, openSettings, setOpen]);
 
   useEffect(() => {
     setIndex(0);
@@ -185,6 +206,7 @@ export function Palette() {
               aria-label={s.palettePlaceholder}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
                   setIndex((i) => Math.min(items.length - 1, i + 1));

@@ -21,6 +21,7 @@ import {
   CalendarIcon,
   CheckIcon,
   GripIcon,
+  InboxIcon,
   ListIcon,
   PlusIcon,
   SearchIcon,
@@ -177,30 +178,37 @@ export function LibraryView() {
   const manualDrag = library.sort === 'manual' && !selectMode && library.mode === 'list';
 
   return (
-    <main className={styles.scroll}>
-      <div className={styles.eyebrow}>
-        {s.library} · Library
-      </div>
+    <main className={styles.scroll} id="mainContent" tabIndex={-1}>
+      <div className={styles.eyebrow}>{s.library}</div>
       <h1 className={styles.title}>{s.allTasks}</h1>
       <p className={styles.brief}>
         <b>{counts.active} {s.tasksUnit}</b>
         {s.inProgress}
         {overdueCount > 0 && (
           <>
-            ，<span className={styles.briefOver}>{overdueCount} {s.tasksUnit}{s.overdue}</span>
+            {' · '}
+            <span className={styles.briefOver}>
+              {overdueCount} {s.tasksUnit} {s.overdue}
+            </span>
           </>
         )}
-        。
       </p>
 
       <div className={styles.toolbar}>
         <label className={styles.search}>
           <SearchIcon />
           <input
+            data-library-search
             value={library.searchQuery}
             placeholder={s.searchPlaceholder}
             aria-label={s.searchPlaceholder}
             onChange={(e) => setLibrary({ searchQuery: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                e.preventDefault();
+                setLibrary({ searchQuery: '' });
+              }
+            }}
           />
           {library.searchQuery ? (
             <button
@@ -370,8 +378,11 @@ export function LibraryView() {
         <CalendarView tasks={results} />
       ) : dayResults.length === 0 ? (
         <div className={styles.empty}>
-          <b>{s.noMatches}</b>
-          {s.noMatchesHint}
+          <div className={styles.emptyMark} aria-hidden>
+            <InboxIcon />
+          </div>
+          <b>{tasks.length === 0 ? s.emptyLibrary : s.noMatches}</b>
+          {tasks.length === 0 ? s.emptyLibraryHint : s.noMatchesHint}
           <div>
             <button
               type="button"
@@ -523,7 +534,7 @@ export function LibraryView() {
                   const name =
                     viewName.trim() ||
                     library.searchQuery.trim() ||
-                    `${s.savedViews} ${new Date().toLocaleDateString()}`;
+                    `${s.savedViews} ${new Date().toLocaleDateString(language)}`;
                   const result = await saveView({
                     name,
                     searchQuery: library.searchQuery,

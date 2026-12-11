@@ -30,6 +30,7 @@ export function TodayView() {
   const tasks = useTaskStore((st) => st.tasks);
   const status = useTaskStore((st) => st.status);
   const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
+  const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
 
   const now = new Date();
@@ -57,18 +58,14 @@ export function TodayView() {
     { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t) === 'evening') },
   ].filter((sec) => sec.items.length > 0);
 
-  const dateTitle =
-    language === 'zh-CN' ? (
-      <>
-        {now.getMonth() + 1} 月 <span className={styles.dnum}>{now.getDate()}</span> 日，
-        {s.weekday[now.getDay()]}
-      </>
-    ) : (
-      <>
-        {now.toLocaleDateString('en-US', { month: 'long' })}{' '}
-        <span className={styles.dnum}>{now.getDate()}</span>, {s.weekday[now.getDay()]}
-      </>
-    );
+  const dateTitle = (
+    <>
+      {now.toLocaleDateString(language, { month: 'long' })}{' '}
+      <span className={styles.dnum}>{now.getDate()}</span>
+      {language === 'zh-CN' ? ' 日，' : ', '}
+      {s.weekday[now.getDay()]}
+    </>
+  );
 
   const rowWhen = (t: Task) => {
     if (t.dueLocalDate === todayKey) return t.dueLocalTime ?? undefined;
@@ -78,31 +75,23 @@ export function TodayView() {
 
   return (
     <div className={styles.grid}>
-      <main className={styles.scroll}>
-        <div className={styles.eyebrow}>{s.today} · Today</div>
+      <main className={styles.scroll} id="mainContent" tabIndex={-1}>
+        <div className={styles.eyebrow}>{s.today}</div>
         <h1 className={styles.title}>{dateTitle}</h1>
         <p className={styles.brief}>
-          {language === 'zh-CN' ? (
+          {s.todayPrefix && <>{s.todayPrefix} </>}
+          <b>
+            {activePlanned.length} {s.thingsToday}
+          </b>
+          {overduePlanned.length > 0 && (
             <>
-              今天 <b>{activePlanned.length} 件事</b>
-              {overduePlanned.length > 0 && (
-                <>
-                  ，<span className={styles.briefOver}>{overduePlanned.length} 件已逾期</span>
-                </>
-              )}
-              。
-            </>
-          ) : (
-            <>
-              <b>{activePlanned.length} things</b> today
-              {overduePlanned.length > 0 && (
-                <>
-                  , <span className={styles.briefOver}>{overduePlanned.length} overdue</span>
-                </>
-              )}
-              .
+              {language === 'zh-CN' ? '，' : ', '}
+              <span className={styles.briefOver}>
+                {overduePlanned.length} {s.overdueSuffix}
+              </span>
             </>
           )}
+          {language === 'zh-CN' ? '。' : '.'}
         </p>
 
         <div className={styles.captureWrap}>
@@ -146,6 +135,17 @@ export function TodayView() {
             </div>
             <b>{s.emptyToday}</b>
             {s.emptyTodayHint}
+            {tasks.length === 0 && (
+              <div>
+                <button
+                  type="button"
+                  className={styles.seedButton}
+                  onClick={() => void addExampleTasks()}
+                >
+                  {s.addExampleTasks}
+                </button>
+              </div>
+            )}
             {import.meta.env.DEV && tasks.length === 0 && (
               <div>
                 <button type="button" className={styles.seedButton} onClick={() => void seedDevFixture()}>

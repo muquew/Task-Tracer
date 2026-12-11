@@ -41,6 +41,9 @@
   --kbd-border: rgba(88, 74, 58, 0.16);
   --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1.5px 0 rgba(88, 74, 58, 0.2);
   --selection: rgba(42, 122, 99, 0.22);
+  --card: #fffdf9;
+  --paper: #f8f5ee;
+  --accent-soft: rgba(31, 92, 77, 0.1);
 
   /* project palette (muted; assigned deterministically by name) */
   --proj-0: #c0563b;
@@ -95,4 +98,7 @@
   --kbd-border: rgba(240, 234, 222, 0.14);
   --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1.5px 0 rgba(0, 0, 0, 0.5);
   --selection: rgba(99, 196, 156, 0.32);
+  --card: #24221f;
+  --paper: #161513;
+  --accent-soft: rgba(111, 206, 166, 0.14);
 }

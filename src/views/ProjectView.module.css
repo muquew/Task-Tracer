@@ -143,3 +143,17 @@
     font-size: 30px;
   }
 }
+.empty {
+  margin-top: 54px;
+  text-align: center;
+}
+.empty b {
+  display: block;
+  font-size: 17px;
+  font-weight: 620;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.empty span {
+  color: var(--ink2);
+}

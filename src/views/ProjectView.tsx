@@ -44,10 +44,8 @@ export function ProjectView({ name }: { name: string }) {
   };
 
   return (
-    <main className={styles.scroll}>
-      <div className={styles.eyebrow}>
-        {s.projects} · Project
-      </div>
+    <main className={styles.scroll} id="mainContent" tabIndex={-1}>
+      <div className={styles.eyebrow}>{s.projects}</div>
       <div className={styles.headRow}>
         <i className={styles.bigDot} style={{ background: projectColor(name) }} />
         <h1 className={styles.title}>{name}</h1>
@@ -96,7 +94,12 @@ export function ProjectView({ name }: { name: string }) {
               whenTone={isOverdue(t, now) ? 'over' : 'normal'}
             />
           ))}
-          {active.length === 0 && <p className={styles.empty}>{s.noMatches}</p>}
+          {active.length === 0 && (
+            <div className={styles.empty}>
+              <b>{s.emptyProject}</b>
+              <span>{s.emptyProjectHint}</span>
+            </div>
+          )}
         </section>
         {completed.length > 0 && (
           <section className={styles.section} aria-label={s.projectCompleted}>

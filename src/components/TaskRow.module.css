@@ -255,3 +255,74 @@
 .actionsVisible {
   opacity: 1;
 }
+.swipeWrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.swipeWrap .row {
+  background: var(--paper);
+  touch-action: pan-y;
+}
+.swipeActions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: 144px;
+}
+.swipeActions button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.swipeActions svg {
+  width: 19px;
+  height: 19px;
+}
+.swipeSnooze {
+  background: #d97706;
+}
+.swipeDelete {
+  background: #c81e1e;
+}
+.swipeComplete {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 110px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  z-index: -1;
+}
+.swipeComplete svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.6;
+}
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.swipeWrap + .swipeWrap .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 44px;
+  right: 8px;
+  height: 0.5px;
+  background: linear-gradient(90deg, transparent, var(--hair) 7%, var(--hair) 93%, transparent);
+}
+.swipeWrap .row:hover {
+  background: color-mix(in srgb, var(--paper) 82%, white);
+}
+:root[data-theme='dark'] .swipeWrap .row:hover {
+  background: color-mix(in srgb, var(--paper) 88%, white);
+}

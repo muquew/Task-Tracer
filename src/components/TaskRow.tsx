@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MotionStyle } from 'motion/react';
-import { motion } from 'motion/react';
+import { motion, useDragControls, useReducedMotion } from 'motion/react';
+import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Task } from '../data/types';
 import { isOverdue, localDateKey, projectColor, useTaskStore } from '../store/tasks';
@@ -20,6 +21,8 @@ import {
 } from './icons';
 import styles from './TaskRow.module.css';
 import menuStyles from './Menu.module.css';
+import sheet from './Sheet.module.css';
+import { XIcon } from './icons';
 
 interface Props {
   task: Task;
@@ -57,6 +60,10 @@ export function TaskRow({
   const snooze = useTaskStore((st) => st.snooze);
   const skip = useTaskStore((st) => st.skip);
   const openEditor = useUiStore((st) => st.openEditor);
+  const dragControls = useDragControls();
+  const reducedMotion = useReducedMotion();
+  const [revealed, setRevealed] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const color = task.project ? projectColor(task.project) : 'var(--ink3)';
   const doneSubs = task.subtasks.filter((x) => x.completed).length;
@@ -66,12 +73,96 @@ export function TaskRow({
     whenTone === 'over' ? styles.whenOver : whenTone === 'soon' ? styles.whenSoon : '';
   const repeating = task.repeatType !== 'none';
 
+  const focusSibling = (delta: number, current: HTMLElement) => {
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-task-row]')];
+    const index = rows.indexOf(current);
+    rows[index + delta]?.focus();
+  };
+
   return (
+    <div className={styles.swipeWrap}>
+      <div className={styles.swipeActions} aria-hidden={!revealed}>
+        <button
+          type="button"
+          tabIndex={revealed ? 0 : -1}
+          className={styles.swipeSnooze}
+          aria-label={`${s.snooze}: ${task.name}`}
+          onClick={() => {
+            setRevealed(false);
+            void snooze(task.id);
+          }}
+        >
+          <ClockIcon />
+          {s.snooze}
+        </button>
+        <button
+          type="button"
+          tabIndex={revealed ? 0 : -1}
+          className={styles.swipeDelete}
+          aria-label={`${s.delete}: ${task.name}`}
+          onClick={() => {
+            setRevealed(false);
+            setConfirmDelete(true);
+          }}
+        >
+          <TrashIcon />
+          {s.delete}
+        </button>
+      </div>
+      <div className={styles.swipeComplete} aria-hidden>
+        <CheckIcon />
+      </div>
     <motion.div
       layout="position"
+      data-task-row
+      tabIndex={0}
+      role="article"
+      aria-label={task.name}
+      drag={selectMode || task.archived ? false : 'x'}
+      dragListener={false}
+      dragControls={dragControls}
+      dragConstraints={{ left: -144, right: 110 }}
+      dragElastic={0.12}
+      animate={{ x: revealed ? -144 : 0 }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          dragControls.start(e);
+        }
+      }}
+      onDragEnd={(_, info) => {
+        if (info.offset.x > 84) {
+          setRevealed(false);
+          void toggleComplete(task.id);
+        } else if (info.offset.x < -64) {
+          setRevealed(true);
+        } else {
+          setRevealed(false);
+        }
+      }}
+      onKeyDown={(e) => {
+        const target = e.target as HTMLElement;
+        if (target !== e.currentTarget) return;
+        if (e.key === 'j' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          focusSibling(1, e.currentTarget);
+        } else if (e.key === 'k' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          focusSibling(-1, e.currentTarget);
+        } else if (e.key === 'Enter' && !task.archived) {
+          e.preventDefault();
+          openEditor(task.id);
+        } else if (e.key === ' ' && !task.archived) {
+          e.preventDefault();
+          void toggleComplete(task.id);
+        }
+      }}
       className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''}`}
       style={{ '--c': color } as MotionStyle}
-      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { type: 'spring', stiffness: 420, damping: 36 }
+      }
     >
       {dragHandle}
       {selectMode ? (
@@ -97,8 +188,8 @@ export function TaskRow({
           aria-checked={task.completed}
           aria-label={`${task.completed ? s.markIncomplete : s.markComplete}: ${task.name}`}
           onClick={() => void toggleComplete(task.id)}
-          whileTap={{ scale: 0.82 }}
-          animate={{ scale: task.completed ? [1, 1.22, 1] : 1 }}
+          whileTap={{ scale: reducedMotion ? 1 : 0.82 }}
+          animate={{ scale: reducedMotion ? 1 : task.completed ? [1, 1.22, 1] : 1 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
         >
           <CheckIcon />
@@ -242,7 +333,7 @@ export function TaskRow({
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
                   className={`${menuStyles.item} ${menuStyles.danger}`}
-                  onSelect={() => void deleteMany([task.id])}
+                  onSelect={() => setConfirmDelete(true)}
                 >
                   <TrashIcon /> {s.delete}
                 </DropdownMenu.Item>
@@ -252,5 +343,41 @@ export function TaskRow({
         </div>
       )}
     </motion.div>
+      <Dialog.Root open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.head}>
+              <Dialog.Title>
+                {s.delete}: {task.name}
+              </Dialog.Title>
+              <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
+                <XIcon />
+              </Dialog.Close>
+            </div>
+            <div className={sheet.foot}>
+              <button
+                type="button"
+                className={sheet.btn}
+                autoFocus
+                onClick={() => setConfirmDelete(false)}
+              >
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnDanger}`}
+                onClick={() => {
+                  setConfirmDelete(false);
+                  void deleteMany([task.id]);
+                }}
+              >
+                {s.confirmAction}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
   );
 }

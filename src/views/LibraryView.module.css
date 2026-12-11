@@ -363,3 +363,19 @@
     align-self: flex-start;
   }
 }
+.emptyMark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: linear-gradient(158deg, rgba(42, 122, 99, 0.12), rgba(42, 122, 99, 0.04));
+  border: 0.5px solid var(--hair2);
+  box-shadow: var(--spec);
+}
+.emptyMark svg {
+  width: 27px;
+  height: 27px;
+}
