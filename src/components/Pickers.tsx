@@ -50,6 +50,7 @@ function usePopover() {
 
 function Shell({
   label,
+  valueText,
   display,
   icon,
   disabled,
@@ -59,6 +60,8 @@ function Shell({
   variant = 'field',
 }: {
   label: string;
+  /** Visible value text; part of the accessible name (WCAG label-in-name). */
+  valueText: string;
   display: ReactNode;
   icon: ReactNode;
   disabled?: boolean | undefined;
@@ -86,7 +89,7 @@ function Shell({
         type="button"
         ref={pop.triggerRef}
         className={`${styles.trigger} ${variant === 'value' ? styles.triggerValue : ''} ${variant === 'pill' ? styles.triggerPill : ''}`}
-        aria-label={label}
+        aria-label={valueText ? `${label} ${valueText}` : label}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
         aria-controls={panelId}
@@ -159,6 +162,7 @@ export function SelectField<T extends string | number>({
   return (
     <Shell
       label={label}
+      valueText={current?.label ?? ''}
       panelLabel={label}
       disabled={disabled}
       pop={pop}
@@ -245,8 +249,8 @@ export function DateField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pop.open ]);
 
-  const display = (() => {
-    if (!selected) return <span className={styles.placeholder}>{s.noDate}</span>;
+  const displayText = (() => {
+    if (!selected) return s.noDate;
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const relative =
@@ -259,6 +263,7 @@ export function DateField({
     });
     return relative ? `${relative} · ${formatted}` : formatted;
   })();
+  const display = selected ? displayText : <span className={styles.placeholder}>{displayText}</span>;
 
   const first = new Date(cursor.year, cursor.month, 1);
   const startOffset = (first.getDay() + 6) % 7;
@@ -297,7 +302,7 @@ export function DateField({
   };
 
   return (
-    <Shell label={label} panelLabel={label} disabled={disabled} pop={pop} icon={<CalendarIcon />} display={display}>
+    <Shell label={label} valueText={displayText} panelLabel={label} disabled={disabled} pop={pop} icon={<CalendarIcon />} display={display}>
       <span className={styles.calHead}>
         <b>{first.toLocaleDateString(language, { month: 'long', year: 'numeric' })}</b>
         <span className={styles.calNav}>
@@ -454,6 +459,7 @@ export function TimeField({
   return (
     <Shell
       label={label}
+      valueText={`${pad(hour)}:${pad(minute)}${period}`}
       panelLabel={label}
       disabled={disabled}
       pop={pop}

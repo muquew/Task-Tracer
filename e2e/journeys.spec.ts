@@ -22,9 +22,9 @@ test.describe('custom pickers', () => {
     const dialog = await openEditor(page, '选择器任务E2E');
 
     // No native mm/dd/yyyy or AM/PM anywhere in the zh editor.
-    const dateField = dialog.getByRole('button', { name: '截止日期', exact: true });
+    const dateField = dialog.getByRole('button', { name: /^截止日期 / });
     await expect(dateField).toContainText(/明天 · \d+月\d+日/);
-    await expect(dialog.getByRole('button', { name: '时间', exact: true })).toContainText(
+    await expect(dialog.getByRole('button', { name: /^时间 / })).toContainText(
       '10:00上午',
     );
     await expect(dialog.locator('input[type="date"], input[type="time"], select')).toHaveCount(0);
@@ -71,7 +71,7 @@ test.describe('library sentinel projects', () => {
     await capture(page, '丙任务E2E');
     await goLibrary(page);
 
-    const pill = page.getByRole('main').getByRole('button', { name: '项目', exact: true });
+    const pill = page.getByRole('main').getByRole('button', { name: /^项目 / });
     await expect(pill).toContainText('全部项目');
     await pill.click();
     await page.getByRole('option', { name: 'all', exact: true }).click();

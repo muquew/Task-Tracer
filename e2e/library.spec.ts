@@ -75,7 +75,7 @@ test.describe('library', () => {
       .getByRole('button', { name: /^甲项目视图E2E/ });
     const viewsPill = page
       .getByRole('main')
-      .getByRole('button', { name: '应用保存视图', exact: true });
+      .getByRole('button', { name: /^应用保存视图 / });
     const onMobile = (page.viewportSize()?.width ?? 1440) <= 760;
     if (!onMobile) await expect(sidebarView).toBeVisible();
 
