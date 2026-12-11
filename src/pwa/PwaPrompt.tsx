@@ -30,8 +30,9 @@ const STRINGS = {
 } as const;
 
 /**
- * Bottom prompt card for SW updates and PWA install. Update takes
- * precedence; install shows only when no update is pending.
+ * Persistent prompt cards for SW update and PWA install. Each takes
+ * its own slot in NotificationStack; both may show at once, stacked
+ * with a gap — never overlapping each other or toasts.
  */
 export function PwaPrompt() {
   const language = useLanguageStore((state) => state.language);
@@ -42,41 +43,38 @@ export function PwaPrompt() {
   const canInstall = usePwaStore((state) => state.canInstall);
   const installDismissed = usePwaStore((state) => state.installDismissed);
 
-  if (updateReady && !updateDismissed) {
-    return (
-      <div className={styles.prompt} role="status" data-pwa-update-prompt>
-        <span className={styles.message}>{blocked ? s.unsaved : s.updateReady}</span>
-        <span className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => applyUpdate()}>
-            {s.updateNow}
-          </button>
-          <button type="button" className={styles.ghost} onClick={dismissUpdate}>
-            {s.later}
-          </button>
-        </span>
-      </div>
-    );
-  }
-
-  if (canInstall && !installDismissed) {
-    return (
-      <div className={styles.prompt} role="status" data-pwa-install-prompt>
-        <span className={styles.message}>{s.install}</span>
-        <span className={styles.actions}>
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={() => void promptInstall()}
-          >
-            {s.installAction}
-          </button>
-          <button type="button" className={styles.ghost} onClick={dismissInstall}>
-            {s.notNow}
-          </button>
-        </span>
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <>
+      {updateReady && !updateDismissed && (
+        <div className={styles.prompt} role="status" data-pwa-update-prompt>
+          <span className={styles.message}>{blocked ? s.unsaved : s.updateReady}</span>
+          <span className={styles.actions}>
+            <button type="button" className={styles.primary} onClick={() => applyUpdate()}>
+              {s.updateNow}
+            </button>
+            <button type="button" className={styles.ghost} onClick={dismissUpdate}>
+              {s.later}
+            </button>
+          </span>
+        </div>
+      )}
+      {canInstall && !installDismissed && (
+        <div className={styles.prompt} role="status" data-pwa-install-prompt>
+          <span className={styles.message}>{s.install}</span>
+          <span className={styles.actions}>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => void promptInstall()}
+            >
+              {s.installAction}
+            </button>
+            <button type="button" className={styles.ghost} onClick={dismissInstall}>
+              {s.notNow}
+            </button>
+          </span>
+        </div>
+      )}
+    </>
+  );
 }

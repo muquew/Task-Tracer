@@ -24,7 +24,7 @@ const ChooseTasks = lazyWithRetry(() =>
 const FocusView = lazyWithRetry(() =>
   import('./components/FocusView').then((m) => ({ default: m.FocusView })),
 );
-import { ToastHost } from './components/Toast';
+import { NotificationStack } from './components/NotificationStack';
 import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { useTaskStore } from './store/tasks';
 import { currentBackupFreshness, localDateKey } from './store/selectors';
@@ -463,7 +463,7 @@ export default function App() {
             <FocusView />
           </Suspense>
         </ErrorBoundary>
-        <ToastHost />
+        <NotificationStack />
       </div>
     </MotionConfig>
     </LazyMotion>

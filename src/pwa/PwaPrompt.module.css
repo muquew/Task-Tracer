@@ -1,14 +1,8 @@
 .prompt {
-  position: fixed;
-  left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 110;
   display: flex;
   align-items: center;
-  gap: 14px;
-  max-width: min(92vw, 480px);
-  padding: 10px 12px 10px 16px;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
   border-radius: 14px;
   border: 1px solid var(--hair);
   background: var(--glass2);
@@ -18,17 +12,16 @@
   color: var(--ink);
   font-size: 14px;
 }
-
 .message {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-
 .actions {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
+  margin-left: auto;
 }
-
 .primary,
 .ghost {
   font: inherit;
@@ -38,31 +31,20 @@
   cursor: pointer;
   border: 1px solid transparent;
 }
-
 .primary {
   background: var(--accent-grad);
   color: #fff;
 }
-
 .ghost {
   background: transparent;
   color: var(--ink2);
 }
-
 .ghost:hover {
   background: var(--fill);
   color: var(--ink);
 }
-
 .primary:focus-visible,
 .ghost:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-/* Clear the mobile bottom bar. */
-@media (max-width: 760px) {
-  .prompt {
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
 }

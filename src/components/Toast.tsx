@@ -1,6 +1,7 @@
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useToastStore } from '../store/toast';
-import { CheckIcon } from './icons';
+import { useLanguageStore, stringsFor } from '../i18n/ui';
+import { CheckIcon, XIcon } from './icons';
 import styles from './Toast.module.css';
 
 export function ToastHost() {
@@ -8,10 +9,10 @@ export function ToastHost() {
   const dismiss = useToastStore((st) => st.dismiss);
   const pause = useToastStore((st) => st.pause);
   const resume = useToastStore((st) => st.resume);
+  const language = useLanguageStore((st) => st.language);
 
   return (
-    <div className={styles.host}>
-      <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait">
         {toast && (
           <motion.div
             key={toast.id}
@@ -41,9 +42,16 @@ export function ToastHost() {
                 {toast.actionLabel}
               </button>
             )}
+            <button
+              type="button"
+              className={styles.close}
+              aria-label={stringsFor(language).close}
+              onClick={dismiss}
+            >
+              <XIcon />
+            </button>
           </motion.div>
         )}
-      </AnimatePresence>
-    </div>
+    </AnimatePresence>
   );
 }

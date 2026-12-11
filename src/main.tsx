@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useLanguageStore } from './i18n/ui';
-import { PwaPrompt, registerPwa } from './pwa';
+import { registerPwa } from './pwa';
 import { initThemeSync } from './store/theme';
 import './styles/tokens.css';
 import './styles/global.css';
@@ -17,7 +17,6 @@ function Root() {
   return (
     <ErrorBoundary language={language}>
       <App />
-      <PwaPrompt />
     </ErrorBoundary>
   );
 }
