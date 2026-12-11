@@ -5,7 +5,7 @@ test.describe('UX chunk', () => {
   test('mobile + opens capture sheet with grammar, not the editor', async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 1440) > 760, 'bottom bar is mobile-only');
     await gotoApp(page);
-    await page.getByRole('button', { name: '快速捕获' }).click();
+    await page.getByRole('navigation').getByRole('button', { name: '快速捕获' }).click();
     const sheet = page.getByRole('dialog', { name: '快速捕获' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('heading', { name: '新建任务' })).toHaveCount(0);
@@ -23,8 +23,8 @@ test.describe('UX chunk', () => {
   test('mobile library capture docks above bottom bar, no duplicate new-task link', async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 1440) > 760, 'docked capture is mobile-only');
     await gotoApp(page);
-    await capture(page, '库中任务E2E');
     await goLibrary(page);
+    await capture(page, '库中任务E2E');
     await expect(main(page).getByRole('button', { name: '新建任务', exact: true })).toHaveCount(0);
     const input = page.getByPlaceholder('添加任务…');
     await expect(input).toBeVisible();
