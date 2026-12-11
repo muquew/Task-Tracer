@@ -23,13 +23,18 @@ function resolve(pref: ThemePreference): ResolvedTheme {
 
 function apply(theme: ResolvedTheme) {
   document.documentElement.dataset.theme = theme;
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (!meta) {
-    meta = document.createElement('meta');
+  // index.html carries media-scoped theme-color metas; the resolved
+  // theme (persisted preference included) wins, so set them all.
+  let metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+  if (metas.length === 0) {
+    const meta = document.createElement('meta');
     meta.name = 'theme-color';
     document.head.appendChild(meta);
+    metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   }
-  meta.content = theme === 'dark' ? '#171512' : '#f6f2ea';
+  metas.forEach((meta) => {
+    meta.content = theme === 'dark' ? '#171512' : '#f6f2ea';
+  });
 }
 
 interface ThemeState {

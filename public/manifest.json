@@ -39,13 +39,36 @@
       "src": "screenshots/task-list-en.png",
       "type": "image/png",
       "sizes": "1440x960",
+      "form_factor": "wide",
       "label": "Task Tracer task library"
     },
     {
       "src": "screenshots/add-task-en.png",
       "type": "image/png",
       "sizes": "1440x960",
+      "form_factor": "wide",
       "label": "Task Tracer task editor"
+    },
+    {
+      "src": "screenshots/task-list.png",
+      "type": "image/png",
+      "sizes": "1440x960",
+      "form_factor": "wide",
+      "label": "Task Tracer 任务库"
+    },
+    {
+      "src": "screenshots/add-task.png",
+      "type": "image/png",
+      "sizes": "1440x960",
+      "form_factor": "wide",
+      "label": "Task Tracer 任务编辑器"
+    },
+    {
+      "src": "screenshots/mobile-today.png",
+      "type": "image/png",
+      "sizes": "390x844",
+      "form_factor": "narrow",
+      "label": "Task Tracer 今日（移动端）"
     }
   ],
   "shortcuts": [

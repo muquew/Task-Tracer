@@ -5,7 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Task Tracer</title>
     <meta name="description" content="Local-first task planner. Offline, no account, your data stays on your device." />
-    <meta name="theme-color" content="#f6f2ea" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f2ea" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171512" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Task Tracer" />
+    <meta
+      property="og:description"
+      content="Local-first task planner. Offline, no account, your data stays on your device."
+    />
+    <meta property="og:image" content="https://todo.muquew.com/screenshots/task-list-en.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="960" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Task Tracer" />
+    <meta
+      name="twitter:description"
+      content="Local-first task planner. Offline, no account, your data stays on your device."
+    />
+    <meta name="twitter:image" content="https://todo.muquew.com/screenshots/task-list-en.png" />
+    <!-- Critical first-paint background: the app CSS arrives with the JS
+         bundle; without this a dark-theme load flashes white. Colors
+         match the theme-color metas; theme-init.js sets data-theme
+         (persisted preference wins over the media query) before paint. -->
+    <style>
+      html {
+        background: #f6f2ea;
+        color-scheme: light;
+      }
+      html[data-theme='dark'] {
+        background: #171512;
+        color-scheme: dark;
+      }
+    </style>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
