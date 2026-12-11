@@ -3,7 +3,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 10px 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--hair);
   background: var(--glass2);
   backdrop-filter: blur(18px) saturate(1.4);

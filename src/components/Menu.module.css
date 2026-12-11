@@ -1,7 +1,7 @@
 .menu {
   min-width: 208px;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--glass2);
   backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);

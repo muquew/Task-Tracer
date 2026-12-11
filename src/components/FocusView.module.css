@@ -70,7 +70,7 @@
   text-align: left;
   list-style: none;
   color: var(--ink2);
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 2;
 }
 .subDone {
@@ -88,7 +88,7 @@
   align-items: center;
   gap: 8px;
   padding: 13px 28px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--accent-grad);
   color: #fff;
   font-weight: 600;
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 8px;
   padding: 13px 24px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
   font-weight: 560;
   font-size: 15.5px;
@@ -127,11 +127,11 @@
 }
 .meta span {
   padding: 6px 13px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--glass2);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec);
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 540;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;

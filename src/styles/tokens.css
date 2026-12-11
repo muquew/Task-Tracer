@@ -5,7 +5,7 @@
 :root {
   --ink: #211d19;
   --ink2: #6f6a61;
-  --ink3: #756e62;
+  --ink3: #6e675c;
   --hair: rgba(88, 74, 58, 0.15);
   --hair2: rgba(88, 74, 58, 0.09);
   --accent: #1f5c4d;
@@ -64,20 +64,46 @@
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --sidebar-w: 264px;
   --rail-w: 308px;
+
+  /* Type + radius scale (UI polish audit P2-21). New code uses
+     these; existing exact values are migrated to them. */
+  --text-xs: 11.5px;
+  --text-sm: 12.5px;
+  --text-md: 13.5px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 21px;
+  --text-title: 34px;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-sheet: 22px;
+  --radius-pill: 99px;
+  /* Shared page head (audit P1-16): Today/Library/Project/Settings. */
+  --page-pad: 44px 56px 120px;
+  --page-title-size: var(--text-title);
+  --page-title-weight: 660;
+  --eyebrow-size: var(--text-xs);
+  --eyebrow-spacing: 0.11em;
+  /* Motion (audit P2-26): sheet/menu/palette CSS timings; JS
+     springs live in src/motion-tokens.ts. */
+  --motion-sheet: 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+  --motion-fade: 0.14s ease;
 }
 
 :root[data-theme='dark'] {
   --ink: #f6f3ec;
   --ink2: #a8a198;
   --ink3: #989186;
-  --hair: rgba(240, 234, 222, 0.15);
+  --hair: rgba(240, 234, 222, 0.22);
   --hair2: rgba(240, 234, 222, 0.08);
   --accent: #6fcea6;
   --accent2: #63c49c;
   --red: #ff6961;
   --amber: #ffb340;
   --glass: rgba(32, 31, 28, 0.58);
-  --glass2: rgba(46, 45, 41, 0.64);
+  --glass2: rgba(46, 45, 41, 0.72);
   --fill: rgba(240, 234, 222, 0.08);
   --fill2: rgba(240, 234, 222, 0.15);
   --shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(0, 0, 0, 0.42),

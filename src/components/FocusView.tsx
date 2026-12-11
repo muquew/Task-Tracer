@@ -5,6 +5,7 @@ import { projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { CheckIcon, ClockIcon, XIcon } from './icons';
+import { springGentle } from '../motion-tokens';
 import styles from './FocusView.module.css';
 
 /** Single-task calm screen: complete, postpone, or leave. No timer. */
@@ -115,7 +116,7 @@ export function FocusView() {
             initial={{ opacity: 0, y: 22, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.99 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            transition={springGentle}
           >
             <div className={styles.eyebrow}>
               {task.project && (

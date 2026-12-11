@@ -24,7 +24,7 @@
   height: 17px;
 }
 .eyebrow {
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 650;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -41,7 +41,7 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--glass);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec);
@@ -57,7 +57,7 @@
 .tabs button {
   flex: 1 0 auto;
   padding: 8px 16px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   font-size: 14px;
   font-weight: 560;
   color: var(--ink2);
@@ -120,7 +120,7 @@
   gap: 16px;
   min-height: 52px;
   padding: 10px 18px;
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 520;
 }
 .row + .row,
@@ -138,7 +138,7 @@
 .recoveryRow small {
   display: block;
   color: var(--ink3);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 480;
   margin-top: 2px;
   overflow-wrap: anywhere;
@@ -171,7 +171,7 @@ a.actionRow {
 .uaValue {
   color: var(--ink2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
   word-break: break-all;
@@ -179,7 +179,7 @@ a.actionRow {
 }
 .muted {
   color: var(--ink2);
-  font-size: 13.5px;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 .warning {
@@ -222,7 +222,7 @@ a.actionRow {
   width: 50px;
   height: 30px;
   flex: none;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--fill2);
   padding: 2px;
   transition: background 0.2s ease;
@@ -250,7 +250,7 @@ a.actionRow {
   font-size: 14px;
   font-weight: 560;
   padding: 5px 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 .textBtn:hover:not(:disabled) {
@@ -261,7 +261,7 @@ a.actionRow {
 }
 .primaryBtn {
   padding: 9px 18px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--accent-grad);
   color: #fff;
   font-weight: 580;
@@ -347,7 +347,7 @@ a.actionRow {
   min-width: 0;
   min-height: 38px;
   border: 0.5px solid var(--hair2);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--ink);
   padding: 7px 11px;
@@ -355,7 +355,7 @@ a.actionRow {
 }
 kbd {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   color: var(--ink2);
   background: var(--fill);
   border: 0.5px solid var(--hair2);
@@ -366,7 +366,7 @@ kbd {
 }
 .fileName {
   color: var(--ink2);
-  font-size: 13.5px;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
   margin-bottom: 14px;
 }
@@ -378,7 +378,7 @@ kbd {
 }
 .stats div {
   background: var(--fill);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 11px;
   text-align: center;
 }
@@ -388,7 +388,7 @@ kbd {
 }
 .stats dd {
   margin: 2px 0 0;
-  font-size: 21px;
+  font-size: var(--text-xl);
   font-weight: 680;
   font-variant-numeric: tabular-nums;
 }
@@ -437,7 +437,7 @@ kbd {
     padding: 22px 16px 110px;
   }
   .head h1 {
-    font-size: 34px;
+    font-size: var(--text-title);
   }
   .row,
   .actionRow,

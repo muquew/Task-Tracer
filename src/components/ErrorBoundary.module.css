@@ -38,7 +38,7 @@
 }
 .primary {
   padding: 9px 22px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--accent-grad);
   color: #fff;
   font-size: 14.5px;
@@ -50,7 +50,7 @@
 }
 .ghost {
   padding: 9px 18px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
   font-size: 14.5px;
   font-weight: 560;

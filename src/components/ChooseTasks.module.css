@@ -1,13 +1,13 @@
 .count {
   color: var(--ink2);
-  font-size: 13.5px;
+  font-size: var(--text-md);
 }
 .secHead {
   display: flex;
   align-items: baseline;
   gap: 8px;
   margin: 18px 0 2px;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 640;
   letter-spacing: 0.085em;
   color: var(--ink2);
@@ -24,7 +24,7 @@
   font-weight: 560;
   font-size: 14px;
   padding: 8px 16px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
 }
 .empty {

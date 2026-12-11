@@ -5,7 +5,7 @@
   backdrop-filter: blur(6px) saturate(140%);
   -webkit-backdrop-filter: blur(6px) saturate(140%);
   z-index: 90;
-  animation: fadeIn 0.14s ease;
+  animation: fadeIn var(--motion-fade);
 }
 :root[data-theme='dark'] .overlay {
   background: rgba(0, 0, 0, 0.52);
@@ -25,13 +25,13 @@
   max-height: min(82dvh, 760px);
   display: flex;
   flex-direction: column;
-  border-radius: 22px;
+  border-radius: var(--radius-sheet);
   background: var(--glass2);
   backdrop-filter: blur(24px) saturate(175%);
   -webkit-backdrop-filter: blur(24px) saturate(175%);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec), var(--shadow);
-  animation: sheetIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.08);
+  animation: sheetIn var(--motion-sheet);
   outline: none;
 }
 @keyframes sheetIn {
@@ -74,12 +74,12 @@
   display: flex;
   gap: 10px;
   justify-content: flex-end;
-  padding: 14px 22px 20px;
+  padding: 14px 22px calc(20px + env(safe-area-inset-bottom));
   border-top: 0.5px solid var(--hair2);
 }
 .btn {
   padding: 9px 18px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   font-weight: 560;
   font-size: 14.5px;
   background: var(--fill);
@@ -108,7 +108,7 @@
     width: 100vw;
     max-height: 88dvh;
     border-radius: 24px 24px 0 0;
-    animation: sheetUp 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+    animation: sheetUp var(--motion-sheet);
   }
   @keyframes sheetUp {
     from {
@@ -116,4 +116,41 @@
       opacity: 0;
     }
   }
+}
+
+/* Confirm dialogs are narrower than content sheets (audit P1-17). */
+.confirmSheet {
+  width: min(420px, calc(100vw - 32px));
+}
+.confirmBody {
+  color: var(--ink2);
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+.confirmMeta {
+  margin-top: 6px;
+  color: var(--ink3);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+/* Mobile bottom-sheet grabber (audit P1-9). */
+.grabber {
+  display: none;
+}
+@media (max-width: 760px) {
+  .grabber {
+    display: block;
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--fill2);
+    margin: 10px auto 0;
+    flex: none;
+  }
+  .confirmSheet {
+    width: 100vw;
+  }
+}
+.body {
+  scroll-padding-bottom: 24px;
 }

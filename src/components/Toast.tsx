@@ -2,6 +2,7 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { useToastStore } from '../store/toast';
 import { useLanguageStore, stringsFor } from '../i18n/ui';
 import { CheckIcon, XIcon } from './icons';
+import { springSnappy } from '../motion-tokens';
 import styles from './Toast.module.css';
 
 export function ToastHost() {
@@ -20,7 +21,7 @@ export function ToastHost() {
             initial={{ opacity: 0, y: 14, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+            transition={springSnappy}
             onMouseEnter={pause}
             onMouseLeave={resume}
             onFocus={pause}

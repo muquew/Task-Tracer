@@ -20,6 +20,7 @@ import {
   TargetIcon,
   TrashIcon,
 } from './icons';
+import { springSnappy } from '../motion-tokens';
 import styles from './TaskRow.module.css';
 import menuStyles from './Menu.module.css';
 import sheet from './Sheet.module.css';
@@ -177,7 +178,7 @@ function TaskRowInner({
       transition={
         reducedMotion
           ? { duration: 0 }
-          : { type: 'spring', stiffness: 420, damping: 36 }
+          : springSnappy
       }
     >
       {dragHandle}
@@ -206,7 +207,7 @@ function TaskRowInner({
           onClick={() => void toggleComplete(task.id)}
           whileTap={{ scale: reducedMotion ? 1 : 0.82 }}
           animate={{ scale: reducedMotion ? 1 : task.completed ? [1, 1.22, 1] : 1 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+          transition={springSnappy}
         >
           <CheckIcon />
         </motion.button>

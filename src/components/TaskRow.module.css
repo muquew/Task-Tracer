@@ -77,7 +77,7 @@
   min-width: 0;
 }
 .title {
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 530;
   line-height: 1.42;
   letter-spacing: -0.012em;
@@ -93,8 +93,20 @@
   color: var(--ink2);
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
   align-items: center;
+  white-space: nowrap;
+}
+.meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meta .over,
+.meta .sep,
+.meta .metaIcon {
+  flex: none;
+  overflow: visible;
 }
 .sep {
   color: var(--ink3);
@@ -123,7 +135,7 @@
   display: inline-block;
   width: 36px;
   height: 3.5px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--fill2);
   vertical-align: middle;
   overflow: hidden;
@@ -132,11 +144,11 @@
 .subbar i {
   display: block;
   height: 100%;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: linear-gradient(90deg, #3d9a7c, #226350);
 }
 .when {
-  font-size: 13.5px;
+  font-size: var(--text-md);
   color: var(--ink2);
   white-space: nowrap;
   padding-top: 2px;
@@ -167,7 +179,11 @@
 }
 
 .title {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   text-align: left;
   padding: 0;
   width: 100%;
@@ -180,12 +196,30 @@
   display: flex;
   gap: 2px;
   align-items: flex-start;
+  flex: none;
+  position: relative;
+  /* Reserve only the … button; the plan toggle overlays left of it
+     on hover/focus (or when planned) instead of a 62px gutter. */
+  width: 30px;
+  justify-content: flex-end;
+}
+.actions .actBtn {
   opacity: 0;
   transition: opacity 0.15s ease;
-  flex: none;
 }
-.row:hover .actions,
-.row:focus-within .actions {
+.row:hover .actBtn,
+.row:focus-within .actBtn,
+.actionsVisible .actBtn {
+  opacity: 1;
+}
+.planBtn {
+  position: absolute;
+  right: 32px;
+  top: 0;
+  background: var(--card);
+  box-shadow: var(--spec), 0 1px 4px rgba(84, 70, 50, 0.12);
+}
+.planBtn.actOn {
   opacity: 1;
 }
 .actBtn {
@@ -206,13 +240,6 @@
 }
 .actOn {
   color: var(--accent);
-  opacity: 1;
-}
-.row .actOn {
-  opacity: 1;
-}
-.actions:has(.actOn) {
-  opacity: 1;
 }
 .metaIcon {
   display: inline-flex;
@@ -269,12 +296,22 @@
   height: 17px;
 }
 @media (hover: none) {
-  .actions {
+  /* Touch: … only, plus ◎ when already planned (audit P1-12). */
+  .actions .actBtn {
     opacity: 0.55;
   }
-}
-.actionsVisible {
-  opacity: 1;
+  .actions .planBtn {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .actions .planBtn.actOn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .actionsVisible .planBtn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .swipeWrap {
   position: relative;
@@ -325,7 +362,8 @@
   height: 19px;
 }
 .swipeSnooze {
-  background: #d97706;
+  /* #b45309: white text clears 4.5:1 (audit P2-22). */
+  background: #b45309;
 }
 .swipeDelete {
   background: #c81e1e;
@@ -345,9 +383,10 @@
   height: 24px;
   stroke-width: 2.6;
 }
+/* Inset ring: outline was clipped by .swipeWrap overflow (P0-6). */
 .row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
   background: var(--row-hover);
 }
 

@@ -19,6 +19,30 @@
 ::-webkit-scrollbar {
   display: none;
 }
+/* Desktop discoverability (audit P2-28): thin scrollbar where a
+   fine pointer can actually grab it; touch keeps it hidden. */
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fill2) transparent;
+  }
+  ::-webkit-scrollbar {
+    display: block;
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--fill2);
+    border-radius: var(--radius-pill);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+:root {
+  /* Native radios/checkboxes follow the accent (audit P1-19). */
+  accent-color: var(--accent);
+}
 ::selection {
   background: var(--selection);
 }
@@ -30,7 +54,7 @@ body,
 body {
   font-family: var(--font);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.5;
   letter-spacing: -0.011em;
   font-variant-numeric: tabular-nums;
@@ -67,7 +91,8 @@ input {
   border-radius: 6px;
 }
 kbd {
-  font-family: inherit;
+  /* System stack: Geist's ⌘ glyph renders tiny/odd (audit P2-23). */
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   font-size: 12px;
   font-weight: 530;
   color: var(--ink2);

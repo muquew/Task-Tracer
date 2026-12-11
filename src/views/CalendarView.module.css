@@ -1,7 +1,7 @@
 .cal {
   margin-top: 18px;
   border: 0.5px solid var(--hair2);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   background: var(--glass);
   backdrop-filter: blur(20px) saturate(165%);
@@ -40,15 +40,15 @@
 .calNav .todayBtn {
   width: auto;
   padding: 0 14px;
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 560;
   color: var(--ink);
 }
 .weekHeads {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: 4px 0 8px;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 620;
   letter-spacing: 0.06em;
   color: var(--ink3);
@@ -56,10 +56,12 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* minmax(0,…): chip min-content must not starve Sunday (P0-1). */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   border-top: 0.5px solid var(--hair2);
 }
 .cell {
+  min-width: 0;
   min-height: 92px;
   padding: 7px 8px;
   border-right: 0.5px solid var(--hair2);
@@ -135,6 +137,7 @@
   flex: none;
 }
 .chip span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,7 +156,7 @@
   flex: none;
 }
 .more {
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   color: var(--ink2);
   font-weight: 560;
   text-align: left;
@@ -164,13 +167,7 @@
     min-height: 76px;
     padding: 5px 4px;
   }
-  .chip time {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink2);
-  font-size: 11px;
-  flex: none;
-}
-.chip span {
+  .chip span {
     display: none;
   }
   .chip {
