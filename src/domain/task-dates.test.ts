@@ -504,3 +504,42 @@ describe('systemLocalCalendar port', () => {
     );
   });
 });
+
+describe('years 0100–0999 and the 9999 boundary', () => {
+  it('pads years to 4 digits in every date key', () => {
+    const local = new Date(0);
+    local.setFullYear(100, 0, 15);
+    expect(systemLocalCalendar.formatDateInputValue(local)).toBe('0100-01-15');
+    local.setFullYear(999, 11, 31);
+    expect(systemLocalCalendar.formatDateInputValue(local)).toBe('0999-12-31');
+    expect(dates.normalizeDueDateValue('0100-01-15')).toBe('0100-01-15');
+    const fields = dates.createDueFields('0100-01-15', '10:00', 'UTC');
+    expect(fields.dueLocalDate).toBe('0100-01-15');
+    expectConsistentGroup(fields);
+    expect(
+      dates.getInstantWallPartsInTimeZone('0999-06-15T12:00:00.000Z', 'UTC'),
+    ).toEqual({ date: '0999-06-15', time: '12:00' });
+  });
+
+  it('getDaysInMonth treats years 0–99 literally (setUTCFullYear, not Date.UTC)', () => {
+    // Year 0 is a leap year proleptically; Date.UTC(0, …) would read
+    // it as 1900 (not leap) and answer 28.
+    expect(dates.getDaysInMonth(0, 1)).toBe(29);
+    expect(dates.getDaysInMonth(100, 1)).toBe(28);
+    expect(dates.getDaysInMonth(400, 1)).toBe(29);
+  });
+
+  it('next-repeat past 9999-12-31 clamps instead of clearing the due group', () => {
+    const task = dates.createDueFields('9999-12-31', '09:00', 'UTC');
+    const next = dates.calculateNextRepeatDueFields(task, {
+      type: 'daily', interval: 1, weekdays: [], paused: false, anchorDay: null,
+    });
+    expect(next.dueLocalDate).toBe('9999-12-31');
+    expectConsistentGroup(next);
+    const monthly = dates.calculateNextRepeatDueFields(
+      dates.createDueFields('9999-12-15', '09:00', 'UTC'),
+      { type: 'monthly', interval: 1, weekdays: [], paused: false, anchorDay: null },
+    );
+    expect(monthly.dueLocalDate).toBe('9999-12-31');
+  });
+});

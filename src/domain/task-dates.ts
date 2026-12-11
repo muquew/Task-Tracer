@@ -80,13 +80,35 @@ export interface LocalCalendarPort {
   legacyStoredDueDateToLocalDate(iso: string): Date;
 }
 
+/** YYYY-MM-DD with the year zero-padded to 4 (years 0100–0999 stay valid keys). */
+export function formatDateKey(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Epoch ms for UTC wall parts. Date.UTC maps years 0–99 onto 1900–1999,
+ * so build via setUTCFullYear, which takes the year literally.
+ */
+function utcMs(
+  year: number,
+  monthIndex: number,
+  day: number,
+  hours = 0,
+  minutes = 0,
+): number {
+  const date = new Date(0);
+  date.setUTCHours(hours, minutes, 0, 0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date.getTime();
+}
+
 /** Platform implementation of the local-calendar port, verbatim from legacy. */
 export const systemLocalCalendar: LocalCalendarPort & {
   getCurrentTimeZone(): string;
 } = Object.freeze({
   formatDateInputValue(date: Date): string {
     const d = date instanceof Date ? date : new Date(date);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return formatDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
   },
   formatTimeInputValue(date: Date): string {
     const d = date instanceof Date ? date : new Date(date);
@@ -266,7 +288,7 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
       return null;
     }
     return {
-      date: `${parts.year}-${parts.month}-${parts.day}`,
+      date: formatDateKey(Number(parts.year), Number(parts.month), Number(parts.day)),
       time: `${parts.hour}:${parts.minute}`,
     };
   }
@@ -276,7 +298,7 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
     if (!parts) return 0;
     const [year, month, day] = parts.date.split('-').map(Number) as [number, number, number];
     const [hours, minutes] = parts.time.split(':').map(Number) as [number, number];
-    return Date.UTC(year, month - 1, day, hours, minutes, 0, 0) - instant.getTime();
+    return utcMs(year, month - 1, day, hours, minutes) - instant.getTime();
   }
 
   function localDateTimeToInstantISO(
@@ -528,7 +550,15 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
       next = new Date(date);
       next.setUTCDate(next.getUTCDate() + days);
     }
-    return createDueFields(next.toISOString().slice(0, 10), time, timeZone);
+    // Clamp at the last representable due date: a successor past
+    // 9999-12-31 would format as a 5-digit year, fail validation and
+    // silently spawn undated. Clamped, it stays due 9999-12-31 and
+    // the completion toast surfaces that date.
+    const nextKey =
+      next.getUTCFullYear() > 9999
+        ? '9999-12-31'
+        : formatDateKey(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+    return createDueFields(nextKey, time, timeZone);
   }
 
   function getNextWeeklyRepeatDate(date: Date, weekdays: readonly number[]): Date {
@@ -570,7 +600,9 @@ export function createTaskDates(options: TaskDatesOptions = {}): TaskDates {
   }
 
   function getDaysInMonth(year: number, monthIndex: number): number {
-    return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+    // Day 0 of next month; setUTCFullYear keeps years 0–99 literal
+    // (Date.UTC would read them as 1900–1999 and misjudge leap years).
+    return new Date(utcMs(year, monthIndex + 1, 0)).getUTCDate();
   }
 
   return Object.freeze({

@@ -140,3 +140,31 @@ describe('successor auto-plan (decision 9)', () => {
     expect(skipped[0]?.focusDate).toBe('2026-12-12');
   });
 });
+
+describe('successor focusDate is device-local, not due-zone-local', () => {
+  it('converts the due instant to the device calendar day', () => {
+    // Device calendar pinned to UTC; the task is due 01:00 Tokyo time,
+    // which is still the previous UTC day. focusDate must be the
+    // device-local day or the successor lands on the desk a day late.
+    const utcDevice = createTaskDates({
+      getCurrentTimeZone: () => 'Asia/Tokyo',
+      localCalendar: {
+        formatDateInputValue: (d) =>
+          `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`,
+        formatTimeInputValue: (d) =>
+          `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`,
+        createWallDate: (date, time) => new Date(`${date}T${time}:00.000Z`),
+        legacyStoredDueDateToLocalDate: (iso) => new Date(iso),
+      },
+    });
+    const t = task({
+      ...utcDevice.createDueFields('2026-12-11', '01:00', 'Asia/Tokyo'),
+    });
+    const { successors } = setCompleted([t], [t.id], true, utcDevice, now);
+    expect(successors[0]?.dueLocalDate).toBe('2026-12-12');
+    expect(successors[0]?.focusDate).toBe('2026-12-11');
+    const skipped = skipRepeat([t], t.id, utcDevice);
+    expect(skipped[0]?.dueLocalDate).toBe('2026-12-12');
+    expect(skipped[0]?.focusDate).toBe('2026-12-11');
+  });
+});

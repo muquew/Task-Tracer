@@ -16,75 +16,157 @@ interface CompleteResult {
   successors: Task[];
 }
 
-function usedIds(tasks: readonly Task[]): Set<number> {
-  const used = new Set<number>();
-  for (const t of tasks) {
-    used.add(t.id);
-    for (const s of t.subtasks) used.add(s.id);
-  }
-  return used;
-}
-
-function maxOrder(tasks: readonly Task[]): number {
-  let max = 0;
-  for (const t of tasks) if (t.order > max) max = t.order;
-  return max;
-}
-
 export function hasRepeat(task: Task): boolean {
   return task.repeatType !== 'none' && !task.repeatPaused && task.dueAt !== null;
 }
 
+function isLive(task: Task): boolean {
+  return !task.completed && !task.archived;
+}
+
 /**
- * Existing future occurrence of `task`, ported from legacy
- * findExistingRepeatSuccessor: follow nextRepeatTaskId and
- * repeatCreatedFrom child links (through deleted intermediates), then
- * fall back to any descendant sharing the repeat root. A future found
- * this way blocks both successor spawning and skip.
+ * Lineage index over a task set, built once and maintained as
+ * successors spawn, so bulk completion stays linear instead of
+ * rebuilding maps (and rescanning ids/orders) per completed task.
  */
+interface SuccessorIndex {
+  byId: Map<number, Task>;
+  children: Map<number, number[]>;
+  byRoot: Map<number, number[]>;
+  usedIds: Set<number>;
+  maxOrder: number;
+}
+
+function buildIndex(tasks: readonly Task[]): SuccessorIndex {
+  const index: SuccessorIndex = {
+    byId: new Map(),
+    children: new Map(),
+    byRoot: new Map(),
+    usedIds: new Set(),
+    maxOrder: 0,
+  };
+  for (const task of tasks) indexTask(index, task);
+  return index;
+}
+
+function indexTask(index: SuccessorIndex, task: Task): void {
+  index.byId.set(task.id, task);
+  index.usedIds.add(task.id);
+  for (const subtask of task.subtasks) index.usedIds.add(subtask.id);
+  if (task.order > index.maxOrder) index.maxOrder = task.order;
+  if (task.repeatCreatedFrom !== null) {
+    const list = index.children.get(task.repeatCreatedFrom) ?? [];
+    if (!list.includes(task.id)) list.push(task.id);
+    index.children.set(task.repeatCreatedFrom, list);
+  }
+  if (task.repeatSourceId !== null) {
+    const list = index.byRoot.get(task.repeatSourceId) ?? [];
+    if (!list.includes(task.id)) list.push(task.id);
+    index.byRoot.set(task.repeatSourceId, list);
+  }
+}
+
+/**
+ * Existing live future occurrence of `task`: follow nextRepeatTaskId
+ * and repeatCreatedFrom child links (through deleted intermediates),
+ * traversing THROUGH archived/completed successors — an archived or
+ * completed successor with no live descendant does not block spawning
+ * a fresh live one, and one with a live descendant resolves to that
+ * descendant. Falls back to live descendants sharing the repeat root
+ * (due after this occurrence) when links are broken.
+ */
+interface SuccessorSearch {
+  live: Task | null;
+  /** Latest-due archived/completed descendant; a spawned successor
+   * chains through it so unarchiving/uncompleting it later cannot
+   * fork the chain into two live occurrences. */
+  deadTail: Task | null;
+}
+
+function findLiveSuccessor(
+  index: SuccessorIndex,
+  task: Task,
+  seen: Set<number> = new Set(),
+): SuccessorSearch {
+  const queue: (number | null)[] = [
+    task.nextRepeatTaskId,
+    ...(index.children.get(task.id) ?? []),
+  ];
+  const visited = seen;
+  visited.add(task.id);
+  let deadTail: Task | null = null;
+  const noteDead = (candidate: Task) => {
+    if (
+      !deadTail ||
+      (candidate.dueLocalDate ?? '') > (deadTail.dueLocalDate ?? '')
+    ) {
+      deadTail = candidate;
+    }
+  };
+  for (let head = 0; head < queue.length; head++) {
+    const candidateId = queue[head] as number | null;
+    if (candidateId === null || visited.has(candidateId)) continue;
+    visited.add(candidateId);
+    const candidate = index.byId.get(candidateId);
+    if (candidate && isLive(candidate)) return { live: candidate, deadTail };
+    if (candidate) noteDead(candidate);
+    // Dead (archived/completed) or deleted intermediate: keep walking
+    // its outgoing links toward a live descendant.
+    if (candidate?.nextRepeatTaskId != null) queue.push(candidate.nextRepeatTaskId);
+    queue.push(...(index.children.get(candidateId) ?? []));
+  }
+  const root = task.repeatSourceId ?? task.id;
+  for (const candidateId of index.byRoot.get(root) ?? []) {
+    if (candidateId === task.id || visited.has(candidateId)) continue;
+    const candidate = index.byId.get(candidateId);
+    if (!candidate) continue;
+    // Root siblings are only a future occurrence when due after this
+    // one; an earlier live sibling must not block spawning. When this
+    // task IS the root, any root descendant is its future (legacy).
+    if (
+      task.repeatSourceId !== null &&
+      task.repeatSourceId !== task.id &&
+      task.dueLocalDate !== null &&
+      candidate.dueLocalDate !== null &&
+      candidate.dueLocalDate <= task.dueLocalDate
+    ) {
+      continue;
+    }
+    if (isLive(candidate)) return { live: candidate, deadTail };
+    noteDead(candidate);
+    const descendant = findLiveSuccessor(index, candidate, visited);
+    if (descendant.live) return descendant;
+    if (descendant.deadTail) noteDead(descendant.deadTail);
+  }
+  return { live: null, deadTail };
+}
+
 export function findExistingRepeatSuccessor(
   tasks: readonly Task[],
   task: Task,
 ): Task | null {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  const children = new Map<number, number[]>();
-  const byRoot = new Map<number, number[]>();
-  for (const t of tasks) {
-    if (t.repeatCreatedFrom !== null) {
-      const list = children.get(t.repeatCreatedFrom) ?? [];
-      list.push(t.id);
-      children.set(t.repeatCreatedFrom, list);
-    }
-    if (t.repeatSourceId !== null) {
-      const list = byRoot.get(t.repeatSourceId) ?? [];
-      list.push(t.id);
-      byRoot.set(t.repeatSourceId, list);
-    }
-  }
-  const pending: (number | null)[] = [
-    task.nextRepeatTaskId,
-    ...(children.get(task.id) ?? []),
-  ];
-  const visited = new Set([task.id]);
-  while (pending.length) {
-    const candidateId = pending.pop() as number | null;
-    if (candidateId === null || visited.has(candidateId)) continue;
-    visited.add(candidateId);
-    const candidate = byId.get(candidateId);
-    if (candidate) return candidate;
-    pending.push(...(children.get(candidateId) ?? []));
-  }
-  const root = task.repeatSourceId;
-  if (root === null || root === task.id) {
-    const descendantId = (byRoot.get(task.id) ?? []).find((id) => id !== task.id);
-    if (descendantId !== undefined) return byId.get(descendantId) ?? null;
-  }
-  return null;
+  return findLiveSuccessor(buildIndex(tasks), task).live;
+}
+
+/**
+ * focusDate is a device-local date, while dueLocalDate is wall time in
+ * the task's due zone; convert through the due instant so a successor
+ * lands on the desk on the device-local day it is due.
+ */
+function focusDateForDue(
+  due: { dueAt: string | null; dueLocalDate: string | null },
+  dates: TaskDates,
+): string | null {
+  if (!due.dueAt) return due.dueLocalDate;
+  const instant = new Date(due.dueAt);
+  return Number.isNaN(instant.getTime())
+    ? due.dueLocalDate
+    : dates.formatDateInputValue(instant);
 }
 
 /**
  * Complete (or uncomplete) tasks by id. Completing a repeating task spawns
- * its successor unless a future occurrence already exists
+ * its successor unless a live future occurrence already exists
  * (findExistingRepeatSuccessor), matching the no-duplicate rule.
  */
 export function setCompleted(
@@ -95,13 +177,13 @@ export function setCompleted(
   now: Date,
   idOptions: IdMintOptions = {},
 ): CompleteResult {
-  const idSet = new Set(ids);
-  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const index = buildIndex(tasks);
   const successors: Task[] = [];
-  let working = [...tasks];
+  const working = [...tasks];
+  const position = new Map(working.map((t, i) => [t.id, i]));
 
   for (const id of ids) {
-    const task = byId.get(id);
+    const task = index.byId.get(id);
     if (!task || task.archived || task.completed === completed) continue;
     let updated: Task = {
       ...task,
@@ -109,7 +191,7 @@ export function setCompleted(
       completedAt: completed ? now.toISOString() : null,
     };
     if (completed && hasRepeat(task)) {
-      const future = findExistingRepeatSuccessor(working, task);
+      const { live: future, deadTail } = findLiveSuccessor(index, task);
       if (future) {
         // Reconnect a dangling/missing next link to the surviving future.
         if (updated.nextRepeatTaskId !== future.id) {
@@ -118,14 +200,13 @@ export function setCompleted(
       } else {
         const rule = dates.getTaskRepeatRule(task);
         const due = dates.calculateNextRepeatDueFields(task, rule);
-        const used = usedIds(working);
         const successor: Task = {
           ...task,
-          id: createUniqueNumericId(used, idOptions),
+          id: createUniqueNumericId(index.usedIds, idOptions),
           ...due,
           subtasks: task.subtasks.map((s) => ({
             ...s,
-            id: createUniqueNumericId(used, idOptions),
+            id: createUniqueNumericId(index.usedIds, idOptions),
             completed: false,
           })),
           completed: false,
@@ -134,7 +215,7 @@ export function setCompleted(
           archivedAt: null,
           // Auto-plan on its due date, not unplanned in the library
           // and not on today's desk (unless due today).
-          focusDate: due.dueLocalDate,
+          focusDate: focusDateForDue(due, dates),
           snoozedUntil: null,
           lastReminderAt: null,
           // Fresh occurrence, fresh reminder-repeat budget; monthly anchor
@@ -145,28 +226,35 @@ export function setCompleted(
             : { repeatAnchorDay: undefined }),
           reminderRepeatCount: undefined,
           repeatSourceId: task.repeatSourceId ?? task.id,
-          repeatCreatedFrom: task.id,
+          repeatCreatedFrom: deadTail?.id ?? task.id,
           nextRepeatTaskId: null,
           createdAt: now.toISOString(),
-          order: maxOrder(working) + 10000,
+          order: Math.min(index.maxOrder + 10000, 4_000_000_000_000_000),
         };
         successors.push(successor);
-        working = [...working, successor];
-        byId.set(successor.id, successor);
+        position.set(successor.id, working.length);
+        working.push(successor);
+        indexTask(index, successor);
+        if (deadTail && deadTail.id !== task.id) {
+          const relinked = { ...deadTail, nextRepeatTaskId: successor.id };
+          const at = position.get(deadTail.id);
+          if (at !== undefined) working[at] = relinked;
+          index.byId.set(deadTail.id, relinked);
+        }
         updated = { ...updated, nextRepeatTaskId: successor.id };
       }
     }
-    working = working.map((t) => (t.id === id ? updated : t));
-    byId.set(id, updated);
+    working[position.get(id) as number] = updated;
+    index.byId.set(id, updated);
   }
-  void idSet;
   return { tasks: working, successors };
 }
 
 /**
  * Skip: advance the tail occurrence's own due date; no new record.
- * Blocked (returns the set unchanged) when a future occurrence is
- * already scheduled — legacy repeatAlreadyScheduled guard.
+ * Blocked (returns the set unchanged) when a live future occurrence is
+ * already scheduled — legacy repeatAlreadyScheduled guard. An archived
+ * or completed successor with no live descendant does not block.
  */
 export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates): Task[] {
   const target = tasks.find((t) => t.id === id);
@@ -187,7 +275,7 @@ export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates)
       ...due,
       // The occurrence moved; its plan moves with it (as with a
       // spawned successor), off today's desk until the new date.
-      focusDate: due.dueLocalDate,
+      focusDate: focusDateForDue(due, dates),
       snoozedUntil: null,
       lastReminderAt: null,
       reminderRepeatCount: undefined,

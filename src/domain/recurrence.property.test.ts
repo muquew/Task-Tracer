@@ -50,7 +50,11 @@ describe('recurrence interleavings (property)', () => {
         const before = new Map(tasks.map((t) => [t.id, t.dueLocalDate]));
         const result = setCompleted(tasks, [target.id], rand() < 0.75, dates, NOW);
         for (const succ of result.successors) {
-          const predDate = before.get(succ.repeatCreatedFrom as number);
+          // Successor advances past the completed occurrence. Its
+          // lineage parent may be an archived/completed successor it
+          // replaces at that successor's own due date, so compare
+          // against the completed task, not the parent link.
+          const predDate = before.get(target.id);
           expect(succ.dueLocalDate && predDate && succ.dueLocalDate > predDate).toBe(true);
           expect(succ.completed).toBe(false);
           // Successor is auto-planned on its own due date.
@@ -78,13 +82,97 @@ describe('recurrence interleavings (property)', () => {
 
 describe('recurrence corner semantics', () => {
   it('completing predecessor whose successor is archived spawns a live successor', () => {
-    const pred = makeTask(1, { repeatType: 'daily', dueLocalDate: '2026-12-11', nextRepeatTaskId: 2 });
-    const succ = makeTask(2, {
-      repeatType: 'daily', dueLocalDate: '2026-12-12', repeatCreatedFrom: 1, archived: true,
-    });
-    const { tasks: next } = setCompleted([pred, succ], [1], true, dates, NOW, OPTS);
-    const live = next.filter((t) => t.repeatCreatedFrom === 1 && !t.archived && !t.completed);
-    expect(live).toHaveLength(1);
+    // Normalize both together so lineage links survive (normalizing
+    // singly nulls them and the test would pass vacuously).
+    const [pred, succ] = normalizeImportedTasks(
+      [
+        { id: 1, name: 'pred', repeatType: 'daily', dueLocalDate: '2026-12-11', nextRepeatTaskId: 2 },
+        {
+          id: 2, name: 'succ', repeatType: 'daily', dueLocalDate: '2026-12-12',
+          repeatCreatedFrom: 1, repeatSourceId: 1, archived: true,
+        },
+      ],
+      OPTS,
+    ) as [Task, Task];
+    expect(pred.nextRepeatTaskId).toBe(2);
+    expect(succ.repeatCreatedFrom).toBe(1);
+    const { tasks: next, successors } = setCompleted([pred, succ], [1], true, dates, NOW, OPTS);
+    expect(successors).toHaveLength(1);
+    const spawned = successors[0] as Task;
+    expect(spawned.archived).toBe(false);
+    expect(spawned.completed).toBe(false);
+    expect(spawned.dueLocalDate).toBe('2026-12-12');
+    // Chains through the archived occurrence: unarchiving it later
+    // finds this live successor instead of forking the chain.
+    expect(spawned.repeatCreatedFrom).toBe(2);
+    expect(next.find((t) => t.id === 1)?.nextRepeatTaskId).toBe(spawned.id);
+    expect(next.find((t) => t.id === 2)?.nextRepeatTaskId).toBe(spawned.id);
+    const unarchived = next.map((t) => (t.id === 2 ? { ...t, archived: false } : t));
+    expect(setCompleted(unarchived, [2], true, dates, NOW, OPTS).successors).toHaveLength(0);
+  });
+
+  it('completing predecessor whose successor completed with no live descendant spawns', () => {
+    const [pred, succ] = normalizeImportedTasks(
+      [
+        { id: 1, name: 'pred', repeatType: 'daily', dueLocalDate: '2026-12-11', nextRepeatTaskId: 2 },
+        {
+          id: 2, name: 'succ', repeatType: 'daily', dueLocalDate: '2026-12-12',
+          repeatCreatedFrom: 1, repeatSourceId: 1, completed: true,
+        },
+      ],
+      OPTS,
+    ) as [Task, Task];
+    expect(pred.nextRepeatTaskId).toBe(2);
+    const { successors } = setCompleted([pred, succ], [1], true, dates, NOW, OPTS);
+    expect(successors).toHaveLength(1);
+    expect(successors[0]?.dueLocalDate).toBe('2026-12-12');
+  });
+
+  it('traverses through archived/completed successors to a live descendant', () => {
+    const chain = normalizeImportedTasks(
+      [
+        { id: 1, name: 'pred', repeatType: 'daily', dueLocalDate: '2026-12-11', nextRepeatTaskId: 2 },
+        {
+          id: 2, name: 'mid', repeatType: 'daily', dueLocalDate: '2026-12-12',
+          repeatCreatedFrom: 1, repeatSourceId: 1, archived: true, nextRepeatTaskId: 3,
+        },
+        {
+          id: 3, name: 'live', repeatType: 'daily', dueLocalDate: '2026-12-13',
+          repeatCreatedFrom: 2, repeatSourceId: 1,
+        },
+      ],
+      OPTS,
+    );
+    const { tasks: next, successors } = setCompleted(chain, [1], true, dates, NOW, OPTS);
+    expect(successors).toHaveLength(0);
+    expect(next.find((t) => t.id === 1)?.nextRepeatTaskId).toBe(3);
+    // Skip is likewise blocked by the live descendant.
+    const skipped = skipRepeat(
+      chain.map((t) => (t.id === 1 ? { ...t, completed: false } : t)),
+      1,
+      dates,
+    );
+    expect(skipped.find((t) => t.id === 1)?.dueLocalDate).toBe('2026-12-11');
+  });
+
+  it('overdue successor advances one interval from the predecessor due date, not from today', () => {
+    // Pin: completing a daily task due 2026-12-08 on 2026-12-11 spawns
+    // the 2026-12-09 occurrence (still overdue), never jumps to today.
+    const pred = makeTask(1, { repeatType: 'daily', dueLocalDate: '2026-12-08', dueLocalTime: '09:00' });
+    const { successors } = setCompleted([pred], [1], true, dates, NOW, OPTS);
+    expect(successors).toHaveLength(1);
+    expect(successors[0]?.dueLocalDate).toBe('2026-12-09');
+  });
+
+  it('year-9999 successor clamps to 9999-12-31 instead of spawning undated', () => {
+    const pred = makeTask(1, { repeatType: 'daily', dueLocalDate: '9999-12-31', dueLocalTime: '09:00' });
+    const { successors } = setCompleted([pred], [1], true, dates, NOW, OPTS);
+    expect(successors).toHaveLength(1);
+    expect(successors[0]?.dueLocalDate).toBe('9999-12-31');
+    expect(successors[0]?.dueAt).not.toBeNull();
+    const skipped = skipRepeat([pred], 1, dates);
+    expect(skipped[0]?.dueLocalDate).toBe('9999-12-31');
+    expect(skipped[0]?.dueAt).not.toBeNull();
   });
 
   it('skip on completed/archived task is a no-op', () => {

@@ -1,6 +1,6 @@
 import type { Task } from '../domain/types';
 import { TaskConflictError } from '../data/repository';
-import { getRepeatDeletionUpdates, ORDER_STEP } from '../data/normalize';
+import { clampTaskOrder, getRepeatDeletionUpdates, ORDER_STEP } from '../data/normalize';
 import { parseQuickAddInput } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import {
@@ -123,10 +123,18 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
   const createTaskImpl = async (fields: NewTaskFields, toast?: string) => {
     const tasks = get().tasks;
     const now = new Date();
-    const due =
-      fields.dueLocalDate != null
-        ? dates.createDueFields(fields.dueLocalDate, fields.dueLocalTime ?? undefined)
-        : dates.clearDueFields();
+    let due;
+    try {
+      due =
+        fields.dueLocalDate != null
+          ? dates.createDueFields(fields.dueLocalDate, fields.dueLocalTime ?? undefined)
+          : dates.clearDueFields();
+    } catch {
+      // Unresolvable due date (boundary years/zones): surface, never
+      // throw through the queued action into an unhandled rejection.
+      showToast(s().storageUnavailable, { tone: 'error' });
+      return null;
+    }
     const usedIds = usedTaskIds(tasks);
     const task: Task = {
       id: createUniqueNumericId(usedIds),
@@ -169,7 +177,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       archivedAt: null,
       focusDate: fields.focusDate ?? null,
       createdAt: now.toISOString(),
-      order: tasks.reduce((m, t) => Math.max(m, t.order), 0) + ORDER_STEP,
+      order: clampTaskOrder(tasks.reduce((m, t) => Math.max(m, t.order), 0) + ORDER_STEP),
     };
     const ok = await commitImpl([...tasks, task], { toast: toast ?? s().taskAdded });
     return ok ? task : null;
@@ -183,13 +191,20 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
     );
   }
   const completeManyImpl = async (ids: number[], completed: boolean) => {
-    const { tasks: next, successors } = setCompleted(
-      get().tasks,
-      ids,
-      completed,
-      dates,
-      new Date(),
-    );
+    let next: Task[];
+    let successors: Task[];
+    try {
+      ({ tasks: next, successors } = setCompleted(
+        get().tasks,
+        ids,
+        completed,
+        dates,
+        new Date(),
+      ));
+    } catch {
+      showToast(s().storageUnavailable, { tone: 'error' });
+      return;
+    }
     let toast: string | undefined;
     if (completed && successors.length === 1) {
       const succ = successors[0] as Task;
@@ -356,7 +371,11 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
         showToast(s().repeatAlreadyScheduled, { tone: 'error' });
         return;
       }
-      await commitImpl(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
+      try {
+        await commitImpl(skipRepeat(tasks, id, dates), { toast: s().skippedToast });
+      } catch {
+        showToast(s().storageUnavailable, { tone: 'error' });
+      }
     }),
 
     reorder: queuedWrite(async (orderedIds) => {

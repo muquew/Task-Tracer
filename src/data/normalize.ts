@@ -59,6 +59,12 @@ export interface NormalizeOptions {
 
 const DEFAULT_TIME = '23:59';
 export const ORDER_STEP = 10000;
+/** Orders clamp inside this magnitude so max+step arithmetic stays finite and exact. */
+export const MAX_TASK_ORDER = 4_000_000_000_000_000;
+
+export function clampTaskOrder(value: number): number {
+  return Math.min(MAX_TASK_ORDER, Math.max(-MAX_TASK_ORDER, value));
+}
 
 // ---------------------------------------------------------------------------
 // Small field normalizers
@@ -113,213 +119,49 @@ export function normalizeUniqueNumericId(
 }
 
 // ---------------------------------------------------------------------------
-// Due-date field group (§2.3) — ported from domain/task-dates.js
+// Due-date field group (§2.3) — single-sourced from domain/task-dates.
+// This module used to carry a second copy of the whole date engine;
+// the copies drifted (year padding, UTC year mapping). Now every
+// due-field decision delegates to createTaskDates, configured with
+// the caller's device zone / default time.
 // ---------------------------------------------------------------------------
-
-interface DueFields {
-  dueDate: string | null;
-  dueAt: string | null;
-  dueLocalDate: string | null;
-  dueLocalTime: string | null;
-  dueTimeZone: string | null;
-}
-
-function clearDueFields(): DueFields {
-  return { dueDate: null, dueAt: null, dueLocalDate: null, dueLocalTime: null, dueTimeZone: null };
-}
-
-function normalizeDueDateValue(value: unknown): string {
-  const text = String(value || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
-  const [year, month, day] = text.split('-').map(Number) as [number, number, number];
-  if (year < 100) return '';
-  const date = new Date(`${text}T12:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return '';
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
-  return text;
-}
-
-function normalizeDueTimeValue(value: unknown): string {
-  const text = String(value || '').trim();
-  if (!/^\d{2}:\d{2}$/.test(text)) return '';
-  const [hours, minutes] = text.split(':').map(Number) as [number, number];
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return '';
-  return text;
-}
 
 function deviceTimeZone(options: NormalizeOptions): string {
   return options.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
-const timeZoneValidity = new Map<string, boolean>();
-const timeZonePartFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function isValidTimeZoneName(value: unknown): boolean {
-  if (typeof value !== 'string' || !value || value.length > 128) return false;
-  const cached = timeZoneValidity.get(value);
-  if (cached !== undefined) return cached;
-  let valid = false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date(0));
-    valid = true;
-  } catch {
-    valid = false;
+const datesCache = new Map<string, ReturnType<typeof createTaskDates>>();
+function datesFor(options: NormalizeOptions = {}): ReturnType<typeof createTaskDates> {
+  const timeZone = deviceTimeZone(options);
+  const defaultTime = options.defaultTime || DEFAULT_TIME;
+  const key = `${timeZone}|${defaultTime}`;
+  let dates = datesCache.get(key);
+  if (!dates) {
+    if (datesCache.size >= 16) datesCache.clear();
+    dates = createTaskDates({ defaultTime, getCurrentTimeZone: () => timeZone });
+    datesCache.set(key, dates);
   }
-  if (timeZoneValidity.size >= 128) {
-    const oldest = timeZoneValidity.keys().next().value;
-    if (oldest !== undefined) timeZoneValidity.delete(oldest);
-  }
-  timeZoneValidity.set(value, valid);
-  return valid;
-}
-
-function normalizeTimeZoneName(value: unknown, options: NormalizeOptions = {}): string {
-  const timeZone = typeof value === 'string' && value.trim() ? value.trim() : deviceTimeZone(options);
-  return isValidTimeZoneName(timeZone) ? timeZone : deviceTimeZone(options);
-}
-
-function getInstantWallPartsInTimeZone(
-  iso: string,
-  timeZoneName: unknown,
-  options: NormalizeOptions = {},
-): { date: string; time: string } | null {
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return null;
-  const timeZone = normalizeTimeZoneName(timeZoneName, options);
-  let formatter = timeZonePartFormatters.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
-    if (timeZonePartFormatters.size >= 64) {
-      const oldest = timeZonePartFormatters.keys().next().value;
-      if (oldest !== undefined) timeZonePartFormatters.delete(oldest);
-    }
-    timeZonePartFormatters.set(timeZone, formatter);
-  }
-  const parts = formatter.formatToParts(instant).reduce<Record<string, string>>((acc, part) => {
-    if (part.type !== 'literal') acc[part.type] = part.value;
-    return acc;
-  }, {});
-  if (!parts.year || !parts.month || !parts.day || !parts.hour || !parts.minute) return null;
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
-
-function getTimeZoneOffsetMs(instant: Date, timeZoneName: string, options: NormalizeOptions): number {
-  const parts = getInstantWallPartsInTimeZone(instant.toISOString(), timeZoneName, options);
-  if (!parts) return 0;
-  const [year, month, day] = parts.date.split('-').map(Number) as [number, number, number];
-  const [hours, minutes] = parts.time.split(':').map(Number) as [number, number];
-  return Date.UTC(year, month - 1, day, hours, minutes, 0, 0) - instant.getTime();
-}
-
-/**
- * Wall time in a zone → instant. DST-gap wall times shift forward to the
- * first valid instant; ambiguous fall-back times take the earlier occurrence.
- */
-function localDateTimeToInstantISO(
-  dateValue: unknown,
-  timeValue: unknown,
-  timeZoneName?: unknown,
-  options: NormalizeOptions = {},
-): string {
-  const date = normalizeDueDateValue(dateValue);
-  const time = normalizeDueTimeValue(timeValue) || options.defaultTime || DEFAULT_TIME;
-  const timeZone = normalizeTimeZoneName(timeZoneName ?? deviceTimeZone(options), options);
-  const wallTime = new Date(`${date}T${time}:00.000Z`).getTime();
-  const offsets = new Set(
-    [-172800000, 0, 172800000].map((delta) => getTimeZoneOffsetMs(new Date(wallTime + delta), timeZone, options)),
-  );
-  const candidates: { instant: number; delta: number }[] = [];
-  for (const offset of offsets) {
-    const instant = wallTime - offset;
-    const actualOffset = getTimeZoneOffsetMs(new Date(instant), timeZone, options);
-    offsets.add(actualOffset);
-    candidates.push({ instant, delta: instant + actualOffset - wallTime });
-  }
-  const exact = candidates.filter((c) => c.delta === 0).sort((a, b) => a.instant - b.instant);
-  const forward = candidates
-    .filter((c) => c.delta > 0)
-    .sort((a, b) => a.delta - b.delta || a.instant - b.instant);
-  const selected = exact[0] || forward[0];
-  if (!selected) throw new RangeError('Could not resolve the selected local deadline');
-  return new Date(selected.instant).toISOString();
-}
-
-function createDueFieldsFromInstant(
-  iso: string,
-  timeZoneName?: unknown,
-  options: NormalizeOptions = {},
-): DueFields {
-  const dueTimeZone = normalizeTimeZoneName(timeZoneName ?? deviceTimeZone(options), options);
-  const parts = getInstantWallPartsInTimeZone(iso, dueTimeZone, options);
-  if (!parts) return clearDueFields();
-  return { dueDate: iso, dueAt: iso, dueLocalDate: parts.date, dueLocalTime: parts.time, dueTimeZone };
-}
-
-function createDueFields(
-  dateValue: unknown,
-  timeValue: unknown,
-  timeZoneName?: unknown,
-  options: NormalizeOptions = {},
-): DueFields {
-  const dueLocalDate = normalizeDueDateValue(dateValue);
-  if (!dueLocalDate) return clearDueFields();
-  const dueLocalTime = normalizeDueTimeValue(timeValue) || options.defaultTime || DEFAULT_TIME;
-  const dueTimeZone = normalizeTimeZoneName(timeZoneName ?? deviceTimeZone(options), options);
-  const dueAt = localDateTimeToInstantISO(dueLocalDate, dueLocalTime, dueTimeZone, options);
-  return createDueFieldsFromInstant(dueAt, dueTimeZone, options);
-}
-
-function formatLocalDateInputValue(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function formatLocalTimeInputValue(date: Date): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return dates;
 }
 
 /**
  * Due quintuple precedence (§2.3), applied on load and import:
  * valid dueAt wins; else dueLocalDate (+dueDate as instant if present);
  * else legacy dueDate-only via the verbatim legacy shift algorithm.
+ * A due group that cannot resolve (hostile instants) clears instead
+ * of throwing into load/import.
  */
 function normalizeDueFields(
   task: Record<string, unknown>,
   options: NormalizeOptions = {},
-): DueFields {
-  const localDate = normalizeDueDateValue(task.dueLocalDate);
-  const localTime = normalizeDueTimeValue(task.dueLocalTime);
-  const dueAt = normalizeStoredDate(task.dueAt);
-  const dueDate = normalizeStoredDate(task.dueDate);
-  if (!localDate && !dueAt && !dueDate) return clearDueFields();
-  const dueTimeZone = normalizeTimeZoneName(task.dueTimeZone, options);
-  if (dueAt) return createDueFieldsFromInstant(dueAt, dueTimeZone, options);
-  if (localDate) {
-    const dueLocalTime = localTime || options.defaultTime || DEFAULT_TIME;
-    if (dueDate) return createDueFieldsFromInstant(dueDate, dueTimeZone, options);
-    return createDueFields(localDate, dueLocalTime, dueTimeZone, options);
+): ReturnType<ReturnType<typeof createTaskDates>['normalizeTaskDueFields']> {
+  try {
+    return datesFor(options).normalizeTaskDueFields(task);
+  } catch {
+    return datesFor(options).clearDueFields();
   }
-  if (dueDate) {
-    // Oldest legacy shape: shift by -getTimezoneOffset(), format device-local,
-    // re-encode in the current zone. Reproduced verbatim — do not "fix".
-    const parsed = new Date(dueDate);
-    const legacy = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000);
-    return createDueFields(
-      formatLocalDateInputValue(legacy),
-      formatLocalTimeInputValue(legacy),
-      undefined,
-      options,
-    );
-  }
-  return clearDueFields();
 }
+
 
 // ---------------------------------------------------------------------------
 // Repeat fields (§2.5)
@@ -344,9 +186,9 @@ function loadRepeatWeekdays(task: Record<string, unknown>): number[] {
   const weekdays = normalizeRepeatWeekdays(task.repeatWeekdays);
   if (weekdays.length > 0) return weekdays;
   const dueAt = normalizeStoredDate(task.dueAt) || normalizeStoredDate(task.dueDate);
-  const localDate = normalizeDueDateValue(task.dueLocalDate);
+  const localDate = repeatDates.normalizeDueDateValue(task.dueLocalDate);
   const dateKey = dueAt
-    ? getInstantWallPartsInTimeZone(dueAt, task.dueTimeZone)?.date || ''
+    ? repeatDates.getInstantWallPartsInTimeZone(dueAt, task.dueTimeZone)?.date || ''
     : localDate;
   return [dateKey ? new Date(`${dateKey}T00:00:00.000Z`).getUTCDay() : 1];
 }
@@ -367,39 +209,97 @@ function normalizeLoadedSubtasks(
       subtask && typeof subtask === 'object' ? (subtask as Record<string, unknown>) : {};
     const id = normalizeUniqueNumericId(source.id, usedIds, options);
     const completed = normalizeBoolean(source.completed);
+    // Non-scalar text would crash rendering; coerce like import does.
+    const text =
+      typeof source.text === 'string' || typeof source.text === 'number'
+        ? String(source.text)
+        : '';
     if (source.id !== id) changed = true;
     if (source.completed !== completed) changed = true;
-    return { ...source, id, completed } as Subtask;
+    if (source.text !== text) changed = true;
+    return { ...source, id, text, completed } as Subtask;
   });
   return { subtasks: normalized, changed };
 }
 
 /**
- * §2.8: repair stored records. Does NOT repair id, name, description,
- * createdAt, order, or reminderOffset, and does not enforce cross-field
- * consistency. `changed` tells the caller to write the set back.
+ * §2.8: repair stored records, preserving unknown fields. Malformed
+ * identity fields (id, name, description, createdAt, order) and
+ * reminder magnitudes are coerced/clamped: a string id, object name
+ * or 1e15 reminder offset written by another build must not crash
+ * rendering or arm an immediate reminder. `changed` tells the caller
+ * to write the set back (replaceAll when ids moved, so stale keys
+ * under the old id type do not linger).
  */
 export function normalizeLoadedTasks(
   tasks: readonly unknown[],
   options: NormalizeOptions = {},
 ): { tasks: Task[]; changed: boolean } {
   let changed = false;
-  // Subtask ids share one namespace with task ids (drafts, lineage and
-  // minting all key on it): repair cross-task subtask collisions on
-  // load instead of letting duplicates persist.
+  // Identity first: numeric-string ids coerce to numbers (IndexedDB
+  // keys "1" and 1 are different records), missing/invalid/duplicate
+  // ids get fresh ones. Subtask ids share the namespace, so seed the
+  // used set with every original id before minting anything.
   const usedIds = new Set<number>();
+  const idCounts = new Map<number, number>();
   for (const raw of tasks) {
     const id = normalizeReferenceId(
       raw && typeof raw === 'object' ? (raw as Record<string, unknown>).id : undefined,
     );
-    if (id !== null) usedIds.add(id);
+    if (id !== null) {
+      usedIds.add(id);
+      idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
+    }
   }
-  const normalizedTasks = tasks.map((raw) => {
+  const duplicateIds = new Set(
+    [...idCounts].filter(([, count]) => count > 1).map(([id]) => id),
+  );
+  const assignedIds = new Set<number>();
+  const assignId = (value: unknown): number => {
+    const id = normalizeReferenceId(value);
+    if (id !== null && !assignedIds.has(id)) {
+      assignedIds.add(id);
+      return id;
+    }
+    const fresh = createUniqueNumericId(usedIds, options);
+    assignedIds.add(fresh);
+    return fresh;
+  };
+  const now = options.now ?? Date.now;
+  const fallbackName = options.importedTaskName ?? ((i: number) => `Imported task ${i + 1}`);
+  const normalizedTasks = tasks.map((raw, index) => {
     const task: Record<string, unknown> =
       raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
     const subtaskResult = normalizeLoadedSubtasks(task.subtasks, options, usedIds);
     const normalized: Record<string, unknown> = { ...task, subtasks: subtaskResult.subtasks };
     if (subtaskResult.changed) changed = true;
+
+    const id = assignId(task.id);
+    if (normalized.id !== id) changed = true;
+    normalized.id = id;
+    const name =
+      (typeof task.name === 'string' || typeof task.name === 'number'
+        ? String(task.name)
+        : ''
+      ).trim()
+        ? String(task.name)
+        : fallbackName(index);
+    if (normalized.name !== name) changed = true;
+    normalized.name = name;
+    const description =
+      typeof task.description === 'string' || typeof task.description === 'number'
+        ? String(task.description)
+        : '';
+    if (normalized.description !== description) changed = true;
+    normalized.description = description;
+    const createdAt = normalizeStoredDate(task.createdAt) || new Date(now()).toISOString();
+    if (normalized.createdAt !== createdAt) changed = true;
+    normalized.createdAt = createdAt;
+    const order = Number.isFinite(Number(task.order))
+      ? clampTaskOrder(Number(task.order))
+      : (index + 1) * ORDER_STEP;
+    if (normalized.order !== order) changed = true;
+    normalized.order = order;
 
     const dueFields = normalizeDueFields(normalized, options);
     for (const key of ['dueDate', 'dueAt', 'dueLocalDate', 'dueLocalTime', 'dueTimeZone'] as const) {
@@ -438,13 +338,36 @@ export function normalizeLoadedTasks(
       changed = true;
     }
 
-    // reminderRepeat is number-coerced (null → 0); reminderOffset untouched.
-    if (!Number.isFinite(Number(normalized.reminderRepeat))) {
-      normalized.reminderRepeat = -1;
-      changed = true;
-    } else {
-      const reminderRepeat = Number(normalized.reminderRepeat);
-      if (normalized.reminderRepeat !== reminderRepeat) changed = true;
+    // Reminder magnitudes clamp like import (±7 days; repeat at
+    // least a minute when positive): a hostile 1e15 offset would
+    // otherwise fire immediately for a far-future task, and a
+    // sub-minute repeat would spin the reminder engine. Absent
+    // fields stay absent (legacy round-trip); present-but-malformed
+    // reads as off (-1), except reminderRepeat null → 0 (legacy).
+    if ('reminderOffset' in normalized) {
+      const raw = normalized.reminderOffset;
+      const numeric =
+        typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : Number.NaN;
+      const reminderOffset = Number.isFinite(numeric)
+        ? Math.min(10080, Math.max(-10080, numeric))
+        : -1;
+      if (raw !== reminderOffset) changed = true;
+      normalized.reminderOffset = reminderOffset;
+    }
+    {
+      const raw = normalized.reminderRepeat;
+      const numeric =
+        raw === null
+          ? 0
+          : typeof raw === 'number' || typeof raw === 'string'
+            ? Number(raw)
+            : Number.NaN;
+      const reminderRepeat = !Number.isFinite(numeric)
+        ? -1
+        : numeric > 0
+          ? Math.min(10080, Math.max(1, numeric))
+          : numeric;
+      if (raw !== reminderRepeat) changed = true;
       normalized.reminderRepeat = reminderRepeat;
     }
 
@@ -512,7 +435,10 @@ export function normalizeLoadedTasks(
     }
 
     for (const key of ['repeatSourceId', 'repeatCreatedFrom', 'nextRepeatTaskId'] as const) {
-      const value = normalizeReferenceId(normalized[key]);
+      const reference = normalizeReferenceId(normalized[key]);
+      // References to a duplicated id are ambiguous; null them
+      // rather than chaining onto whichever copy kept the id.
+      const value = reference !== null && duplicateIds.has(reference) ? null : reference;
       if (normalized[key] !== value) changed = true;
       normalized[key] = value;
     }
@@ -619,7 +545,7 @@ function normalizeImportedTask(
     focusDate: normalizeFocusDate(task.focusDate),
     createdAt: normalizeStoredDate(task.createdAt) || new Date(now()).toISOString(),
     // null → 0; missing/NaN → (index + 1) * 10000.
-    order: Number.isFinite(Number(task.order)) ? Number(task.order) : (index + 1) * ORDER_STEP,
+    order: Number.isFinite(Number(task.order)) ? clampTaskOrder(Number(task.order)) : (index + 1) * ORDER_STEP,
   };
 }
 

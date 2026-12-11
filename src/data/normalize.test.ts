@@ -63,14 +63,56 @@ describe('normalizeLoadedTasks (§2.8)', () => {
     expect(tasks[0]?.subtasks[0]?.futureSub).toBe('x');
   });
 
-  it('does not repair id, name, description, createdAt, order, reminderOffset', () => {
+  it('coerces malformed identity fields; absent reminderOffset stays absent', () => {
     const raw = canonicalTask({ id: '123', order: undefined, reminderOffset: undefined });
     delete raw.order;
     delete raw.reminderOffset;
-    const { tasks } = normalizeLoadedTasks([raw], opts);
-    expect(tasks[0]?.id).toBe('123');
-    expect(tasks[0] && 'order' in tasks[0]).toBe(false);
+    const { tasks, changed } = normalizeLoadedTasks([raw], opts);
+    expect(changed).toBe(true);
+    expect(tasks[0]?.id).toBe(123);
+    expect(tasks[0]?.order).toBe(10000);
     expect(tasks[0] && 'reminderOffset' in tasks[0]).toBe(false);
+  });
+
+  it('repairs duplicate/missing ids, object name/description, bad createdAt, huge order', () => {
+    const { tasks, changed } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, name: { nested: true }, description: [1, 2], createdAt: 'junk', order: 1e308 }),
+        canonicalTask({ id: '1', name: '  ', nextRepeatTaskId: 1 }),
+        canonicalTask({ id: undefined, name: 42 }),
+      ],
+      opts,
+    );
+    expect(changed).toBe(true);
+    const ids = tasks.map((task) => task.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[0]).toBe(1);
+    expect(tasks[0]?.name).toBe('Imported task 1');
+    expect(tasks[0]?.description).toBe('');
+    expect(tasks[0]?.createdAt).toBe(new Date(NOW).toISOString());
+    expect(tasks[0]?.order).toBe(4_000_000_000_000_000);
+    expect(tasks[1]?.name).toBe('Imported task 2');
+    // Reference to the duplicated id is ambiguous and nulled.
+    expect(tasks[1]?.nextRepeatTaskId).toBeNull();
+    expect(tasks[2]?.name).toBe('42');
+  });
+
+  it('clamps load reminder magnitudes like import', () => {
+    const { tasks } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, reminderOffset: 1e15, reminderRepeat: 0.0001 }),
+        canonicalTask({ id: 2, reminderOffset: -1e15, reminderRepeat: 1e15 }),
+        canonicalTask({ id: 3, reminderOffset: 'junk', reminderRepeat: '30' }),
+        canonicalTask({ id: 4, reminderOffset: '15', reminderRepeat: -5 }),
+      ],
+      opts,
+    );
+    expect(tasks.map((task) => [task.reminderOffset, task.reminderRepeat])).toEqual([
+      [10080, 1],
+      [-10080, 10080],
+      [-1, 30],
+      [15, -5],
+    ]);
   });
 
   it('repairs subtask ids/completed, keeps empty-text subtasks', () => {
