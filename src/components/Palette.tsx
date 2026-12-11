@@ -1,0 +1,246 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { isActive, projectColor, summarizeProjects, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
+import { useThemeStore } from '../store/theme';
+import { useStrings } from '../i18n/ui';
+import {
+  ArchiveIcon,
+  CheckIcon,
+  FolderIcon,
+  InboxIcon,
+  MoonIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+  TargetIcon,
+} from './icons';
+import styles from './Palette.module.css';
+
+interface Item {
+  key: string;
+  group: string;
+  label: string;
+  hint?: string | undefined;
+  icon: React.ReactNode;
+  run: () => void;
+}
+
+export function Palette() {
+  const s = useStrings();
+  const open = useUiStore((st) => st.paletteOpen);
+  const setOpen = useUiStore((st) => st.setPaletteOpen);
+  const navigate = useUiStore((st) => st.navigate);
+  const openEditor = useUiStore((st) => st.openEditor);
+  const tasks = useTaskStore((st) => st.tasks);
+  const planMany = useTaskStore((st) => st.planMany);
+  const exportBackup = useTaskStore((st) => st.exportBackup);
+  const toggleTheme = useThemeStore((st) => st.toggle);
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setIndex(0);
+    }
+  }, [open]);
+
+  const items = useMemo<Item[]>(() => {
+    const q = query.trim().toLowerCase();
+    const match = (text: string) => !q || text.toLowerCase().includes(q);
+    const close = () => setOpen(false);
+    const taskItems: Item[] = tasks
+      .filter((t) => isActive(t) && match(`${t.name} ${t.project} ${t.tags.join(' ')}`))
+      .slice(0, 6)
+      .map((t) => ({
+        key: `task-${t.id}`,
+        group: s.paletteTasks,
+        label: t.name,
+        hint:
+          [t.project, t.dueLocalDate?.slice(5).replace('-', '/')]
+            .filter(Boolean)
+            .join(' · ') || undefined,
+        icon: (
+          <span
+            className={styles.ring}
+            style={{ borderColor: t.project ? projectColor(t.project) : 'var(--ink3)' }}
+          />
+        ),
+        run: () => {
+          close();
+          openEditor(t.id);
+        },
+      }));
+    const projectItems: Item[] = summarizeProjects(tasks)
+      .filter((p) => match(p.name))
+      .slice(0, 4)
+      .map((p) => ({
+        key: `proj-${p.name}`,
+        group: s.paletteProjects,
+        label: `${s.openProject}「${p.name}」`,
+        hint: `${p.activeCount} ${s.tasksUnit}`,
+        icon: (
+          <span className={styles.dot} style={{ background: projectColor(p.name) }} />
+        ),
+        run: () => {
+          close();
+          navigate({ kind: 'project', name: p.name });
+        },
+      }));
+    const commands: Item[] = [
+      {
+        key: 'cmd-new',
+        group: s.paletteCommands,
+        label: q ? `${s.cmdNewTask}「${query.trim()}」` : s.cmdNewTask,
+        icon: <PlusIcon />,
+        run: () => {
+          close();
+          openEditor('new', q ? { name: query.trim() } : null);
+        },
+      },
+      {
+        key: 'cmd-plan',
+        group: s.paletteCommands,
+        label: s.cmdAddToToday,
+        icon: <TargetIcon />,
+        run: () => {
+          const first = taskItems[0];
+          close();
+          if (first) void planMany([Number(first.key.slice(5))], true);
+        },
+      },
+      {
+        key: 'cmd-export',
+        group: s.paletteCommands,
+        label: s.cmdExportBackup,
+        hint: 'JSON',
+        icon: <ArchiveIcon />,
+        run: () => {
+          close();
+          void exportBackup();
+        },
+      },
+      {
+        key: 'cmd-theme',
+        group: s.paletteCommands,
+        label: s.cmdToggleTheme,
+        icon: <MoonIcon />,
+        run: () => {
+          close();
+          toggleTheme();
+        },
+      },
+      {
+        key: 'cmd-today',
+        group: s.paletteCommands,
+        label: s.cmdGoToday,
+        icon: <SunIcon />,
+        run: () => {
+          close();
+          navigate({ kind: 'today' });
+        },
+      },
+      {
+        key: 'cmd-library',
+        group: s.paletteCommands,
+        label: s.cmdGoLibrary,
+        icon: <InboxIcon />,
+        run: () => {
+          close();
+          navigate({ kind: 'library' });
+        },
+      },
+    ].filter((c) => match(c.label) || c.key === 'cmd-new');
+    return [...taskItems, ...projectItems, ...commands];
+  }, [query, tasks, s, navigate, openEditor, planMany, exportBackup, toggleTheme, setOpen]);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [query]);
+
+  const groups = useMemo(() => {
+    const out: { name: string; items: { item: Item; flatIndex: number }[] }[] = [];
+    items.forEach((item, flatIndex) => {
+      const g = out.find((x) => x.name === item.group);
+      if (g) g.items.push({ item, flatIndex });
+      else out.push({ name: item.group, items: [{ item, flatIndex }] });
+    });
+    return out;
+  }, [items]);
+
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={styles.overlay} />
+        <Dialog.Content className={styles.palette} aria-describedby={undefined}>
+          <Dialog.Title className={styles.srOnly}>{s.palettePlaceholder}</Dialog.Title>
+          <div className={styles.inputRow}>
+            <SearchIcon />
+            <input
+              autoFocus
+              value={query}
+              placeholder={s.palettePlaceholder}
+              aria-label={s.palettePlaceholder}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setIndex((i) => Math.min(items.length - 1, i + 1));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setIndex((i) => Math.max(0, i - 1));
+                } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  items[index]?.run();
+                }
+              }}
+            />
+            <kbd>esc</kbd>
+          </div>
+          <div className={styles.list} ref={listRef} role="listbox" aria-label={s.paletteCommands}>
+            {groups.map((g) => (
+              <div key={g.name}>
+                <div className={styles.groupLabel}>{g.name}</div>
+                {g.items.map(({ item, flatIndex }) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="option"
+                    aria-selected={flatIndex === index}
+                    className={`${styles.item} ${flatIndex === index ? styles.itemActive : ''}`}
+                    onMouseEnter={() => setIndex(flatIndex)}
+                    onClick={() => item.run()}
+                  >
+                    <span className={styles.itemIcon}>{item.icon}</span>
+                    <span className={styles.itemLabel}>{item.label}</span>
+                    {item.hint && <span className={styles.itemHint}>{item.hint}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+            {items.length === 0 && <div className={styles.empty}>{s.noMatches}</div>}
+          </div>
+          <div className={styles.foot}>
+            <span>
+              <kbd>↑</kbd> <kbd>↓</kbd> {s.paletteSelect}
+            </span>
+            <span>
+              <kbd>↵</kbd> {s.paletteOpen}
+            </span>
+            <span>
+              <kbd>esc</kbd> {s.paletteClose}
+            </span>
+            <span className={styles.footCheck}>
+              <CheckIcon />
+            </span>
+            <span className={styles.footFolder}>
+              <FolderIcon />
+            </span>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

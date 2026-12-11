@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useStrings } from '../i18n/ui';
 import { useThemeStore } from '../store/theme';
+import { useUiStore } from '../store/ui';
 import {
   isActive,
   isOverdue,
@@ -18,23 +19,23 @@ import {
   MoonIcon,
   SlidersIcon,
   SunIcon,
+  XIcon,
 } from './icons';
 import styles from './Sidebar.module.css';
 
-export type AppView = 'today' | 'library';
-
-interface Props {
-  view: AppView;
-  onNavigate: (view: AppView) => void;
-}
-
-export function Sidebar({ view, onNavigate }: Props) {
+export function Sidebar() {
   const s = useStrings();
   const tasks = useTaskStore((st) => st.tasks);
   const savedViews = useTaskStore((st) => st.savedViews);
+  const deleteView = useTaskStore((st) => st.deleteView);
   const lastBackupAt = useTaskStore((st) => st.lastBackupAt);
   const resolvedTheme = useThemeStore((st) => st.resolved);
   const toggleTheme = useThemeStore((st) => st.toggle);
+  const route = useUiStore((st) => st.route);
+  const navigate = useUiStore((st) => st.navigate);
+  const setLibrary = useUiStore((st) => st.setLibrary);
+  const applySavedView = useUiStore((st) => st.applySavedView);
+  const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -42,13 +43,24 @@ export function Sidebar({ view, onNavigate }: Props) {
   const libraryCount = tasks.filter(isActive).length;
   const overdueCount = tasks.filter((t) => isOverdue(t, now)).length;
   const weekEnd = new Date(now);
-  weekEnd.setDate(weekEnd.getDate() + (7 - ((now.getDay() + 6) % 7)) - 1);
+  weekEnd.setDate(weekEnd.getDate() + 7);
   const weekKey = localDateKey(weekEnd);
   const weekCount = tasks.filter(
     (t) => isActive(t) && t.dueLocalDate !== null && t.dueLocalDate >= todayKey && t.dueLocalDate <= weekKey,
   ).length;
   const noDeadlineCount = tasks.filter((t) => isActive(t) && t.dueAt === null).length;
   const projects = summarizeProjects(tasks);
+
+  const preset = (patch: Parameters<typeof setLibrary>[0]) => {
+    setLibrary({
+      searchQuery: '',
+      projectFilter: { kind: 'all' },
+      dayFilter: null,
+      mode: 'list',
+      ...patch,
+    });
+    navigate({ kind: 'library' });
+  };
 
   return (
     <aside className={styles.sidebar}>
@@ -65,9 +77,9 @@ export function Sidebar({ view, onNavigate }: Props) {
       <nav aria-label={s.today}>
         <button
           type="button"
-          className={`${styles.navItem} ${view === 'today' ? styles.active : ''}`}
-          aria-current={view === 'today' ? 'page' : undefined}
-          onClick={() => onNavigate('today')}
+          className={`${styles.navItem} ${route.kind === 'today' ? styles.active : ''}`}
+          aria-current={route.kind === 'today' ? 'page' : undefined}
+          onClick={() => navigate({ kind: 'today' })}
         >
           <SunIcon />
           {s.today}
@@ -75,9 +87,9 @@ export function Sidebar({ view, onNavigate }: Props) {
         </button>
         <button
           type="button"
-          className={`${styles.navItem} ${view === 'library' ? styles.active : ''}`}
-          aria-current={view === 'library' ? 'page' : undefined}
-          onClick={() => onNavigate('library')}
+          className={`${styles.navItem} ${route.kind === 'library' ? styles.active : ''}`}
+          aria-current={route.kind === 'library' ? 'page' : undefined}
+          onClick={() => navigate({ kind: 'library' })}
         >
           <InboxIcon />
           {s.library}
@@ -87,14 +99,19 @@ export function Sidebar({ view, onNavigate }: Props) {
 
       {projects.length > 0 && (
         <>
-          <div className={styles.sideLabel}>
-            {s.projects}
-            <span className={styles.plus} aria-hidden>
-              +
-            </span>
-          </div>
+          <div className={styles.sideLabel}>{s.projects}</div>
           {projects.map((p) => (
-            <button key={p.name} type="button" className={styles.proj}>
+            <button
+              key={p.name}
+              type="button"
+              className={`${styles.proj} ${
+                route.kind === 'project' && route.name === p.name ? styles.active : ''
+              }`}
+              aria-current={
+                route.kind === 'project' && route.name === p.name ? 'page' : undefined
+              }
+              onClick={() => navigate({ kind: 'project', name: p.name })}
+            >
               <span
                 className={styles.dot}
                 style={{ '--c': projectColor(p.name) } as CSSProperties}
@@ -107,34 +124,57 @@ export function Sidebar({ view, onNavigate }: Props) {
       )}
 
       <div className={styles.sideLabel}>{s.savedViews}</div>
-      <button type="button" className={styles.saved}>
+      <button
+        type="button"
+        className={styles.saved}
+        onClick={() => preset({ filter: 'overdue' })}
+      >
         <ClockIcon />
         {s.overdue}
         <span className={`${styles.count} ${overdueCount > 0 ? styles.countHot : ''}`}>
           {overdueCount}
         </span>
       </button>
-      <button type="button" className={styles.saved}>
+      <button
+        type="button"
+        className={styles.saved}
+        onClick={() => preset({ filter: 'active', searchQuery: 'due:week' })}
+      >
         <CalendarIcon />
         {s.dueThisWeek}
         <span className={styles.count}>{weekCount}</span>
       </button>
-      <button type="button" className={styles.saved}>
+      <button
+        type="button"
+        className={styles.saved}
+        onClick={() => preset({ filter: 'no-deadline' })}
+      >
         <FlagIcon />
         {s.noDeadline}
         <span className={styles.count}>{noDeadlineCount}</span>
       </button>
       {savedViews.map((v) => (
-        <button key={v.id} type="button" className={styles.saved}>
-          <FlagIcon />
-          {v.name}
-        </button>
+        <div key={v.id} className={styles.savedRow}>
+          <button type="button" className={styles.saved} onClick={() => applySavedView(v)}>
+            <FlagIcon />
+            {v.name}
+          </button>
+          <button
+            type="button"
+            className={styles.savedDelete}
+            aria-label={`${s.deleteView}: ${v.name}`}
+            onClick={() => void deleteView(v.id)}
+          >
+            <XIcon />
+          </button>
+        </div>
       ))}
 
       <div className={styles.sideFoot}>
-        <button type="button" className={styles.footItem}>
+        <button type="button" className={styles.footItem} onClick={() => setPaletteOpen(true)}>
           <SlidersIcon />
           {s.settingsData}
+          <kbd className={styles.kbd}>⌘K</kbd>
         </button>
         <button type="button" className={styles.footItem} onClick={toggleTheme}>
           <MoonIcon />

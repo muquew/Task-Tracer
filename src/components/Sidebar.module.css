@@ -187,3 +187,39 @@
     display: none;
   }
 }
+.proj.active {
+  background: var(--nav-active-bg);
+  box-shadow: var(--nav-active-shadow);
+  font-weight: 560;
+}
+.savedRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.savedRow .saved {
+  flex: 1;
+  min-width: 0;
+}
+.savedDelete {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+  opacity: 0;
+}
+.savedRow:hover .savedDelete,
+.savedDelete:focus-visible {
+  opacity: 1;
+}
+.savedDelete svg {
+  width: 13px;
+  height: 13px;
+}
+.kbd {
+  margin-left: auto;
+}
