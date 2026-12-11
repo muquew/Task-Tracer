@@ -6,7 +6,7 @@ import { useTaskStore } from '../store/tasks';
 import { currentBackupFreshness, isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import {
   CalendarIcon,
-  CheckIcon,
+  LogoIcon,
   ClockIcon,
   FlagIcon,
   InboxIcon,
@@ -61,7 +61,7 @@ export function Sidebar() {
     <aside className={styles.sidebar}>
       <div className={styles.logo}>
         <div className={styles.mark}>
-          <CheckIcon />
+          <LogoIcon />
         </div>
         <div>
           <span className={styles.logoName}>Task Tracer</span>

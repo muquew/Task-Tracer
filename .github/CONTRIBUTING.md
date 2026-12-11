@@ -92,6 +92,8 @@ Every user-visible string lands in both `zh` and `en` tables (`src/i18n/ui.ts`) 
 
 Baseline v3: Apple direction, warm paper, ink/gray text, single pine-green accent (`--accent: #1f5c4d`, dark `#6fcea6`), glass, fine grain. Tokens in `src/styles/tokens.css`. `docs/assets/` screenshots are the reference; drift needs Jason's sign-off. Regenerate affected screenshots after visible changes (production build, en UI, synthetic data, 1440×900 / 390×844, WebP ~80, <100 KB, hero <500 KB).
 
+Logo: `public/fav/task-tracer.svg` is the single source. Edit it, run `npm run build:icons` (regenerates favicon ICO/PNGs, apple-touch, android + maskable icons, `docs/assets/social-preview.png`), mirror the mark in `LogoIcon` (`src/components/icons.tsx`), and commit the generated files with the SVG.
+
 No accounts, no server calls with user data, no analytics, no third-party requests.
 
 ## Security
