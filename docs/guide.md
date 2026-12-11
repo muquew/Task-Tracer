@@ -2,7 +2,7 @@
 
 ## Portable ZIP
 
-**Portable ZIP:** download [task-tracer-6.0.0.zip](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) ([SHA-256](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip.sha256)), extract it, and serve the folder over HTTP — opening `index.html` as a file does not work:
+**Portable ZIP:** download the portable ZIP (`task-tracer-<version>.zip`, with its SHA-256 sidecar) from [GitHub Releases](https://github.com/muquew/Task-Tracer/releases/latest), extract it, and serve the folder over HTTP — opening `index.html` as a file does not work:
 
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1   # then open http://127.0.0.1:8080/

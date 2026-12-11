@@ -8,7 +8,7 @@
  * from public/, so re-running after a previous generation is safe.
  *
  * Precache = app shell + hashed build assets + manifest + icons +
- * font. Excluded: downloads/ (portable ZIPs), screenshots/ (large,
+ * font. Excluded: screenshots/ (large,
  * runtime-cached on demand), sw.js itself, integrity.json.
  *
  * Usage: node scripts/build-sw.mjs [--dist <dir>]
@@ -35,7 +35,7 @@ if (!/^\d+\.\d+\.\d+$/.test(semver)) {
   process.exit(1);
 }
 
-const EXCLUDED_PREFIXES = ['downloads/', 'screenshots/'];
+const EXCLUDED_PREFIXES = ['screenshots/'];
 const EXCLUDED_FILES = new Set(['sw.js', 'integrity.json', 'vercel.json']);
 
 function walk(dir) {

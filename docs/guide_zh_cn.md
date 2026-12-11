@@ -2,7 +2,7 @@
 
 ## 便携 ZIP
 
-**便携 ZIP：** 下载 [task-tracer-6.0.0.zip](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip)（[SHA-256](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip.sha256)），解压后用 HTTP 服务该目录——直接以文件方式打开 `index.html` 不可用：
+**便携 ZIP：** 从 [GitHub Releases](https://github.com/muquew/Task-Tracer/releases/latest) 下载便携 ZIP（`task-tracer-<版本>.zip`，附 SHA-256 校验文件），解压后用 HTTP 服务该目录——直接以文件方式打开 `index.html` 不可用：
 
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1   # 然后打开 http://127.0.0.1:8080/

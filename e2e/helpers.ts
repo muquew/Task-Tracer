@@ -8,12 +8,11 @@ import { fileURLToPath } from 'node:url';
  * tracks user-visible behavior, not markup. UI language is zh-CN
  * (pinned via `locale` in playwright.config.ts).
  *
- * The import fixture is the 5.3.0 rich backup generated from the legacy
- * app during Phase 0 (byte-identical to `src/dev/rich-fixture.json` and
- * to the audit copy in task-tracer-audit/fixtures/).
+ * The import fixture is the synthetic 5.3.0 rich backup in
+ * `src/data/fixtures/` (single source of truth; no real user data).
  */
 export const FIXTURE_PATH = fileURLToPath(
-  new URL('./fixtures/task-backup-rich-5.3.0.json', import.meta.url),
+  new URL('../src/data/fixtures/task-backup-rich-5.3.0.json', import.meta.url),
 );
 
 export interface FixtureTask {

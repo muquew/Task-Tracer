@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * Build the portable ZIP: public/downloads/task-tracer-<version>.zip
+ * Build the portable ZIP: release/task-tracer-<version>.zip
  * plus its .sha256 sidecar (same format as the legacy releases).
  *
- * Payload = dist/ minus downloads/ (never nest release ZIPs), plus
+ * Payload = dist/, plus
  * LICENSE / README.md / README_zh_cn.md / THIRD_PARTY_NOTICES.md, a
  * standalone vercel.json (framework/build/install empty, output ".",
  * same security + cache headers as the hosted config), and an
  * integrity.json with per-file SHA-256 — mirroring the v5.3.0 story.
+ * The ZIP is a GitHub Release asset only; it is never committed.
  *
  * Deterministic: entries sorted, fixed 2025-01-01 timestamps, deflate
- * level 9, pure Node (node:zlib) — no new dependencies. Existing
- * downloads are never touched; only this version's own two files are
- * written. Run after `vite build && node scripts/build-sw.mjs`.
+ * level 9, pure Node (node:zlib) — no new dependencies. Run after
+ * `vite build && node scripts/build-sw.mjs`.
  *
  * Usage: node scripts/build-zip.mjs [--version 6.0.0]
  */
@@ -59,7 +59,6 @@ function walk(dir) {
 const payload = new Map();
 for (const full of walk(dist)) {
   const rel = relative(dist, full).split(sep).join('/');
-  if (rel.startsWith('downloads/')) continue;
   if (rel === 'integrity.json' || rel === 'vercel.json') continue; // regenerated below
   payload.set(rel, readFileSync(full));
 }
@@ -172,13 +171,13 @@ end.writeUInt32LE(centralSize, 12);
 end.writeUInt32LE(offset, 16);
 
 const zip = Buffer.concat([...localParts, ...centralParts, end]);
-const downloadsDir = join(root, 'public', 'downloads');
-mkdirSync(downloadsDir, { recursive: true });
+const releaseDir = join(root, 'release');
+mkdirSync(releaseDir, { recursive: true });
 const zipName = `task-tracer-${version}.zip`;
-writeFileSync(join(downloadsDir, zipName), zip);
+writeFileSync(join(releaseDir, zipName), zip);
 const digest = createHash('sha256').update(zip).digest('hex');
-writeFileSync(join(downloadsDir, `${zipName}.sha256`), `${digest}  ${zipName}\n`);
+writeFileSync(join(releaseDir, `${zipName}.sha256`), `${digest}  ${zipName}\n`);
 console.log(
-  `build-zip: public/downloads/${zipName} ${names.length} files, ` +
+  `build-zip: release/${zipName} ${names.length} files, ` +
     `${(zip.length / 1024).toFixed(1)} KiB, sha256=${digest}`,
 );

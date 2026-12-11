@@ -6,7 +6,7 @@
 
 **Plan today. Nothing leaves your device.**
 
-[Open the app](https://todo.muquew.com/) · [Portable ZIP](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) · [Changelog](CHANGELOG.md) · [简体中文](README_zh_cn.md)
+[Open the app](https://todo.muquew.com/) · [Portable ZIP](https://github.com/muquew/Task-Tracer/releases/latest) · [Changelog](CHANGELOG.md) · [简体中文](README_zh_cn.md)
 
 <img src="docs/assets/hero.webp" alt="Task Tracer — Today, light and dark" width="100%">
 

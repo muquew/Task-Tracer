@@ -373,8 +373,8 @@ export function createTransferActions({ get, set }: TransferHost) {
     seedDevFixture: queuedWrite(async () => {
       if (!import.meta.env.DEV) return;
       const [richFixture, viewsFixture] = await Promise.all([
-        fetch('/src/dev/rich-fixture.json').then((r) => r.json() as Promise<unknown>),
-        fetch('/src/dev/saved-views-fixture.json').then((r) => r.json() as Promise<unknown>),
+        fetch('/src/data/fixtures/task-backup-rich-5.3.0.json').then((r) => r.json() as Promise<unknown>),
+        fetch('/src/data/fixtures/saved-views-5.3.0.json').then((r) => r.json() as Promise<unknown>),
       ]);
       const repo = await ensureRepository();
       const parsed = parseTaskBackup(richFixture);

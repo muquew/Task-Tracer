@@ -6,7 +6,7 @@
 
 **计划今天，数据不出设备。**
 
-[打开应用](https://todo.muquew.com/) · [便携 ZIP](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) · [更新日志](CHANGELOG.md) · [English](README.md)
+[打开应用](https://todo.muquew.com/) · [便携 ZIP](https://github.com/muquew/Task-Tracer/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
 <img src="docs/assets/hero.webp" alt="Task Tracer — 今天，浅色与深色" width="100%">
 
