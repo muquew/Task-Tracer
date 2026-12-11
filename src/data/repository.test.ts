@@ -215,8 +215,12 @@ describe('renameProject (§3.4)', () => {
     ]);
     const receipt = await repo.renameProject('Work', 'Deep Work', 1);
     expect(receipt.taskRevision).toBe(2);
-    expect(receipt.beforeTasks.map((t) => t.id)).toEqual([1]);
-    expect(receipt.afterTasks[0]?.project).toBe('Deep Work');
+    // Receipt before/after are the FULL task set, not just affected tasks:
+    // consumers replace their in-memory set with afterTasks.
+    expect(receipt.beforeTasks.map((t) => t.id).sort()).toEqual([1, 2]);
+    expect(receipt.afterTasks.map((t) => t.id).sort()).toEqual([1, 2]);
+    expect(receipt.afterTasks.find((t) => t.id === 1)?.project).toBe('Deep Work');
+    expect(receipt.afterTasks.find((t) => t.id === 2)?.project).toBe('Home');
     expect(receipt.viewChanges).toHaveLength(1);
     const tasks = (await repo.readTaskSnapshot()).tasks;
     expect(tasks.find((t) => t.id === 1)?.project).toBe('Deep Work');

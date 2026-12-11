@@ -104,7 +104,9 @@ export interface WriteReceipt {
 export interface RenameProjectReceipt extends WriteReceipt {
   previous: string;
   next: string;
+  /** Full stored task set before the rename (not just affected tasks). */
   beforeTasks: Task[];
+  /** Full stored task set after the rename (not just affected tasks). */
   afterTasks: Task[];
   viewChanges: { before: SavedView; after: SavedView }[];
   /** Saved views after the rename (normalized), or null if none were stored. */
@@ -539,9 +541,14 @@ export class TaskRepository {
           }
           views = normalizeSavedViews(renamed, this.normalizeOptions);
         }
-        const afterTasks = affected.map((task) => ({ ...task, project: next }));
-        afterTasks.forEach((task) => tasks.put(task));
-        return { previous, next, beforeTasks: affected, afterTasks, viewChanges, views };
+        const affectedIds = new Set(affected.map((task) => task.id));
+        const afterTasks = beforeTasks.map((task) =>
+          affectedIds.has(task.id) ? { ...task, project: next } : task,
+        );
+        afterTasks
+          .filter((task) => affectedIds.has(task.id))
+          .forEach((task) => tasks.put(task));
+        return { previous, next, beforeTasks, afterTasks, viewChanges, views };
       },
     );
     return { taskRevision, ...result };

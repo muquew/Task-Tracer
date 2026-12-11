@@ -647,7 +647,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       set({ revision: observedRevision });
       undoEntry = { beforeTasks, beforeViews, afterRevision: observedRevision };
       set({
-        tasks: receipt.afterTasks,
+        // Receipt carries the full post-rename set; never narrow the
+        // in-memory set to just the renamed project's tasks.
+        tasks: normalizeLoadedTasks(receipt.afterTasks).tasks,
         savedViews: receipt.views ?? beforeViews,
         canUndo: true,
       });
