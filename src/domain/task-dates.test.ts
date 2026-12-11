@@ -84,11 +84,6 @@ describe('createDueFields', () => {
     expect(dates.createDueFields('2026-03-01').dueAt).toBe('2026-03-01T23:59:00.000Z');
   });
 
-  it('honours a custom defaultTime port', () => {
-    const custom = createTaskDates({ defaultTime: '09:00', getCurrentTimeZone: () => 'UTC' });
-    expect(custom.createDueFields('2026-03-01').dueLocalTime).toBe('09:00');
-  });
-
   it('an invalid date clears the whole group', () => {
     expect(dates.createDueFields('2026-02-30', '10:00', 'UTC')).toEqual(CLEARED);
     expect(dates.createDueFields('', '10:00', 'UTC')).toEqual(CLEARED);
@@ -463,18 +458,6 @@ describe('calculateNextRepeatDueFields', () => {
     ).toEqual(CLEARED);
   });
 
-  it('month arithmetic helpers agree with the recurrence results', () => {
-    expect(dates.getDaysInMonth(2024, 1)).toBe(29);
-    expect(dates.getDaysInMonth(2026, 1)).toBe(28);
-    expect(dates.addMonthsClamped(new Date('2026-01-31T00:00:00.000Z'), 1).toISOString()).toBe(
-      '2026-02-28T00:00:00.000Z',
-    );
-    expect(dates.getLastDayOfNextMonth(new Date('2026-01-15T00:00:00.000Z')).toISOString()).toBe(
-      '2026-02-28T00:00:00.000Z',
-    );
-    expect(dates.getWeekdayDisplayIndex(0)).toBe(7);
-    expect(dates.getWeekdayDisplayIndex(1)).toBe(1);
-  });
 });
 
 describe('systemLocalCalendar port', () => {

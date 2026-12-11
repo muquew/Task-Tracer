@@ -29,5 +29,13 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      // Logic layers only: views/components are covered by E2E journeys,
+      // not by unit-coverage theater.
+      include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
+      exclude: ['**/*.test.{ts,tsx}', 'src/data/types.ts', 'src/store/task-types.ts'],
+      reporter: ['text', 'json-summary'],
+    },
   },
 });

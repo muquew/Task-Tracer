@@ -31,7 +31,10 @@ export default tseslint.config(
     },
   },
   {
+    // Production code only: tests may cross layers to build fixtures
+    // (e.g. domain property tests minting canonical tasks via data/).
     files: ['src/domain/**/*.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
     rules: boundary([
       {
         group: ['react', 'react-dom', 'zustand', 'motion', 'motion/*', '@radix-ui/*'],
@@ -50,6 +53,7 @@ export default tseslint.config(
   },
   {
     files: ['src/data/**/*.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
     rules: boundary([
       {
         group: ['react', 'react-dom', 'zustand', 'motion', 'motion/*', '@radix-ui/*'],
@@ -63,6 +67,7 @@ export default tseslint.config(
   },
   {
     files: ['src/views/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
     rules: boundary([
       {
         group: [

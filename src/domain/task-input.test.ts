@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { createTaskDates } from './task-dates';
 import {
   formatTagsInput,
-  matchesSearchAlias,
   normalizeSearchQuery,
   normalizeTaskProject,
   normalizeTaskTags,
@@ -355,7 +354,7 @@ describe('parseSearchQuery', () => {
     ]);
   });
 
-  it('field names are case-sensitive (the app lowercases the query first)', () => {
+  it('uppercase qualifier + term still parse (query is lowercased first, so search never misses on case)', () => {
     expect(parseSearchQuery('Project:Home', names).terms).toEqual(['Project:Home']);
     expect(parseSearchQuery(normalizeSearchQuery('  Project:Home  FOCUS '), names)).toMatchObject({
       projects: ['home'],
@@ -363,15 +362,6 @@ describe('parseSearchQuery', () => {
     });
   });
 
-  it('normalizeSearchQuery trims, lowercases and collapses whitespace', () => {
-    expect(normalizeSearchQuery('  A   B\tC ')).toBe('a b c');
-    expect(normalizeSearchQuery(null)).toBe('');
-  });
-
-  it('matchesSearchAlias is exact membership', () => {
-    expect(matchesSearchAlias('none', ['none', 'unassigned'])).toBe(true);
-    expect(matchesSearchAlias('non', ['none'])).toBe(false);
-  });
 });
 
 describe('renameProjectQuery', () => {

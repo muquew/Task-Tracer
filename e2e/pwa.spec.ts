@@ -85,6 +85,12 @@ test.describe('pwa update prompt', () => {
       // (wrongly) appear.
       await page.goto(`${fixture.origin}/`);
       await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+      // A task created under the old shell must survive the update.
+      const captureBox = page.getByPlaceholder(/添加任务/);
+      await captureBox.click();
+      await captureBox.fill('更新前任务E2E');
+      await captureBox.press('Enter');
+      await expect(page.getByRole('article', { name: '更新前任务E2E' })).toBeVisible();
       await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, {
         timeout: 15_000,
       });
@@ -106,6 +112,13 @@ test.describe('pwa update prompt', () => {
       });
       await expect(prompt).toBeVisible({ timeout: 20_000 });
       await expect(prompt).toContainText('新版本可用');
+
+      // Apply the update: page reloads under the new worker, data intact.
+      await prompt.getByRole('button', { name: '更新', exact: true }).click();
+      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled({ timeout: 20_000 });
+      await expect(page.getByRole('article', { name: '更新前任务E2E' })).toBeVisible({
+        timeout: 20_000,
+      });
     } finally {
       await fixture.close();
     }
