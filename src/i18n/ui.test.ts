@@ -54,6 +54,31 @@ describe('ui strings', () => {
     expect(formatDayLabel('zh-CN', '2026-12-11')).toContain('12月11日');
   });
 
+  it('today capture copy teaches today, not a future date (core alignment)', () => {
+    const zh = stringsFor('zh-CN');
+    const en = stringsFor('en');
+    expect(zh.capturePlaceholderToday).toContain('今天');
+    expect(zh.capturePlaceholderToday).not.toContain('明天');
+    expect(en.capturePlaceholderToday.toLowerCase()).toContain('today');
+    expect(en.capturePlaceholderToday.toLowerCase()).not.toContain('tomorrow');
+    for (const example of zh.captureExamples) {
+      expect(example).not.toMatch(/明天|周五/);
+    }
+    for (const example of en.captureExamples) {
+      expect(example.toLowerCase()).not.toMatch(/tomorrow|friday/);
+    }
+    // Warehouse capture keeps the future-date example: the rest waits there.
+    expect(zh.capturePlaceholder).toContain('明天');
+    expect(en.capturePlaceholder.toLowerCase()).toContain('tomorrow');
+  });
+
+  it('help states the desk/warehouse model in both languages', () => {
+    expect(stringsFor('zh-CN').helpModelToday).toContain('今天');
+    expect(stringsFor('zh-CN').helpModelLibrary).toContain('任务库');
+    expect(stringsFor('en').helpModelToday).toContain('Today');
+    expect(stringsFor('en').helpModelLibrary.toLowerCase()).toContain('library');
+  });
+
   it('zh and en expose identical keys', () => {
     expect(Object.keys(stringsFor('en')).sort()).toEqual(
       Object.keys(stringsFor('zh-CN')).sort(),

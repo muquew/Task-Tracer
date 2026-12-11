@@ -15,7 +15,7 @@ test.describe('backup import/export (5.3.0 fixture)', () => {
     await importFixture(page);
 
     await goLibrary(page);
-    // Active tasks from the fixture (default filter is 进行中/active).
+    // Open tasks from the fixture (default filter is 未完成/open).
     await expect(taskRow(page, '组会汇报 CDTA 进度')).toBeVisible();
     await expect(taskRow(page, '买树莓派配件')).toBeVisible();
     await expect(taskRow(page, '每周健身三次')).toBeVisible();

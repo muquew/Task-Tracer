@@ -239,7 +239,7 @@ export function LibraryView() {
       <div className={styles.eyebrow}>{s.library}</div>
       <h1 className={styles.title}>{s.allTasks}</h1>
       <p className={styles.brief}>
-        <b>{formatTaskCount(language, counts.active)}</b> {s.inProgress}
+        <b>{formatTaskCount(language, counts.active)}</b> {s.filterActive}
         {overdueCount > 0 && (
           <>
             {' · '}

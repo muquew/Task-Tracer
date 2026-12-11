@@ -17,9 +17,11 @@ import { Rail, CompletionRing } from '../components/Rail';
 import { CheckIcon, SunIcon } from '../components/icons';
 import styles from './TodayView.module.css';
 
-function bucket(t: Task): 'morning' | 'afternoon' | 'evening' {
-  const time = t.dueLocalTime;
-  if (!time) return 'morning';
+function bucket(t: Task, todayKey: string): 'morning' | 'afternoon' | 'evening' | 'anytime' {
+  // Planned for today is not the same as scheduled this morning:
+  // only tasks actually due today at a time get a day-part section.
+  const time = t.dueLocalDate === todayKey ? t.dueLocalTime : null;
+  if (!time) return 'anytime';
   const hour = Number(time.slice(0, 2));
   if (hour < 12) return 'morning';
   if (hour < 18) return 'afternoon';
@@ -62,9 +64,10 @@ export function TodayView() {
   const allDone = planned.length > 0 && activePlanned.length === 0;
 
   const sections = [
-    { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t) === 'morning') },
-    { key: 'afternoon', label: s.afternoon, items: planned.filter((t) => bucket(t) === 'afternoon') },
-    { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t) === 'evening') },
+    { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t, todayKey) === 'morning') },
+    { key: 'afternoon', label: s.afternoon, items: planned.filter((t) => bucket(t, todayKey) === 'afternoon') },
+    { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t, todayKey) === 'evening') },
+    { key: 'anytime', label: s.anytime, items: planned.filter((t) => bucket(t, todayKey) === 'anytime') },
   ].filter((sec) => sec.items.length > 0);
 
   // Locale field order/punctuation from Intl (en "Friday, December

@@ -178,7 +178,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
           autoFocus={autoFocus}
           disabled={status !== 'ready' && !value}
           readOnly={status !== 'ready' && Boolean(value)}
-          placeholder={s.capturePlaceholder}
+          placeholder={focusToday ? s.capturePlaceholderToday : s.capturePlaceholder}
           aria-label={s.quickCapture}
           onChange={(e) => setValue(e.target.value.slice(0, 300))}
           onCompositionStart={() => {

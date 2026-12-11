@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
-import { isActive, projectColor, summarizeProjects } from '../store/selectors';
+import { isActive, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import {
@@ -99,7 +99,7 @@ export function Palette() {
         icon: <PlusIcon />,
         run: () => {
           close();
-          openEditor('new', q ? { name: query.trim() } : null);
+          openEditor('new', { focusDate: localDateKey(new Date()), ...(q ? { name: query.trim() } : {}) });
         },
       },
       {

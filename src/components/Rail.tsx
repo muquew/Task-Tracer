@@ -117,7 +117,7 @@ export function Rail() {
           <div className={styles.briefStats}>
             {s.inProgress} <b>{formatTaskCount(language, activePlanned.length)}</b>
             <br />
-            {s.overdue} <span className={styles.over}>{formatTaskCount(language, overdue.length)}</span>
+            {s.needsAttention} <span className={styles.over}>{formatTaskCount(language, overdue.length)}</span>
             <br />
             {s.weekCompleted} <b>{formatTaskCount(language, weekDone)}</b>
           </div>

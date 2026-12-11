@@ -44,6 +44,16 @@ export function ScheduleFields({
 
   return (
     <>
+    {/* Planned-for day first: the desk decision precedes due metadata. */}
+    <div className={`${styles.field} ${styles.focusField}`}>
+      <span>{s.focusDate}</span>
+      <DateField
+        label={s.focusDate}
+        value={draft.focusDate}
+        clearable
+        onChange={(focusDate) => set({ focusDate })}
+      />
+    </div>
     <div className={styles.toggleRow}>
       <span>{s.dueDate}</span>
       <button
@@ -192,15 +202,6 @@ export function ScheduleFields({
       </>
     )}
 
-    <div className={`${styles.field} ${styles.focusField}`}>
-      <span>{s.focusDate}</span>
-      <DateField
-        label={s.focusDate}
-        value={draft.focusDate}
-        clearable
-        onChange={(focusDate) => set({ focusDate })}
-      />
-    </div>
     </>
   );
 }

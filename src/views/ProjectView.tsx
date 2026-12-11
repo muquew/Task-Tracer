@@ -68,6 +68,10 @@ export function ProjectView({ name }: { name: string }) {
           <span>
             {s.projectCompleted} <b>{formatTaskCount(language, completed.length)}</b>
           </span>
+          <span>
+            {s.plannedToday}{' '}
+            <b>{formatTaskCount(language, active.filter((t) => t.focusDate === todayKey).length)}</b>
+          </span>
           {overdue.length > 0 && (
             <span className={styles.over}>
               {s.projectOverdue} <b>{formatTaskCount(language, overdue.length)}</b>

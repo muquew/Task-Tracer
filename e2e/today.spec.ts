@@ -20,9 +20,9 @@ test.describe('today planning', () => {
     await goToday(page);
     await expect(main(page).getByRole('article', { name: '未计划任务E2E' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /挑选任务/ }).click();
+    await page.getByRole('button', { name: /为今天挑选/ }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: '挑选任务' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '为今天挑选' })).toBeVisible();
     const candidate = dialog.getByRole('article', { name: '未计划任务E2E', exact: true });
     await candidate.getByRole('button', { name: '加入今日计划' }).click();
     await expect(toast(page, /已加入今日计划/)).toBeVisible();

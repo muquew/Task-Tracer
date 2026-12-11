@@ -10,6 +10,14 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
   } = ctx;
   return (
   <>
+    <h2 className={styles.sectionTitle}>{s.helpModel}</h2>
+    <div className={styles.group}>
+      {[s.helpModelToday, s.helpModelLibrary, s.helpModelPlan].map((line) => (
+        <div key={line} className={styles.row}>
+          <span>{line}</span>
+        </div>
+      ))}
+    </div>
     <div className={styles.group}>
       {[
         ['Ctrl/⌘ K', s.shortcutCapture],
