@@ -113,6 +113,44 @@ test.describe('pwa update prompt', () => {
       await expect(prompt).toBeVisible({ timeout: 20_000 });
       await expect(prompt).toContainText('新版本可用');
 
+      // Notification stack: install prompt + a toast coexist with the
+      // update prompt without overlapping (regression: all three used
+      // to share bottom-center fixed positioning and cover each other).
+      await page.evaluate(() => {
+        const event = new Event('beforeinstallprompt') as Event & {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: string }>;
+        };
+        event.prompt = () => Promise.resolve();
+        event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+        window.dispatchEvent(event);
+      });
+      const install = page.locator('[data-pwa-install-prompt]');
+      await expect(install).toBeVisible();
+      await page
+        .getByRole('checkbox', { name: '标记为已完成: 更新前任务E2E' })
+        .click();
+      const toast = page.locator('[data-notification-stack] [role="status"]').first();
+      await expect(toast).toBeVisible();
+      const boxes = await page.evaluate(() => {
+        const stack = document.querySelector('[data-notification-stack]');
+        if (!stack) return [];
+        return [...stack.children].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        });
+      });
+      expect(boxes.length).toBeGreaterThanOrEqual(3);
+      for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          const overlap =
+            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          expect(overlap).toBe(false);
+        }
+      }
+
       // Apply the update: page reloads under the new worker, data intact.
       await prompt.getByRole('button', { name: '更新', exact: true }).click();
       await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled({ timeout: 20_000 });

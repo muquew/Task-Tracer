@@ -1,12 +1,12 @@
 # Third-party notices
 
-Task Tracer's own source and distribution remain subject to [LICENSE](LICENSE).
+Task Tracer's own source and distribution remain subject to [LICENSE](../LICENSE).
 The following notices apply to bundled third-party assets.
 
 ## Task Tracer brand mark
 
 The route, checkpoints and check mark in `public/fav/task-tracer.svg` are original
-Task Tracer artwork covered by [LICENSE](LICENSE). The header, favicon and
+Task Tracer artwork covered by [LICENSE](../LICENSE). The header, favicon and
 installation icons use this artwork. It uses geometric paths and circles,
 with no font or third-party icon artwork; the maskable and Apple touch icons
 use an opaque background.
@@ -22,7 +22,7 @@ Chinese text uses the device's system fonts.
 - Source: <https://github.com/vercel/geist-font/blob/ef2597cfc42f4797676df105517ccc0a1cfa6569/fonts/Geist/webfonts/Geist%5Bwght%5D.woff2>
 - Font SHA-256: `2ffebe993e969069a9789d15164b7715d42491b5835516c5e3b935d5f81b05f1`
 - Copyright 2026 The Geist Project Authors; Copyright (c) 2023 Vercel, in collaboration with basement.studio.
-- License: SIL Open Font License 1.1. Both official notices are bundled unchanged as [Geist-OFL.txt](public/fonts/Geist-OFL.txt) and [Geist-LICENSE.txt](public/fonts/Geist-LICENSE.txt).
+- License: SIL Open Font License 1.1. Both official notices are bundled unchanged as [Geist-OFL.txt](../public/fonts/Geist-OFL.txt) and [Geist-LICENSE.txt](../public/fonts/Geist-LICENSE.txt).
 
 ## Tabler Icons
 
