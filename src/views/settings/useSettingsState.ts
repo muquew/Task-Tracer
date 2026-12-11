@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecoveryCheckpoint } from '../../data/repository';
 import { useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore } from '../../store/tasks';
+import { SAVED_VIEWS_MAX_BYTES, TASK_BACKUP_MAX_BYTES } from '../../store/task-transfer';
 import { currentBackupFreshness } from '../../store/selectors';
 import { useThemeStore } from '../../store/theme';
 import { showToast } from '../../store/toast';
@@ -144,6 +145,7 @@ export function useSettingsState(tab: SettingsTab) {
     const token = ++readToken.current;
     setReadingFile(file.name);
     try {
+      if (file.size > TASK_BACKUP_MAX_BYTES) throw new Error('backup too large');
       const text = await file.text();
       if (token !== readToken.current) return;
       const preview = store.getState().prepareImport(file.name, text);
@@ -169,6 +171,7 @@ export function useSettingsState(tab: SettingsTab) {
     const token = ++readToken.current;
     setReadingFile(file.name);
     try {
+      if (file.size > SAVED_VIEWS_MAX_BYTES) throw new Error('saved views too large');
       const text = await file.text();
       if (token !== readToken.current) return;
       const prepared = store.getState().prepareSavedViewsImport(text);

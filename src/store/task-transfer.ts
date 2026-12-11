@@ -10,11 +10,14 @@ import {
   parseSavedViewsBackupJson,
   parseTaskBackup,
   parseTaskBackupJson,
+  SAVED_VIEWS_MAX_BYTES,
+  TASK_BACKUP_MAX_BYTES,
   savedViewsBackupFilename,
   taskBackupFilename,
   tasksCsvFilename,
   type ImportConflictAction,
 } from '../data/backup';
+export { SAVED_VIEWS_MAX_BYTES, TASK_BACKUP_MAX_BYTES };
 import { planSavedViewsMerge } from '../data/saved-views';
 import { buildDiagnostics } from '../domain/settings';
 import { useLanguageStore } from '../i18n/ui';

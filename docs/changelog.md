@@ -21,7 +21,7 @@ The app was rewritten from scratch: React 19 + Vite + TypeScript, Zustand, Motio
 
 - New visual design: Apple direction, warm paper background, ink/gray text, single pine-green accent, glass materials; light/dark/system themes.
 - Command palette (`Ctrl/Cmd+P`, `Cmd+K`) for views, projects, saved views, and actions; `Ctrl+K` focuses library search, `Ctrl+I` capture details, `Ctrl+M` settings, `j`/`k` row navigation.
-- Quick capture with parsed chips and a details handoff into the editor; URL capture (`?capture=1`, `?add=`, `?add=&save=1`) and PWA share target.
+- Quick capture with parsed chips and a details handoff into the editor; URL capture (`?capture=1`, `?add=`) and PWA share target.
 - Reminder engine: offset/repeat/snooze, in-app toast, system notification, chime and vibration toggles. Delivery while the app is fully closed is not guaranteed (browser limit for local-only apps).
 - Semantics changed from 5.x: monthly repeats keep their anchor day across short months (Jan 31 → Feb 28 → Mar 31, previously drifted to Mar 28); reminder repeats are capped at 10 and never fire past 24 hours after the due time (previously repeated forever). Snoozing resets the repeat budget. Two optional task fields carry this (`repeatAnchorDay`, `reminderRepeatCount`); absent when unset, ignored by 5.3.0.
 - Settings as a dedicated view (Appearance / Data / Experience / Cleanup / Help): backup freshness indicator, import preview with merge conflicts, recovery-point browser, storage usage, diagnostics export, typed-confirmation data clearing.
