@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ImportConflictAction } from '../../data/backup';
 import type { SavedView } from '../../data/types';
-import { useStrings } from '../../i18n/ui';
+import { formatNumber, formatTasksCount, useLanguageStore, useStrings } from '../../i18n/ui';
 import { useTaskStore, type ImportPreview } from '../../store/tasks';
 import { XIcon } from '../../components/icons';
 import { isPickerOpen, SelectField } from '../../components/Pickers';
@@ -79,6 +79,7 @@ export function SettingsDialogs({
   refreshRecovery,
 }: Props) {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   return (
     <>
       <Dialog.Root
@@ -109,11 +110,11 @@ export function SettingsDialogs({
                   <dl className={styles.stats}>
                     <div>
                       <dt>{s.importCount}</dt>
-                      <dd>{importState.preview.parsed.tasks.length}</dd>
+                      <dd>{formatNumber(language, importState.preview.parsed.tasks.length)}</dd>
                     </div>
                     <div>
                       <dt>{s.conflictCount}</dt>
-                      <dd>{importState.preview.conflictIndexes.length}</dd>
+                      <dd>{formatNumber(language, importState.preview.conflictIndexes.length)}</dd>
                     </div>
                     <div>
                       <dt>{s.sourceVersion}</dt>
@@ -121,7 +122,7 @@ export function SettingsDialogs({
                     </div>
                     <div>
                       <dt>{s.duplicateIds}</dt>
-                      <dd>{importState.preview.duplicateIds.length}</dd>
+                      <dd>{formatNumber(language, importState.preview.duplicateIds.length)}</dd>
                     </div>
                   </dl>
                   <p
@@ -185,9 +186,10 @@ export function SettingsDialogs({
                   </div>
                   {importState.mode === 'merge' && mergeCounts && (
                     <p className={styles.muted} role="status">
-                      +{mergeCounts.added} · {s.conflictSkip} {mergeCounts.skipped} ·{' '}
-                      {s.conflictReplace} {mergeCounts.replaced} · {mergeCounts.after}{' '}
-                      {s.tasksCount}
+                      +{formatNumber(language, mergeCounts.added)} · {s.conflictSkip}{' '}
+                      {formatNumber(language, mergeCounts.skipped)} · {s.conflictReplace}{' '}
+                      {formatNumber(language, mergeCounts.replaced)} ·{' '}
+                      {formatTasksCount(language, mergeCounts.after)}
                     </p>
                   )}
                   {importState.mode === 'merge' &&
@@ -264,8 +266,8 @@ export function SettingsDialogs({
                           !importState.snapshotDownloaded
                         ? s.downloadSnapshot
                         : importState.mode === 'replace'
-                          ? `${s.continueReplace} ${importState.preview.parsed.tasks.length}`
-                          : `${s.importTasks} ${mergeCounts?.added ?? 0}`}
+                          ? `${s.continueReplace} ${formatNumber(language, importState.preview.parsed.tasks.length)}`
+                          : `${s.importTasks} ${formatNumber(language, mergeCounts?.added ?? 0)}`}
                   </button>
                 </div>
               </>
@@ -295,19 +297,19 @@ export function SettingsDialogs({
                   <dl className={styles.stats}>
                     <div>
                       <dt>{s.viewsIncoming}</dt>
-                      <dd>{viewsImport.incoming.length}</dd>
+                      <dd>{formatNumber(language, viewsImport.incoming.length)}</dd>
                     </div>
                     <div>
                       <dt>{s.viewsAdded}</dt>
-                      <dd>{viewsImport.plan.added}</dd>
+                      <dd>{formatNumber(language, viewsImport.plan.added)}</dd>
                     </div>
                     <div>
                       <dt>{s.viewsDuplicate}</dt>
-                      <dd>{viewsImport.plan.duplicate}</dd>
+                      <dd>{formatNumber(language, viewsImport.plan.duplicate)}</dd>
                     </div>
                     <div>
                       <dt>{s.viewsCapacity}</dt>
-                      <dd>{viewsImport.plan.capacity}</dd>
+                      <dd>{formatNumber(language, viewsImport.plan.capacity)}</dd>
                     </div>
                   </dl>
                   <ul className={styles.previewList}>
@@ -348,7 +350,7 @@ export function SettingsDialogs({
                         })
                     }
                   >
-                    {s.importViews} {viewsImport.plan.added}
+                    {s.importViews} {formatNumber(language, viewsImport.plan.added)}
                   </button>
                 </div>
               </>

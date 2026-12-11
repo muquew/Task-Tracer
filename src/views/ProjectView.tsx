@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
 import { CompletionRing } from '../components/Rail';
@@ -14,6 +14,7 @@ import styles from './ProjectView.module.css';
 
 export function ProjectView({ name }: { name: string }) {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const renameProject = useTaskStore((st) => st.renameProject);
   const navigate = useUiStore((st) => st.navigate);
@@ -35,7 +36,7 @@ export function ProjectView({ name }: { name: string }) {
   const rowWhen = (dueLocalDate: string | null, dueLocalTime: string | null) => {
     if (!dueLocalDate) return undefined;
     if (dueLocalDate === todayKey) return `${s.todayWord} ${dueLocalTime ?? ''}`.trim();
-    return dueLocalDate.slice(5).replace('-', '/');
+    return formatShortDate(language, dueLocalDate);
   };
 
   return (
@@ -62,14 +63,14 @@ export function ProjectView({ name }: { name: string }) {
         <CompletionRing done={completed.length} total={mine.length} size={64} />
         <div className={styles.statNums}>
           <span>
-            {s.projectActive} <b>{active.length} {s.tasksUnit}</b>
+            {s.projectActive} <b>{formatTaskCount(language, active.length)}</b>
           </span>
           <span>
-            {s.projectCompleted} <b>{completed.length} {s.tasksUnit}</b>
+            {s.projectCompleted} <b>{formatTaskCount(language, completed.length)}</b>
           </span>
           {overdue.length > 0 && (
             <span className={styles.over}>
-              {s.projectOverdue} <b>{overdue.length} {s.tasksUnit}</b>
+              {s.projectOverdue} <b>{formatTaskCount(language, overdue.length)}</b>
             </span>
           )}
         </div>
@@ -101,7 +102,7 @@ export function ProjectView({ name }: { name: string }) {
             <div className={styles.secHead}>
               <h2>{s.projectCompleted}</h2>
               <span>
-                {completed.length} {s.tasksUnit}
+                {formatTaskCount(language, completed.length)}
               </span>
             </div>
             {completed.map((t) => (
@@ -114,7 +115,7 @@ export function ProjectView({ name }: { name: string }) {
             <div className={styles.secHead}>
               <h2>{s.filterArchived}</h2>
               <span>
-                {archived.length} {s.tasksUnit}
+                {formatTaskCount(language, archived.length)}
               </span>
             </div>
             {archived.map((t) => (

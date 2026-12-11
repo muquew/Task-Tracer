@@ -306,6 +306,10 @@
 .dragWrap:hover .grip {
   opacity: 1;
 }
+/* Keyboard reorder (Arrow Up/Down on the grip) must be visible. */
+.grip:focus-visible {
+  opacity: 1;
+}
 .grip svg {
   width: 15px;
   height: 15px;

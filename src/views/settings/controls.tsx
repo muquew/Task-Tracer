@@ -1,13 +1,19 @@
+import { formatNumber, type Language } from '../../i18n/ui';
 import styles from '../SettingsView.module.css';
 
 /** Small shared controls for the settings tabs. */
 
-export function formatBytes(bytes: number | null): string {
+export function formatBytes(bytes: number | null, language: Language): string {
   if (bytes === null) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  const scaled = (value: number) =>
+    formatNumber(language, value, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+  if (bytes < 1024) return `${formatNumber(language, bytes)} B`;
+  if (bytes < 1024 * 1024) return `${scaled(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${scaled(bytes / 1024 / 1024)} MB`;
+  return `${scaled(bytes / 1024 / 1024 / 1024)} GB`;
 }
 
 export function Switch({

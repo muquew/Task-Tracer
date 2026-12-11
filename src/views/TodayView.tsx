@@ -1,5 +1,12 @@
 import { LayoutGroup } from 'motion/react';
-import { useStrings, useLanguageStore } from '../i18n/ui';
+import {
+  formatNumber,
+  formatShortDate,
+  formatTaskCount,
+  formatThingsToday,
+  useLanguageStore,
+  useStrings,
+} from '../i18n/ui';
 import { useTaskStore } from '../store/tasks';
 import { isActive, isOverdue, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
@@ -60,18 +67,31 @@ export function TodayView() {
     { key: 'evening', label: s.evening, items: planned.filter((t) => bucket(t) === 'evening') },
   ].filter((sec) => sec.items.length > 0);
 
+  // Locale field order/punctuation from Intl (en "Friday, December
+  // 11", zh "12月11日星期五"); the day number keeps its big style.
   const dateTitle = (
     <>
-      {now.toLocaleDateString(language, { month: 'long' })}{' '}
-      <span className={styles.dnum}>{now.getDate()}</span>
-      {language === 'zh-CN' ? ' 日，' : ', '}
-      {s.weekday[now.getDay()]}
+      {new Intl.DateTimeFormat(language, {
+        month: 'long',
+        day: 'numeric',
+        weekday: 'long',
+      })
+        .formatToParts(now)
+        .map((part, i) =>
+          part.type === 'day' ? (
+            <span key={i} className={styles.dnum}>
+              {part.value}
+            </span>
+          ) : (
+            <span key={i}>{part.value}</span>
+          ),
+        )}
     </>
   );
 
   const rowWhen = (t: Task) => {
     if (t.dueLocalDate === todayKey) return t.dueLocalTime ?? undefined;
-    if (t.dueLocalDate) return t.dueLocalDate.slice(5).replace('-', '/');
+    if (t.dueLocalDate) return formatShortDate(language, t.dueLocalDate);
     return undefined;
   };
 
@@ -83,13 +103,13 @@ export function TodayView() {
         <p className={styles.brief}>
           {s.todayPrefix && <>{s.todayPrefix} </>}
           <b>
-            {activePlanned.length} {s.thingsToday}
+            {formatThingsToday(language, activePlanned.length)}
           </b>
           {overduePlanned.length > 0 && (
             <>
               {language === 'zh-CN' ? '，' : ', '}
               <span className={styles.briefOver}>
-                {overduePlanned.length} {s.overdueSuffix}
+                {formatNumber(language, overduePlanned.length)} {s.overdueSuffix}
               </span>
             </>
           )}
@@ -103,11 +123,11 @@ export function TodayView() {
         <div className={styles.planBar}>
           <button type="button" className={styles.chooseBtn} onClick={() => setChooseOpen(true)}>
             {s.chooseTasks}
-            {carryoverCount > 0 && <span className={styles.carryBadge}>{carryoverCount}</span>}
+            {carryoverCount > 0 && <span className={styles.carryBadge}>{formatNumber(language, carryoverCount)}</span>}
           </button>
           {carryoverCount > 0 && (
             <span className={styles.carryHint}>
-              {s.previouslyPlanned} {carryoverCount} {s.tasksUnit}
+              {s.previouslyPlanned} {formatTaskCount(language, carryoverCount)}
             </span>
           )}
         </div>
@@ -120,9 +140,9 @@ export function TodayView() {
           />
           <div>
             <b>
-              {s.completed} {planned.filter((t) => t.completed).length}
-              {s.tasksUnit} · {s.inProgress} {activePlanned.length}
-              {s.tasksUnit}
+              {s.completed}{' '}
+              {formatTaskCount(language, planned.filter((t) => t.completed).length)} ·{' '}
+              {s.inProgress} {formatTaskCount(language, activePlanned.length)}
             </b>
           </div>
         </div>
@@ -184,7 +204,7 @@ export function TodayView() {
               <div className={styles.secHead}>
                 <h2>{sec.label}</h2>
                 <span>
-                  {sec.items.length} {s.tasksUnit}
+                  {formatTaskCount(language, sec.items.length)}
                 </span>
               </div>
               {sec.items.map((t) => (
@@ -205,7 +225,7 @@ export function TodayView() {
             <div className={styles.secHead}>
               <h2>{s.tomorrowPreview}</h2>
               <span>
-                {tomorrowTasks.length} {s.tasksUnit}
+                {formatTaskCount(language, tomorrowTasks.length)}
               </span>
             </div>
             {tomorrowTasks.map((t) => (

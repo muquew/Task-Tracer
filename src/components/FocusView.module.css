@@ -136,3 +136,8 @@
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
 }
+/* The dialog container takes initial focus (focus trap); its
+   full-screen outline would be noise, actions keep theirs. */
+.root:focus {
+  outline: none;
+}

@@ -45,15 +45,20 @@
   --paper: #f8f5ee;
   --accent-soft: rgba(31, 92, 77, 0.1);
 
-  /* project palette (muted; assigned deterministically by name) */
-  --proj-0: #c0563b;
+  /* Project palette (muted; assigned deterministically by name).
+     Every value clears WCAG AA 4.5:1 as text against the darkest
+     light surface it can sit on (#f2eee5, the --bg gradient's last
+     stop; --card/--paper are lighter) — see tokens.test.ts. The
+     dark theme below re-tunes the same hues lighter for its
+     surfaces, since one set cannot pass on both. */
+  --proj-0: #ad4d35;
   --proj-1: #4a6b8a;
-  --proj-2: #a8741a;
-  --proj-3: #5f8a66;
+  --proj-2: #8d6116;
+  --proj-3: #4f7355;
   --proj-4: #7a5c7e;
   --proj-5: #8a5a44;
-  --proj-6: #4f7d7a;
-  --proj-7: #96606e;
+  --proj-6: #48726f;
+  --proj-7: #8e5b68;
 
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Geist', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
@@ -101,4 +106,15 @@
   --card: #24221f;
   --paper: #161513;
   --accent-soft: rgba(111, 206, 166, 0.14);
+  /* Same project hues, lightened to clear 4.5:1 as text against the
+     lightest dark surface (#2e2d29, --glass2 solid; --card is
+     darker). Verified by tokens.test.ts. */
+  --proj-0: #d0826e;
+  --proj-1: #8299ae;
+  --proj-2: #b98e46;
+  --proj-3: #7a9e80;
+  --proj-4: #a38fa6;
+  --proj-5: #af8f80;
+  --proj-6: #799c9a;
+  --proj-7: #b28b95;
 }

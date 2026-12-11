@@ -67,6 +67,11 @@
 .done .check svg {
   opacity: 1;
 }
+/* Dark project colors are lightened for 4.5:1 on dark surfaces
+   (tokens.css), so the white check would wash out on them. */
+:root[data-theme='dark'] .done .check {
+  color: #171512;
+}
 .body {
   flex: 1;
   min-width: 0;

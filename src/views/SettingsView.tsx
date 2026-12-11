@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecoveryCheckpoint } from '../data/repository';
-import { useLanguageStore, useStrings, type Language } from '../i18n/ui';
+import {
+  formatNumber,
+  formatTasksCount,
+  useLanguageStore,
+  useStrings,
+  type Language,
+} from '../i18n/ui';
 import { useTaskStore } from '../store/tasks';
 import { currentBackupFreshness } from '../store/selectors';
 import { useThemeStore, type ThemePreference } from '../store/theme';
@@ -500,8 +506,8 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
               <div className={styles.row}>
                 <span>{s.storageUsage}</span>
                 <span className={styles.value}>
-                  {formatBytes(storageInfo.usage)}
-                  {storageInfo.quota !== null && ` / ${formatBytes(storageInfo.quota)}`}
+                  {formatBytes(storageInfo.usage, language)}
+                  {storageInfo.quota !== null && ` / ${formatBytes(storageInfo.quota, language)}`}
                 </span>
               </div>
               <div className={styles.row}>
@@ -550,7 +556,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                     <span>
                       {new Date(point.createdAt).toLocaleString(language)}
                       <small>
-                        {point.tasks.length} {s.tasksCount}
+                        {formatTasksCount(language, point.tasks.length)}
                       </small>
                     </span>
                   </label>
@@ -567,7 +573,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                 <div className={styles.recoveryDetail}>
                   <details>
                     <summary>
-                      {selectedRecovery.tasks.length} {s.tasksCount}
+                      {formatTasksCount(language, selectedRecovery.tasks.length)}
                     </summary>
                     <ul className={styles.previewList}>
                       {selectedRecovery.tasks.slice(0, previewRows).map((task) => (
@@ -666,7 +672,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
             <h2 className={styles.sectionTitle}>
               {s.manageSavedViews}
               <span>
-                {savedViews.length}/12 {s.viewCount}
+                {formatNumber(language, savedViews.length)}/{formatNumber(language, 12)} {s.viewCount}
               </span>
             </h2>
             <div className={styles.group}>
@@ -770,7 +776,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
             <div className={styles.row}>
               <span id="cleanup-status">
                 {completedCount > 0
-                  ? `${completedCount} ${s.tasksCount}`
+                  ? formatTasksCount(language, completedCount)
                   : s.nothingToClean}
               </span>
             </div>

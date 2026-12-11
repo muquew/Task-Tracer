@@ -1,10 +1,11 @@
-import { useStrings } from '../i18n/ui';
+import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import { useTaskStore } from '../store/tasks';
 import { isActive, isOverdue, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import styles from './Rail.module.css';
 
 export function CompletionRing({ done, total, size = 76 }: { done: number; total: number; size?: number }) {
+  const language = useLanguageStore((st) => st.language);
   const r = (size - 12) / 2;
   const c = 2 * Math.PI * r;
   const frac = total === 0 ? 0 : done / total;
@@ -33,7 +34,7 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
       <div className={styles.ringVal}>
         <div>
           <b>
-            {done}/{total}
+            {formatNumber(language, done)}/{formatNumber(language, total)}
           </b>
         </div>
       </div>
@@ -43,6 +44,7 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
 
 export function Rail() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const snooze = useTaskStore((st) => st.snooze);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
@@ -85,7 +87,7 @@ export function Rail() {
           <div className={styles.nextTime}>
             {next.dueLocalDate === todayKey
               ? (next.dueLocalTime ?? '')
-              : `${(next.dueLocalDate ?? '').slice(5).replace('-', '/')}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
+              : `${next.dueLocalDate ? formatShortDate(language, next.dueLocalDate) : ''}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
           </div>
           <div className={styles.nextTitle}>{next.name}</div>
           {next.project && <p className={styles.nextMeta}>{next.project}</p>}
@@ -113,11 +115,11 @@ export function Rail() {
         <div className={styles.briefFlex}>
           <CompletionRing done={doneToday} total={planned.length} />
           <div className={styles.briefStats}>
-            {s.inProgress} <b>{activePlanned.length} {s.tasksUnit}</b>
+            {s.inProgress} <b>{formatTaskCount(language, activePlanned.length)}</b>
             <br />
-            {s.overdue} <span className={styles.over}>{overdue.length} {s.tasksUnit}</span>
+            {s.overdue} <span className={styles.over}>{formatTaskCount(language, overdue.length)}</span>
             <br />
-            {s.weekCompleted} <b>{weekDone} {s.tasksUnit}</b>
+            {s.weekCompleted} <b>{formatTaskCount(language, weekDone)}</b>
           </div>
         </div>
         <div className={styles.week} aria-hidden>
@@ -141,7 +143,7 @@ export function Rail() {
                   <span className={styles.over}>
                     {t.dueLocalDate === todayKey
                       ? `${s.todayWord} ${t.dueLocalTime ?? ''}`.trim()
-                      : `${(t.dueLocalDate ?? '').slice(5).replace('-', '/')} ${t.dueLocalTime ?? ''}`.trim()}
+                      : `${t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : ''} ${t.dueLocalTime ?? ''}`.trim()}
                   </span>
                   {t.project ? ` · ${t.project}` : ''}
                 </div>

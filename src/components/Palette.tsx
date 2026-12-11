@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import {
   ArchiveIcon,
   CheckIcon,
@@ -28,6 +28,7 @@ interface Item {
 
 export function Palette() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const open = useUiStore((st) => st.paletteOpen);
   const setOpen = useUiStore((st) => st.setPaletteOpen);
   const navigate = useUiStore((st) => st.navigate);
@@ -60,7 +61,7 @@ export function Palette() {
         group: s.paletteTasks,
         label: t.name,
         hint:
-          [t.project, t.dueLocalDate?.slice(5).replace('-', '/')]
+          [t.project, t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined]
             .filter(Boolean)
             .join(' · ') || undefined,
         icon: (
@@ -81,7 +82,7 @@ export function Palette() {
         key: `proj-${p.name}`,
         group: s.paletteProjects,
         label: `${s.openProject}「${p.name}」`,
-        hint: `${p.activeCount} ${s.tasksUnit}`,
+        hint: formatTaskCount(language, p.activeCount),
         icon: (
           <span className={styles.dot} style={{ background: projectColor(p.name) }} />
         ),
@@ -176,7 +177,7 @@ export function Palette() {
       },
     ].filter((c) => match(c.label) || c.key === 'cmd-new');
     return [...taskItems, ...projectItems, ...commands];
-  }, [query, tasks, s, navigate, openEditor, planMany, exportBackup, exportSavedViews, openSettings, setOpen]);
+  }, [query, tasks, s, language, navigate, openEditor, planMany, exportBackup, exportSavedViews, openSettings, setOpen]);
 
   useEffect(() => {
     setIndex(0);
@@ -192,6 +193,23 @@ export function Palette() {
     return out;
   }, [items]);
 
+  const activeItem = items[index];
+  const announcement =
+    items.length === 0
+      ? s.noMatches
+      : items.length === 1
+        ? s.paletteResultsOne
+        : s.paletteResultsOther.replace('{count}', formatNumber(language, items.length));
+
+  // aria-activedescendant keeps DOM focus on the input, so scroll
+  // the active option into view manually as it moves.
+  useEffect(() => {
+    if (!open) return;
+    document
+      .getElementById(`palette-option-${index}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [open, index]);
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
@@ -205,6 +223,13 @@ export function Palette() {
               value={query}
               placeholder={s.palettePlaceholder}
               aria-label={s.palettePlaceholder}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="palette-listbox"
+              aria-autocomplete="list"
+              aria-activedescendant={
+                activeItem ? `palette-option-${index}` : undefined
+              }
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -214,6 +239,12 @@ export function Palette() {
                 } else if (e.key === 'ArrowUp') {
                   e.preventDefault();
                   setIndex((i) => Math.max(0, i - 1));
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  setIndex(0);
+                } else if (e.key === 'End') {
+                  e.preventDefault();
+                  setIndex(Math.max(0, items.length - 1));
                 } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   items[index]?.run();
@@ -222,28 +253,47 @@ export function Palette() {
             />
             <kbd>esc</kbd>
           </div>
-          <div className={styles.list} ref={listRef} role="listbox" aria-label={s.paletteCommands}>
+          <div
+            className={styles.list}
+            ref={listRef}
+            id="palette-listbox"
+            role="listbox"
+            aria-label={s.paletteCommands}
+          >
             {groups.map((g) => (
-              <div key={g.name}>
-                <div className={styles.groupLabel}>{g.name}</div>
+              <div key={g.name} role="group" aria-label={g.name}>
+                <div className={styles.groupLabel} aria-hidden="true">
+                  {g.name}
+                </div>
                 {g.items.map(({ item, flatIndex }) => (
-                  <button
+                  // Options are not focusable in the combobox pattern:
+                  // focus stays on the input and aria-activedescendant
+                  // points here. Mouse users still click/hover.
+                  <div
                     key={item.key}
-                    type="button"
+                    id={`palette-option-${flatIndex}`}
                     role="option"
                     aria-selected={flatIndex === index}
                     className={`${styles.item} ${flatIndex === index ? styles.itemActive : ''}`}
                     onMouseEnter={() => setIndex(flatIndex)}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => item.run()}
                   >
                     <span className={styles.itemIcon}>{item.icon}</span>
                     <span className={styles.itemLabel}>{item.label}</span>
                     {item.hint && <span className={styles.itemHint}>{item.hint}</span>}
-                  </button>
+                  </div>
                 ))}
               </div>
             ))}
-            {items.length === 0 && <div className={styles.empty}>{s.noMatches}</div>}
+            {items.length === 0 && (
+              <div className={styles.empty} role="option" aria-selected="false" aria-disabled="true">
+                {s.noMatches}
+              </div>
+            )}
+          </div>
+          <div className="sr-only" role="status" aria-live="polite">
+            {announcement}
           </div>
           <div className={styles.foot}>
             <span>

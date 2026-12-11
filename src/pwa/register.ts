@@ -45,6 +45,69 @@ export const usePwaStore = create<PwaState>(() => ({
 }));
 
 let registration: ServiceWorkerRegistration | null = null;
+let periodicChecksScheduled = false;
+let lastPeriodicCheckAt = 0;
+
+/** How often a long-lived tab re-checks for a new bundle. */
+export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/** Visibility-return checks are throttled to at most this often. */
+export const UPDATE_CHECK_MIN_GAP_MS = 60 * 1000;
+
+/**
+ * Whether a periodic (non-manual) update check may run now: never
+ * while an update is already waiting (the prompt owns that state,
+ * including a dismissal — periodic checks must not undismiss it),
+ * never offline, and not more often than the throttle gap.
+ */
+export function shouldRunPeriodicCheck(input: {
+  updateReady: boolean;
+  online: boolean;
+  lastCheckAt: number;
+  now: number;
+}): boolean {
+  if (input.updateReady || !input.online) return false;
+  return input.now - input.lastCheckAt >= UPDATE_CHECK_MIN_GAP_MS;
+}
+
+/**
+ * Long-lived PWA tabs previously only discovered updates on reload
+ * or a manual Settings check. Re-check hourly and when the tab
+ * becomes visible again; a found update flows through the existing
+ * updatefound/waiting prompt, and failures stay silent (offline
+ * flaps must not surface as errors).
+ */
+function schedulePeriodicUpdateChecks(): void {
+  if (periodicChecksScheduled) return;
+  periodicChecksScheduled = true;
+  const check = () => {
+    const now = Date.now();
+    if (
+      !registration ||
+      !shouldRunPeriodicCheck({
+        updateReady: usePwaStore.getState().updateReady,
+        online: navigator.onLine,
+        lastCheckAt: lastPeriodicCheckAt,
+        now,
+      })
+    ) {
+      return;
+    }
+    lastPeriodicCheckAt = now;
+    void registration
+      .update()
+      .then(() => {
+        if (registration?.waiting && navigator.serviceWorker.controller) {
+          markUpdateReady();
+        }
+      })
+      .catch(() => undefined);
+  };
+  window.setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') check();
+  });
+  window.addEventListener('online', check);
+}
 let deferredInstall: BeforeInstallPromptEvent | null = null;
 let reloadOnControllerChange = false;
 let registered = false;
@@ -220,6 +283,7 @@ export function registerPwa(): void {
     registration.addEventListener('updatefound', () => {
       if (registration?.installing) watchInstalling(registration.installing);
     });
+    schedulePeriodicUpdateChecks();
 
     // Capture the bundle version that served this page BEFORE any
     // update can swap the controller: cleanup uses it to protect

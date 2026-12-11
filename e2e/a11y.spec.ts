@@ -6,7 +6,7 @@ import { capture, goLibrary, goSettings, gotoApp, openEditor, taskRow } from './
  * Scripted axe-core audit (npm run test:a11y, playwright.a11y.config.ts;
  * excluded from the default e2e run so behavior tests stay fast).
  *
- * Matrix: Today / Library / Settings / Editor / Palette in zh light and
+ * Matrix: Today / Focus / Library / Settings / Editor / Palette in zh light and
  * zh dark, Today/Editor/Palette in en light, Library/Settings in en
  * dark, and mobile Today in both themes. Fails on any serious or
  * critical violation; minor/moderate findings are logged, not gated.
@@ -66,6 +66,16 @@ async function seedZh(page: Page): Promise<void> {
 /** The five zh surfaces, in an order that reuses the seeded task. */
 async function scanZhSurfaces(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await scan(page, `zh ${theme} Today`);
+  // FocusView (audit P3): aria-modal dialog, entered via Rail next-up
+  // (seeded task is due tomorrow). Desktop-only surface.
+  const focusOpener = page.getByRole('button', { name: '开始专注' });
+  if (await focusOpener.isVisible().catch(() => false)) {
+    await focusOpener.click();
+    await expect(page.getByRole('dialog', { name: '开始专注' })).toBeVisible();
+    await scan(page, `zh ${theme} Focus`);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '开始专注' })).toBeHidden();
+  }
   const dialog = await openEditor(page, '无障碍任务一');
   await scan(page, `zh ${theme} Editor`);
   await page.keyboard.press('Escape');

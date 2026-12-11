@@ -9,7 +9,7 @@ import { create } from 'zustand';
 export type Language = 'zh-CN' | 'en';
 
 const zh = {
-  appTagline: '计划今天',
+  appTagline: '计划今天，数据不出设备',
   today: '今天',
   library: '任务库',
   projects: '项目',
@@ -354,6 +354,24 @@ const zh = {
   inMinutes: '分钟后',
   inHours: '小时后',
   inDays: '天后',
+  paletteResultsOne: '1 个结果',
+  paletteResultsOther: '{count} 个结果',
+  reorderKeysHint: '使用上下方向键移动',
+  reorderMoved: '已移动「{name}」，第 {position} / {total} 项',
+  libraryViewMode: '任务库视图',
+  tasksUnitOne: '件',
+  tasksCountOne: '个任务',
+  thingsTodayOne: '件事',
+  pwaUpdateReady: '新版本可用',
+  pwaUpdateNow: '更新',
+  pwaLater: '稍后',
+  pwaUnsaved: '有未保存内容，先保存或清空再更新',
+  pwaInstall: '安装 Task Tracer',
+  pwaInstallAction: '安装',
+  pwaNotNow: '不用',
+  backupNoteMain: '备份 2.4 包含完整性校验和、导出 ID、本地截止日期、精确提醒时刻、任务、子任务、项目、标签、高级重复规则、完成日期、归档状态与今日计划。',
+  backupNoteImporter: '导入器读取 tasks 数组；旧导出文件仍可通过兼容规则导入。',
+  backupNoteEmergency: '此文件由存储不可用模式下的内存快照创建。请尽快恢复浏览器存储并导入。',
 } as const;
 
 export type UiStrings = {
@@ -361,7 +379,7 @@ export type UiStrings = {
 };
 
 const en: UiStrings = {
-  appTagline: 'Plan today',
+  appTagline: 'Plan today. Nothing leaves your device.',
   today: 'Today',
   library: 'Library',
   projects: 'Projects',
@@ -390,7 +408,7 @@ const en: UiStrings = {
   completed: 'Done',
   inProgress: 'In progress',
   weekCompleted: 'Done this week',
-  tasksUnit: '',
+  tasksUnit: 'tasks',
   emptyToday: 'Nothing planned for today',
   emptyTodayHint: 'Type above, or pick from the library',
   loading: 'Loading…',
@@ -707,6 +725,24 @@ const en: UiStrings = {
   inMinutes: 'min',
   inHours: 'h',
   inDays: 'd',
+  paletteResultsOne: '1 result',
+  paletteResultsOther: '{count} results',
+  reorderKeysHint: 'Use Arrow Up and Arrow Down to move',
+  reorderMoved: 'Moved “{name}”, {position} of {total}',
+  libraryViewMode: 'Library view',
+  tasksUnitOne: 'task',
+  tasksCountOne: 'task',
+  thingsTodayOne: 'thing today',
+  pwaUpdateReady: 'A new version is available',
+  pwaUpdateNow: 'Update',
+  pwaLater: 'Later',
+  pwaUnsaved: 'Unsaved changes — save or clear them first',
+  pwaInstall: 'Install Task Tracer',
+  pwaInstallAction: 'Install',
+  pwaNotNow: 'Not now',
+  backupNoteMain: 'Backup 2.4 includes an integrity checksum, export ID, local due dates, exact reminder instants, tasks, subtasks, projects, tags, advanced repeat rules, completion dates, archive state, and today’s plan.',
+  backupNoteImporter: 'The importer reads the tasks array; older export files remain importable through compatibility rules.',
+  backupNoteEmergency: 'This file was created from an in-memory snapshot in protected storage-unavailable mode. Restore browser storage and import it as soon as practical.',
 };
 
 interface LanguageState {
@@ -726,4 +762,70 @@ export function useStrings(): UiStrings {
 
 export function stringsFor(language: Language): UiStrings {
   return language === 'zh-CN' ? zh : en;
+}
+
+/* ---- Locale formatting (audit P6) ----
+ * Numbers, plurals and short dates go through Intl with the UI
+ * language instead of raw interpolation / ISO slicing, so English
+ * gets "1 task" (not "1 tasks" / "1 things today"), counts get
+ * grouping separators, and dates follow locale field order. */
+
+export function formatNumber(
+  language: Language,
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return new Intl.NumberFormat(language, options).format(value);
+}
+
+function pluralUnit(
+  language: Language,
+  count: number,
+  one: string,
+  other: string,
+): string {
+  return new Intl.PluralRules(language).select(count) === 'one' ? one : other;
+}
+
+/** "1 task" / "3 tasks" / "3 件" — the tasksUnit pair. */
+export function formatTaskCount(language: Language, count: number): string {
+  const s = stringsFor(language);
+  return `${formatNumber(language, count)} ${pluralUnit(language, count, s.tasksUnitOne, s.tasksUnit)}`;
+}
+
+/** "1 task" / "3 tasks" / "3 个任务" — the tasksCount pair. */
+export function formatTasksCount(language: Language, count: number): string {
+  const s = stringsFor(language);
+  return `${formatNumber(language, count)} ${pluralUnit(language, count, s.tasksCountOne, s.tasksCount)}`;
+}
+
+/** "1 thing today" / "3 things today" / "3 件事". */
+export function formatThingsToday(language: Language, count: number): string {
+  const s = stringsFor(language);
+  return `${formatNumber(language, count)} ${pluralUnit(language, count, s.thingsTodayOne, s.thingsToday)}`;
+}
+
+/**
+ * Short month/day for a YYYY-MM-DD local date, in locale order
+ * (en "12/5", zh "12/5") instead of slicing the ISO string.
+ * Parsed as local midnight so the day never shifts by timezone.
+ */
+export function formatShortDate(language: Language, isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(language, {
+    month: 'numeric',
+    day: 'numeric',
+  }).format(date);
+}
+
+/** "Friday, December 5" / "12月5日星期五" for a YYYY-MM-DD date. */
+export function formatDayLabel(language: Language, isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(language, {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(date);
 }

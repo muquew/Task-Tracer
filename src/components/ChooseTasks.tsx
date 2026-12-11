@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import type { Task } from '../data/types';
 import { TaskRow } from './TaskRow';
 import { XIcon } from './icons';
@@ -24,6 +24,7 @@ function byDue(a: Task, b: Task): number {
  */
 export function ChooseTasks() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const open = useUiStore((st) => st.chooseOpen);
   const setOpen = useUiStore((st) => st.setChooseOpen);
   const tasks = useTaskStore((st) => st.tasks);
@@ -48,7 +49,7 @@ export function ChooseTasks() {
               <h2>{s.chooseTasks}</h2>
             </Dialog.Title>
             <span className={styles.count}>
-              {s.today} {plannedCount} {s.tasksUnit}
+              {s.today} {formatTaskCount(language, plannedCount)}
             </span>
             <Dialog.Close asChild>
               <button type="button" className={sheet.closeBtn} aria-label={s.close}>
@@ -62,14 +63,14 @@ export function ChooseTasks() {
                 <div className={styles.secHead}>
                   {s.previouslyPlanned}
                   <span>
-                    {carryover.length} {s.tasksUnit}
+                    {formatTaskCount(language, carryover.length)}
                   </span>
                 </div>
                 {carryover.map((t) => (
                   <TaskRow
                     key={t.id}
                     task={t}
-                    when={t.dueLocalDate ? t.dueLocalDate.slice(5).replace('-', '/') : undefined}
+                    when={t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined}
                     whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
                     showActions
                   />
@@ -80,7 +81,7 @@ export function ChooseTasks() {
               <div className={styles.secHead}>
                 {s.candidates}
                 <span>
-                  {candidates.length} {s.tasksUnit}
+                  {formatTaskCount(language, candidates.length)}
                 </span>
               </div>
               {candidates.slice(0, shown).map((t) => (
@@ -91,7 +92,7 @@ export function ChooseTasks() {
                     t.dueLocalDate === todayKey
                       ? (t.dueLocalTime ?? undefined)
                       : t.dueLocalDate
-                        ? t.dueLocalDate.slice(5).replace('-', '/')
+                        ? formatShortDate(language, t.dueLocalDate)
                         : undefined
                   }
                   whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
@@ -104,7 +105,7 @@ export function ChooseTasks() {
                   className={styles.more}
                   onClick={() => setShown((n) => n + PAGE)}
                 >
-                  {s.showMore} · {candidates.length - shown}
+                  {s.showMore} · {formatNumber(language, candidates.length - shown)}
                 </button>
               )}
               {candidates.length === 0 && carryover.length === 0 && (

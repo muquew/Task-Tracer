@@ -83,6 +83,7 @@
   color: var(--ink3);
 }
 .item {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 12px;

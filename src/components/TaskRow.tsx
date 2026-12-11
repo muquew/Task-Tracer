@@ -7,7 +7,7 @@ import type { Task } from '../data/types';
 import { useTaskStore } from '../store/tasks';
 import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
-import { useStrings } from '../i18n/ui';
+import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import {
   ArchiveIcon,
   BellIcon,
@@ -54,6 +54,7 @@ export function TaskRow({
   dragHandle,
 }: Props) {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
   const toggleComplete = useTaskStore((st) => st.toggleComplete);
   const planToggle = useTaskStore((st) => st.planToggle);
   const archiveMany = useTaskStore((st) => st.archiveMany);
@@ -247,7 +248,7 @@ export function TaskRow({
                 <i style={{ width: `${(doneSubs / task.subtasks.length) * 100}%` }} />
               </span>
               <span>
-                {doneSubs}/{task.subtasks.length}
+                {formatNumber(language, doneSubs)}/{formatNumber(language, task.subtasks.length)}
               </span>
             </>
           )}
