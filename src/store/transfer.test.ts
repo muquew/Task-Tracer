@@ -325,8 +325,8 @@ describe('diagnostics + dev seed', () => {
     const store = await freshStore();
     const rich = (await import('../data/fixtures/task-backup-rich-5.3.0.json')).default;
     const views = (await import('../data/fixtures/saved-views-5.3.0.json')).default;
-    vi.stubGlobal('fetch', async (url: string) => ({
-      json: async () => (url.includes('saved-views') ? views : rich),
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve({
+      json: () => Promise.resolve(url.includes('saved-views') ? views : rich),
     }));
     await store.getState().seedDevFixture();
     expect(store.getState().status).toBe('ready');
