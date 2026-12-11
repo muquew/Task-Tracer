@@ -91,7 +91,7 @@ export function FocusView() {
                 type="button"
                 className={styles.ghost}
                 onClick={() => {
-                  void snooze(task.id);
+                  void snooze(task.id, 60);
                   setFocusTask(null);
                 }}
               >

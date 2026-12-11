@@ -92,4 +92,15 @@ export interface SavedView {
   projectFilter: ProjectFilter | string;
   sort: SavedViewSort;
   viewMode: SavedViewMode;
+  /** Unknown fields from other builds round-trip untouched. */
+  [key: string]: unknown;
+}
+
+export interface SavedViewInput {
+  name: string;
+  searchQuery: string;
+  filter: SavedViewFilter;
+  projectFilter: ProjectFilter | string;
+  sort: SavedViewSort;
+  viewMode: SavedViewMode;
 }

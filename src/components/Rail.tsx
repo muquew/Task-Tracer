@@ -99,7 +99,7 @@ export function Rail() {
             <button
               type="button"
               className={styles.postponeBtn}
-              onClick={() => void snooze(next.id)}
+              onClick={() => void snooze(next.id, 60)}
             >
               {s.postpone1h}
             </button>

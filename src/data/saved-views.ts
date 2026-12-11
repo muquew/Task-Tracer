@@ -109,7 +109,7 @@ function normalizeSavedView(
     typeof record.projectFilter === 'string' && record.projectFilter
       ? record.projectFilter
       : snapshot.projectFilter;
-  return { id, name, ...snapshot, projectFilter };
+  return { ...record, id, name, ...snapshot, projectFilter };
 }
 
 /** Non-array → []; non-object entries dropped; capped at 12. */
