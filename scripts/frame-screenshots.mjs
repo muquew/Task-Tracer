@@ -2,9 +2,12 @@
 /**
  * Bake rounded corners + hairline border into README screenshots.
  * GitHub markdown cannot style images, so the frame lives in the asset.
- * Usage: node scripts/frame-screenshots.mjs [file.webp ...]
- * Defaults to the README set in docs/assets/. Idempotent enough for
- * freshly regenerated screenshots; run once per regeneration.
+ * Day-arc section images also get transparent padding baked on the
+ * text side (float layout gap; hspace is stripped by GitHub) plus a
+ * bottom pad for section spacing.
+ * Usage: node scripts/frame-screenshots.mjs [--pad] [file.webp ...]
+ * Defaults to the README set in docs/assets/. Run once per
+ * regeneration; --pad applies padding only (already-framed assets).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -15,32 +18,44 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const defaults = ['hero', 'palette', 'library', 'focus', 'calendar'].map(
   (n) => join(root, 'docs/assets', `${n}.webp`),
 );
-const files = process.argv.slice(2).map((f) => resolve(f));
+const padOnly = process.argv.includes('--pad');
+const files = process.argv.slice(2).filter((a) => a !== '--pad').map((f) => resolve(f));
 const targets = files.length ? files : defaults;
+// Float side per README day-arc section; padding goes on the text side.
+const floatSide = { palette: 'left', library: 'right', focus: 'left', calendar: 'right' };
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const file of targets) {
+  const name = file.split('/').pop().replace(/\.webp$/, '');
+  const side = floatSide[name] ?? null;
   const dataUrl = `data:image/webp;base64,${readFileSync(file).toString('base64')}`;
-  const out = await page.evaluate(async (src) => {
+  const out = await page.evaluate(async ({ src, side, padOnly }) => {
     const img = new Image();
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
     const { naturalWidth: w, naturalHeight: h } = img;
-    const r = Math.round(w * 0.018);
+    const padX = side ? Math.round(w * 0.045) : 0;
+    const padBottom = side ? Math.round(w * 0.025) : 0;
     const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
+    canvas.width = w + padX; canvas.height = h + padBottom;
     const ctx = canvas.getContext('2d');
-    ctx.beginPath();
-    ctx.roundRect(1, 1, w - 2, h - 2, r);
-    ctx.clip();
-    ctx.drawImage(img, 0, 0);
-    ctx.beginPath();
-    ctx.roundRect(1, 1, w - 2, h - 2, r);
-    ctx.strokeStyle = 'rgba(128,128,128,0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const dx = side === 'right' ? padX : 0;
+    if (padOnly) {
+      ctx.drawImage(img, dx, 0);
+    } else {
+      const r = Math.round(w * 0.018);
+      ctx.beginPath();
+      ctx.roundRect(dx + 1, 1, w - 2, h - 2, r);
+      ctx.clip();
+      ctx.drawImage(img, dx, 0);
+      ctx.beginPath();
+      ctx.roundRect(dx + 1, 1, w - 2, h - 2, r);
+      ctx.strokeStyle = 'rgba(128,128,128,0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     return canvas.toDataURL('image/webp', 0.88).split(',')[1];
-  }, dataUrl);
+  }, { src: dataUrl, side, padOnly });
   writeFileSync(file, Buffer.from(out, 'base64'));
   console.log('framed', file.replace(root + '/', ''));
 }
