@@ -320,6 +320,7 @@ export function LibraryView() {
           <button
             type="button"
             role="tab"
+            aria-label={s.list}
             id="library-tab-list"
             aria-selected={library.mode === 'list'}
             aria-controls="library-panel-list"
@@ -332,6 +333,7 @@ export function LibraryView() {
           <button
             type="button"
             role="tab"
+            aria-label={s.calendar}
             id="library-tab-calendar"
             aria-selected={library.mode === 'calendar'}
             aria-controls="library-panel-calendar"
@@ -520,16 +522,7 @@ export function LibraryView() {
               >
                 {s.clearFilters}
               </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.clearBtn}
-                disabled={status !== 'ready'}
-                onClick={() => openEditor('new', {})}
-              >
-                <PlusIcon /> {s.newTask}
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
       ) : grouped && visibleGroups ? (
@@ -592,11 +585,10 @@ export function LibraryView() {
         </button>
       )}
 
+      <div className={styles.captureWrap}>
+        <CaptureBar focusToday={false} />
+      </div>
       {dayResults.length > 0 && (
-        <>
-          <div className={styles.captureWrap}>
-            <CaptureBar focusToday={false} />
-          </div>
           <button
             type="button"
             className={styles.newBtn}
@@ -610,7 +602,6 @@ export function LibraryView() {
       >
             <PlusIcon /> {s.newTask}
           </button>
-        </>
       )}
 
       <Dialog.Root open={moveOpen} onOpenChange={setMoveOpen}>
