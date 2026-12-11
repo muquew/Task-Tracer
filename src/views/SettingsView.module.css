@@ -101,7 +101,8 @@
   box-shadow: var(--spec), 0 10px 30px rgba(60, 48, 30, 0.07);
   backdrop-filter: blur(30px) saturate(175%);
   -webkit-backdrop-filter: blur(30px) saturate(175%);
-  overflow: hidden;
+  /* visible so picker panels can escape the group; row hover
+     corners are rounded on first/last child below */
 }
 .row,
 .actionRow,
@@ -147,22 +148,9 @@ a.actionRow {
 .actionRow:hover:not(:disabled) {
   background: var(--fill);
 }
-.actionRow:disabled,
-.row select:disabled {
+.actionRow:disabled {
   opacity: 0.42;
   cursor: not-allowed;
-}
-.row select,
-.selectRow select {
-  min-height: 34px;
-  max-width: 55%;
-  border: 0.5px solid var(--hair2);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--ink);
-  padding: 5px 30px 5px 11px;
-  font: inherit;
-  font-size: 14px;
 }
 .value {
   color: var(--ink2);
@@ -457,10 +445,33 @@ kbd {
 }
 
 @media (pointer: coarse) {
-  .row select,
-  .selectRow select,
   .renameForm input,
   .clearField input {
     font-size: 16px;
   }
+}
+
+.group > :first-child {
+  border-radius: 20px 20px 0 0;
+}
+.group > :last-child {
+  border-radius: 0 0 20px 20px;
+}
+.group > :only-child {
+  border-radius: 20px;
+}
+/* iOS grouped-list disclosure chevron on tappable rows. */
+.actionRow::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-left: auto;
+  border-top: 1.8px solid var(--ink3);
+  border-right: 1.8px solid var(--ink3);
+  transform: rotate(45deg);
+  opacity: 0.75;
+}
+.actionRow:disabled::after {
+  opacity: 0.3;
 }

@@ -9,6 +9,7 @@ import { isOverdue, localDateKey, projectColor, summarizeProjects } from '../sto
 import { useUiStore } from '../store/ui';
 import { useLanguageStore, useStrings } from '../i18n/ui';
 import { TaskRow } from '../components/TaskRow';
+import { SelectField } from '../components/Pickers';
 import { CaptureBar } from '../components/CaptureBar';
 import { CalendarView } from './CalendarView';
 import {
@@ -293,19 +294,16 @@ export function LibraryView() {
           </button>
         ))}
         <span className={styles.spacer} />
-        <label className={styles.sortWrap}>
-          <select
-            value={library.sort}
-            aria-label={s.sortSmart}
-            onChange={(e) => setLibrary({ sort: e.target.value as SavedViewSort })}
-          >
-            {SORTS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {s[o.key as keyof typeof s] as string}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={s.sortSmart}
+          variant="pill"
+          value={library.sort}
+          options={SORTS.map((o) => ({
+            value: o.value,
+            label: s[o.key as keyof typeof s] as string,
+          }))}
+          onChange={(next) => setLibrary({ sort: next as SavedViewSort })}
+        />
         <button
           type="button"
           className={styles.toolBtn}

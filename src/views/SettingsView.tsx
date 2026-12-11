@@ -7,6 +7,7 @@ import { useThemeStore, type ThemePreference } from '../store/theme';
 import { showToast } from '../store/toast';
 import { useUiStore, type SettingsTab } from '../store/ui';
 import { ChevronLeftIcon } from '../components/icons';
+import { SelectField } from '../components/Pickers';
 import { checkForUpdate, useInstallPrompt } from '../pwa';
 import styles from './SettingsView.module.css';
 import { formatBytes, Switch } from './settings/controls';
@@ -337,32 +338,34 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
       >
         {tab === 'appearance' && (
           <div className={styles.group}>
-            <label className={styles.row}>
+            <div className={styles.row}>
               <span>{s.language}</span>
-              <select
-                data-native-select
-                aria-label={s.language}
+              <SelectField
+                label={s.language}
+                variant="value"
                 value={language}
                 disabled={unavailable}
-                onChange={(e) => void store.getState().setLanguage(e.target.value as Language)}
-              >
-                <option value="zh-CN">简体中文</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            <label className={styles.row}>
+                options={[
+                  { value: 'zh-CN', label: '简体中文' },
+                  { value: 'en', label: 'English' },
+                ]}
+                onChange={(next) => void store.getState().setLanguage(next as Language)}
+              />
+            </div>
+            <div className={styles.row}>
               <span>{s.theme}</span>
-              <select
-                data-native-select
-                aria-label={s.theme}
+              <SelectField
+                label={s.theme}
+                variant="value"
                 value={themePreference}
-                onChange={(e) => setThemePreference(e.target.value as ThemePreference)}
-              >
-                <option value="system">{s.themeSystem}</option>
-                <option value="light">{s.themeLight}</option>
-                <option value="dark">{s.themeDark}</option>
-              </select>
-            </label>
+                options={[
+                  { value: 'system', label: s.themeSystem },
+                  { value: 'light', label: s.themeLight },
+                  { value: 'dark', label: s.themeDark },
+                ]}
+                onChange={(next) => setThemePreference(next as ThemePreference)}
+              />
+            </div>
             <div className={styles.row}>
               <span>{s.accent}</span>
               <label className={styles.accentChoice}>

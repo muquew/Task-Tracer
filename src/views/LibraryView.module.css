@@ -151,16 +151,6 @@
 .spacer {
   flex: 1;
 }
-.sortWrap select {
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 540;
-  color: var(--ink2);
-  background: none;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
-}
 .toolBtn {
   display: inline-flex;
   align-items: center;
@@ -382,7 +372,6 @@
 
 @media (pointer: coarse) {
   .search input,
-  .sortWrap select,
   .dialogInput {
     font-size: 16px;
   }

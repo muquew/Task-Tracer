@@ -13,7 +13,8 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: '外观' }).click();
 
-    await page.getByLabel('主题', { exact: true }).selectOption('dark');
+    await page.getByRole('button', { name: '主题', exact: true }).click();
+    await page.getByRole('option', { name: '深色' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.reload();
@@ -27,7 +28,8 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: '外观' }).click();
 
-    await page.getByLabel('语言', { exact: true }).selectOption('en');
+    await page.getByRole('button', { name: '语言', exact: true }).click();
+    await page.getByRole('option', { name: 'English' }).click();
     await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Today/ }).first()).toBeVisible();
 

@@ -1,0 +1,355 @@
+/* Custom Apple-style pickers: glass panel, hairlines, pine accent.
+   Trigger matches the editor field surface (fill + hairline). */
+
+.wrap {
+  position: relative;
+  display: block;
+}
+
+.trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--fill);
+  border: 0.5px solid var(--hair2);
+  border-radius: 11px;
+  padding: 9px 12px;
+  text-align: left;
+  min-width: 0;
+}
+.trigger:hover:not(:disabled) {
+  background: var(--fill2);
+}
+.trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: 0;
+}
+.trigger:disabled {
+  opacity: 0.45;
+}
+.triggerIcon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex: none;
+}
+.triggerIcon svg {
+  width: 16px;
+  height: 16px;
+}
+.triggerText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.placeholder {
+  color: var(--ink3);
+}
+.period {
+  margin-left: 7px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  font-weight: 540;
+}
+.chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--ink3);
+  flex: none;
+}
+
+.panel {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 7px);
+  left: 0;
+  min-width: min(300px, calc(100vw - 64px));
+  display: block;
+  padding: 14px;
+  border-radius: 18px;
+  /* near-solid: glass over a glass sheet lets field text bleed through */
+  background: var(--card);
+  backdrop-filter: blur(34px) saturate(185%);
+  -webkit-backdrop-filter: blur(34px) saturate(185%);
+  border: 0.5px solid var(--hair2);
+  box-shadow: var(--spec), var(--shadow);
+  animation: panelIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+}
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+/* select */
+.optionList {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+}
+.option:hover,
+.option:focus-visible {
+  background: var(--fill);
+  outline: 0;
+}
+.optionOn {
+  color: var(--accent);
+  font-weight: 620;
+}
+.optionCheck {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.optionCheck svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.6;
+}
+
+/* date */
+.calHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.calHead b {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+.calNav {
+  display: flex;
+  gap: 4px;
+}
+.calNav button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill);
+  color: var(--ink2);
+}
+.calNav button:hover {
+  color: var(--accent);
+}
+.calNav svg {
+  width: 14px;
+  height: 14px;
+}
+.weekHeads {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 620;
+  color: var(--ink3);
+  margin-bottom: 5px;
+}
+.dayGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.day {
+  height: 36px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.day:hover {
+  background: var(--fill);
+}
+.day:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+  outline: 0;
+}
+.dayOut {
+  color: var(--ink3);
+  opacity: 0.55;
+}
+.dayToday {
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.2px var(--accent);
+}
+.dayOn {
+  background: var(--accent-grad);
+  color: #fff;
+  font-weight: 640;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 9px rgba(31, 92, 77, 0.3);
+}
+:root[data-theme='dark'] .dayOn {
+  color: #0e1a15;
+}
+.panelFoot {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 11px;
+  border-top: 0.5px solid var(--hair2);
+}
+.footBtn {
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-size: 13.5px;
+  font-weight: 580;
+  color: var(--accent);
+}
+.footBtn:hover {
+  background: var(--accent-soft);
+}
+
+/* time */
+.timeCols {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  justify-content: center;
+}
+.timeCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 216px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.timeCol::-webkit-scrollbar {
+  display: none;
+}
+.timeSep {
+  align-self: center;
+  font-size: 18px;
+  font-weight: 640;
+  color: var(--ink3);
+}
+.timeOption {
+  min-width: 58px;
+  padding: 7px 0;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink2);
+  text-align: center;
+}
+.timeOption:hover,
+.timeOption:focus-visible {
+  background: var(--fill);
+  outline: 0;
+}
+.timeOn {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.quickTimes {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--hair2);
+}
+.quickTime {
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-size: 13.5px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink2);
+}
+.quickTime:hover {
+  color: var(--accent);
+}
+.quickOn {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    font-size: 16px;
+  }
+  .day {
+    height: 40px;
+  }
+}
+
+/* Settings-row value: borderless, right-aligned value + chevron,
+   the iOS grouped-list idiom. */
+.triggerValue {
+  width: auto;
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  color: var(--ink2);
+  font-size: 15px;
+}
+.triggerValue:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+.triggerValue .triggerText {
+  flex: none;
+}
+/* Toolbar pill (library sort). */
+.triggerPill {
+  width: auto;
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  font-size: 13.5px;
+  font-weight: 540;
+  color: var(--ink2);
+}
+.triggerPill:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+.triggerPill .triggerText {
+  flex: none;
+}
+.panelRight {
+  left: auto;
+  right: 0;
+}

@@ -4,6 +4,7 @@ import type { SavedView } from '../../data/types';
 import { useStrings } from '../../i18n/ui';
 import { useTaskStore, type ImportPreview } from '../../store/tasks';
 import { XIcon } from '../../components/icons';
+import { isPickerOpen, SelectField } from '../../components/Pickers';
 import sheet from '../../components/Sheet.module.css';
 import styles from '../SettingsView.module.css';
 
@@ -88,7 +89,13 @@ export function SettingsDialogs({
       >
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />
-          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <Dialog.Content
+          className={sheet.sheet}
+          aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            if (isPickerOpen()) e.preventDefault();
+          }}
+        >
             <div className={sheet.head}>
               <Dialog.Title>{s.importTitle}</Dialog.Title>
               <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
@@ -155,24 +162,27 @@ export function SettingsDialogs({
                       {s.importMerge}
                     </label>
                   </fieldset>
-                  <label className={styles.selectRow}>
+                  <div className={styles.selectRow}>
                     <span>{s.conflictDefault}</span>
-                    <select
+                    <SelectField
+                      label={s.conflictDefault}
+                      variant="value"
                       value={importState.conflictDefault}
                       disabled={importState.mode !== 'merge'}
-                      onChange={(e) =>
+                      options={[
+                        { value: 'keep', label: s.conflictKeep },
+                        { value: 'skip', label: s.conflictSkip },
+                        { value: 'replace', label: s.conflictReplace },
+                      ]}
+                      onChange={(next) =>
                         setImportState({
                           ...importState,
-                          conflictDefault: e.target.value as ImportConflictAction,
+                          conflictDefault: next as ImportConflictAction,
                           actions: new Map(),
                         })
                       }
-                    >
-                      <option value="keep">{s.conflictKeep}</option>
-                      <option value="skip">{s.conflictSkip}</option>
-                      <option value="replace">{s.conflictReplace}</option>
-                    </select>
-                  </label>
+                    />
+                  </div>
                   {importState.mode === 'merge' && mergeCounts && (
                     <p className={styles.muted} role="status">
                       +{mergeCounts.added} · {s.conflictSkip} {mergeCounts.skipped} ·{' '}
@@ -187,22 +197,24 @@ export function SettingsDialogs({
                         const task = importState.preview.parsed.tasks[index];
                         if (!task) return null;
                         return (
-                          <label key={index} className={styles.selectRow}>
+                          <div key={index} className={styles.selectRow}>
                             <span>{task.name}</span>
-                            <select
-                              aria-label={task.name}
+                            <SelectField
+                              label={task.name}
+                              variant="value"
                               value={importState.actions.get(index) ?? importState.conflictDefault}
-                              onChange={(e) => {
+                              options={[
+                                { value: 'keep', label: s.conflictKeep },
+                                { value: 'skip', label: s.conflictSkip },
+                                { value: 'replace', label: s.conflictReplace },
+                              ]}
+                              onChange={(next) => {
                                 const actions = new Map(importState.actions);
-                                actions.set(index, e.target.value as ImportConflictAction);
+                                actions.set(index, next as ImportConflictAction);
                                 setImportState({ ...importState, actions });
                               }}
-                            >
-                              <option value="keep">{s.conflictKeep}</option>
-                              <option value="skip">{s.conflictSkip}</option>
-                              <option value="replace">{s.conflictReplace}</option>
-                            </select>
-                          </label>
+                            />
+                          </div>
                         );
                       })}
                   {importState.mode === 'merge' &&

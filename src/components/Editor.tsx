@@ -11,6 +11,7 @@ import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { showToast } from '../store/toast';
 import { ArchiveIcon, CheckIcon, GripIcon, PlusIcon, TrashIcon, XIcon } from './icons';
+import { DateField, isPickerOpen, SelectField, TimeField } from './Pickers';
 import sheet from './Sheet.module.css';
 import styles from './Editor.module.css';
 
@@ -349,6 +350,9 @@ export function Editor() {
         <Dialog.Content
           className={`${sheet.sheet} ${styles.editorSheet}`}
           aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            if (isPickerOpen()) e.preventDefault();
+          }}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             nameRef.current?.focus();
@@ -513,62 +517,53 @@ export function Editor() {
             {draft.hasDue && (
               <>
                 <div className={styles.grid}>
-                  <label className={styles.field}>
+                  <div className={styles.field}>
                     <span>{s.dueDate}</span>
-                    <input
-                      type="date"
+                    <DateField
+                      label={s.dueDate}
                       value={draft.dueDate}
-                      onChange={(e) => set({ dueDate: e.target.value })}
+                      onChange={(dueDate) => set({ dueDate })}
                     />
-                  </label>
-                  <label className={styles.field}>
+                  </div>
+                  <div className={styles.field}>
                     <span>{s.dueTime}</span>
-                    <input
-                      type="time"
+                    <TimeField
+                      label={s.dueTime}
                       value={draft.dueTime}
-                      onChange={(e) => set({ dueTime: e.target.value })}
+                      onChange={(dueTime) => set({ dueTime })}
                     />
-                  </label>
-                  <label className={styles.field}>
+                  </div>
+                  <div className={styles.field}>
                     <span>{s.reminder}</span>
-                    <select
+                    <SelectField
+                      label={s.reminder}
                       value={draft.reminderOffset}
-                      onChange={(e) => set({ reminderOffset: Number(e.target.value) })}
-                    >
-                      {reminderOptions.map((v) => (
-                        <option key={v} value={v}>
-                          {reminderLabel(v)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={styles.field}>
+                      options={reminderOptions.map((v) => ({ value: v, label: reminderLabel(v) }))}
+                      onChange={(reminderOffset) => set({ reminderOffset })}
+                    />
+                  </div>
+                  <div className={styles.field}>
                     <span>{s.reminderRepeatLabel}</span>
-                    <select
+                    <SelectField
+                      label={s.reminderRepeatLabel}
                       value={draft.reminderRepeat}
                       disabled={draft.reminderOffset === -1}
-                      onChange={(e) => set({ reminderRepeat: Number(e.target.value) })}
-                    >
-                      {reminderRepeatOptions.map((v) => (
-                        <option key={v} value={v}>
-                          {reminderRepeatLabel(v)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={styles.field}>
+                      options={reminderRepeatOptions.map((v) => ({
+                        value: v,
+                        label: reminderRepeatLabel(v),
+                      }))}
+                      onChange={(reminderRepeat) => set({ reminderRepeat })}
+                    />
+                  </div>
+                  <div className={styles.field}>
                     <span>{s.repeat}</span>
-                    <select
+                    <SelectField
+                      label={s.repeat}
                       value={draft.repeatType}
-                      onChange={(e) => set({ repeatType: e.target.value as RepeatType })}
-                    >
-                      {repeatOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      options={repeatOptions}
+                      onChange={(repeatType) => set({ repeatType })}
+                    />
+                  </div>
                 </div>
                 {draft.repeatType === 'weekly-days' && (
                   <div className={styles.weekdays} role="group" aria-label={s.repeatWeeklyDays}>
@@ -597,18 +592,44 @@ export function Editor() {
                   </div>
                 )}
                 {draft.repeatType === 'custom' && (
-                  <label className={`${styles.field} ${styles.intervalField}`}>
+                  <div className={`${styles.field} ${styles.intervalField}`}>
                     <span>{s.repeatCustom}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={draft.repeatInterval}
-                      onChange={(e) =>
-                        set({ repeatInterval: Math.min(365, Math.max(1, Number(e.target.value) || 1)) })
-                      }
-                    />
-                  </label>
+                    <span className={styles.stepper}>
+                      <button
+                        type="button"
+                        aria-label={`${s.decrease} ${s.repeatCustom}`}
+                        disabled={draft.repeatInterval <= 1}
+                        onClick={() =>
+                          set({ repeatInterval: Math.max(1, draft.repeatInterval - 1) })
+                        }
+                      >
+                        −
+                      </button>
+                      <input
+                        inputMode="numeric"
+                        aria-label={s.repeatCustom}
+                        value={draft.repeatInterval}
+                        onChange={(e) =>
+                          set({
+                            repeatInterval: Math.min(
+                              365,
+                              Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1),
+                            ),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${s.increase} ${s.repeatCustom}`}
+                        disabled={draft.repeatInterval >= 365}
+                        onClick={() =>
+                          set({ repeatInterval: Math.min(365, draft.repeatInterval + 1) })
+                        }
+                      >
+                        +
+                      </button>
+                    </span>
+                  </div>
                 )}
                 {draft.repeatType !== 'none' && (
                   <div className={styles.toggleRow}>
@@ -628,14 +649,15 @@ export function Editor() {
               </>
             )}
 
-            <label className={`${styles.field} ${styles.focusField}`}>
+            <div className={`${styles.field} ${styles.focusField}`}>
               <span>{s.focusDate}</span>
-              <input
-                type="date"
+              <DateField
+                label={s.focusDate}
                 value={draft.focusDate}
-                onChange={(e) => set({ focusDate: e.target.value })}
+                clearable
+                onChange={(focusDate) => set({ focusDate })}
               />
-            </label>
+            </div>
 
             <div className={styles.subHead}>{s.subtasks}</div>
             <ul className={styles.subList}>

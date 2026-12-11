@@ -144,6 +144,14 @@ export function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function ChevronDownIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5.5 9.5L12 16l6.5-6.5" />
+    </svg>
+  );
+}
+
 export function ListIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base(props)}>
