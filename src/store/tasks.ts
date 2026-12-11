@@ -86,6 +86,8 @@ interface TaskState {
   reminderSound: boolean;
   reminderVibration: boolean;
   canUndo: boolean;
+  quotaWarning: boolean;
+  dismissQuotaWarning: () => void;
   load: () => Promise<void>;
   retryStorage: () => Promise<void>;
   refreshFromStorage: () => Promise<void>;
@@ -248,10 +250,13 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   reminderSound: readLocal('reminderSound') !== 'false',
   reminderVibration: readLocal('reminderVibration') !== 'false',
   canUndo: false,
+  quotaWarning: false,
+  dismissQuotaWarning: () => set({ quotaWarning: false }),
 
   load: async () => {
     try {
       const repo = await ensureRepository();
+      await repo.probeWrite();
       const snapshot = await repo.readTaskSnapshot();
       observedRevision = snapshot.taskRevision;
       const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
@@ -417,7 +422,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       } else {
         // Runtime storage failure: keep the in-memory snapshot so the
         // emergency-backup path can still export it.
-        set({ status: 'unavailable' });
+        const quota =
+          error instanceof DOMException && error.name === 'QuotaExceededError';
+        set({ status: 'unavailable', quotaWarning: quota || get().quotaWarning });
         if (!options?.silent) showToast(s().storageUnavailable, { tone: 'error' });
       }
       return false;
@@ -1102,8 +1109,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
     return buildDiagnostics({
       generatedAt: new Date().toISOString(),
-      appVersion: '6.0.0-dev',
-      resourceVersion: '6.0.0-dev',
+      appVersion: '6.0.0',
+      resourceVersion: '6.0.0',
       databaseVersion: 2,
       browser: {
         userAgent: navigator.userAgent,

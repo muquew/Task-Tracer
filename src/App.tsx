@@ -1,5 +1,8 @@
 import { Suspense, lazy, useEffect, useRef } from 'react';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig } from 'motion/react';
+
+const loadMotionFeatures = () =>
+  import('./motion-features').then((mod) => mod.default);
 import { Sidebar } from './components/Sidebar';
 import { TodayView } from './views/TodayView';
 const LibraryView = lazy(() =>
@@ -43,6 +46,7 @@ export default function App() {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const status = useTaskStore((st) => st.status);
+  const quotaWarning = useTaskStore((st) => st.quotaWarning);
   const tasks = useTaskStore((st) => st.tasks);
   const accent = useTaskStore((st) => st.accent);
   const load = useTaskStore((st) => st.load);
@@ -279,6 +283,7 @@ export default function App() {
   }, [closeSettings, openEditor, openSettings, setPaletteOpen, undo]);
 
   return (
+    <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
       <div className={styles.app}>
         <a
@@ -295,8 +300,28 @@ export default function App() {
         <div className={styles.main}>
           {status === 'unavailable' && (
             <div className={styles.banner} role="alert">
-              <span>{s.storageUnavailable}</span>
+              <span>{quotaWarning ? s.storageQuota : s.storageUnavailable}</span>
               <span className={styles.bannerActions}>
+                {quotaWarning && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void (async () => {
+                        const st = useTaskStore.getState();
+                        const points = await st.getRecoveryPoints().catch(() => []);
+                        await st.clearRecoveryHistory(
+                          points.map((point) =>
+                            typeof point.id === 'string' ? point.id : null,
+                          ),
+                        );
+                        st.dismissQuotaWarning();
+                        await st.retryStorage();
+                      })();
+                    }}
+                  >
+                    {s.clearRecoveryHistory}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => useTaskStore.getState().exportEmergencyBackup()}
@@ -383,5 +408,6 @@ export default function App() {
         <ToastHost />
       </div>
     </MotionConfig>
+    </LazyMotion>
   );
 }

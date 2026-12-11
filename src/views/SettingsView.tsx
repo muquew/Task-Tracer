@@ -13,6 +13,7 @@ import { useThemeStore, type ThemePreference } from '../store/theme';
 import { showToast } from '../store/toast';
 import { useUiStore, type SettingsTab } from '../store/ui';
 import { ChevronLeftIcon, XIcon } from '../components/icons';
+import { checkForUpdate, useInstallPrompt } from '../pwa';
 import sheet from '../components/Sheet.module.css';
 import styles from './SettingsView.module.css';
 
@@ -123,6 +124,9 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
   const importInput = useRef<HTMLInputElement>(null);
   const viewsInput = useRef<HTMLInputElement>(null);
   const readToken = useRef(0);
+  const [readingFile, setReadingFile] = useState<string | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const { canInstall, promptInstall } = useInstallPrompt();
 
   const tabLabel = (value: SettingsTab) =>
     value === 'appearance'
@@ -193,6 +197,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
   const onImportFile = async (file: File | undefined) => {
     if (!file) return;
     const token = ++readToken.current;
+    setReadingFile(file.name);
     try {
       const text = await file.text();
       if (token !== readToken.current) return;
@@ -209,12 +214,15 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
       });
     } catch {
       if (token === readToken.current) showToast(s.importFailed, { tone: 'error' });
+    } finally {
+      if (token === readToken.current) setReadingFile(null);
     }
   };
 
   const onViewsFile = async (file: File | undefined) => {
     if (!file) return;
     const token = ++readToken.current;
+    setReadingFile(file.name);
     try {
       const text = await file.text();
       if (token !== readToken.current) return;
@@ -222,6 +230,8 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
       setViewsImport({ ...prepared, text });
     } catch {
       if (token === readToken.current) showToast(s.importFailed, { tone: 'error' });
+    } finally {
+      if (token === readToken.current) setReadingFile(null);
     }
   };
 
@@ -426,6 +436,26 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
 
         {tab === 'data' && (
           <>
+            {readingFile && (
+              <div className={styles.group} role="status">
+                <div className={styles.row}>
+                  <span>
+                    {s.readingFile}
+                    <small>{readingFile}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    onClick={() => {
+                      readToken.current += 1;
+                      setReadingFile(null);
+                    }}
+                  >
+                    {s.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className={styles.group}>
               <div className={styles.row}>
                 <span>
@@ -893,6 +923,34 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                     : '—'}
                 </span>
               </div>
+              <button
+                type="button"
+                className={styles.actionRow}
+                onClick={() => {
+                  setUpdateStatus(s.checkingUpdate);
+                  void checkForUpdate().then((result) =>
+                    setUpdateStatus(
+                      result === 'ready'
+                        ? s.updateReady
+                        : result === 'latest'
+                          ? s.updateLatest
+                          : result,
+                    ),
+                  );
+                }}
+              >
+                {s.checkForUpdate}
+                {updateStatus ? <span className={styles.value}>{updateStatus}</span> : null}
+              </button>
+              {canInstall && (
+                <button
+                  type="button"
+                  className={styles.actionRow}
+                  onClick={() => void promptInstall()}
+                >
+                  {s.installApp}
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.actionRow}

@@ -217,6 +217,17 @@ export class TaskRepository {
     this.db.close();
   }
 
+  /** Startup write-probe: proves the database accepts writes (private-mode /
+   * quota-locked stores can open read-only). Put+delete in one transaction
+   * leaves no residue and does not advance taskRevision. */
+  async probeWrite(): Promise<void> {
+    await this.transaction(['config'], 'readwrite', 'Storage write probe failed', async (tx) => {
+      const store = tx.objectStore('config');
+      await requestResult(store.put({ key: '__write_probe__', value: this.now() }));
+      await requestResult(store.delete('__write_probe__'));
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Transaction plumbing
   // -------------------------------------------------------------------------
