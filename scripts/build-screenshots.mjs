@@ -47,7 +47,7 @@ if (base) {
     );
     process.exit(1);
   }
-  base = parsed.origin;
+  base = parsed.href.replace(/\/$/, '');
 }
 
 /** Kill the preview server's whole process group (npx → vite). */

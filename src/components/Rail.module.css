@@ -130,6 +130,8 @@
   font-size: var(--text-md);
   color: var(--ink2);
 }
+/* Explicit closed-fold hiding (WebKit moved-node quirk). */
+.review:not([open]) > :not(summary) { display: none; }
 .reviewSummary {
   font-size: var(--text-xs);
   font-weight: 640;

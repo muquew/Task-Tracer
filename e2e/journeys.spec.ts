@@ -135,6 +135,12 @@ test.describe('keyboard-only journey', () => {
     const checkbox = page.getByRole('checkbox', { name: '标记为已完成: 键盘任务E2E' });
     await checkbox.focus();
     await page.keyboard.press('Space');
+    // All done: the row collapses into the completed fold; open it
+    // from the keyboard to see the checked box.
+    const fold = page.locator('summary:visible', { hasText: '已完成' });
+    await expect(fold).toBeVisible();
+    await fold.focus();
+    await page.keyboard.press('Enter');
     await expect(
       page.getByRole('checkbox', { name: '标记为未完成: 键盘任务E2E' }),
     ).toBeChecked();

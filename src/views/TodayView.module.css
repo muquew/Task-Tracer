@@ -342,6 +342,9 @@ h1.title {
   padding: 0;
 }
 .completedFold { margin-top: 28px; }
+/* Explicit: WebKit can leave moved-in content visible in a closed
+   details; the fold must actually fold everywhere. */
+.completedFold:not([open]) > :not(summary) { display: none; }
 .completedFold > summary {
   cursor: pointer;
   color: var(--ink2);

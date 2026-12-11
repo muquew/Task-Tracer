@@ -112,7 +112,10 @@ test.describe('pwa update prompt', () => {
 
       // First install: fresh context, no prior worker. Wait until the
       // worker controls the page, then give any prompt a chance to
-      // (wrongly) appear.
+      // (wrongly) appear. The fixture origin is not the suite origin,
+      // so the storageState onboarding flag does not apply there —
+      // seed it directly or the intro dialog blocks capture.
+      await page.addInitScript(() => localStorage.setItem('onboarding-done', '1'));
       await page.goto(`${fixture.origin}/`);
       await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
       // A task created under the old shell must survive the update.
@@ -157,30 +160,48 @@ test.describe('pwa update prompt', () => {
       await page
         .getByRole('checkbox', { name: '标记为已完成: 更新前任务E2E' })
         .click();
-      const toast = page.locator('[data-notification-stack] [role="status"]').first();
-      await expect(toast).toBeVisible();
-      const boxes = await page.evaluate(() => {
-        const stack = document.querySelector('[data-notification-stack]');
-        if (!stack) return [];
-        return [...stack.children].map((el) => {
-          const r = el.getBoundingClientRect();
-          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
-        });
+      // The update prompt is also role=status; wait for the
+      // completed toast specifically, then for all three slots.
+      const toast = page.locator('[data-notification-stack] [role="status"]', {
+        hasText: '已完成',
       });
-      expect(boxes.length).toBeGreaterThanOrEqual(3);
-      for (let i = 0; i < boxes.length; i += 1) {
-        for (let j = i + 1; j < boxes.length; j += 1) {
-          const a = boxes[i]!;
-          const b = boxes[j]!;
-          const overlap =
-            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          expect(overlap).toBe(false);
-        }
-      }
+      await expect(toast).toBeVisible();
+      const readBoxes = () =>
+        page.evaluate(() => {
+          const stack = document.querySelector('[data-notification-stack]');
+          if (!stack) return [];
+          return [...stack.children].map((el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+          });
+        });
+      // Poll: the toast's enter animation translates it over the
+      // slot below for a few frames; settled boxes must not overlap.
+      await expect
+        .poll(async () => {
+          const boxes = await readBoxes();
+          if (boxes.length < 3) return false;
+          for (let i = 0; i < boxes.length; i += 1) {
+            for (let j = i + 1; j < boxes.length; j += 1) {
+              const a = boxes[i]!;
+              const b = boxes[j]!;
+              if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+                return false;
+              }
+            }
+          }
+          return true;
+        })
+        .toBe(true);
 
       // Apply the update: page reloads under the new worker, data intact.
       await prompt.getByRole('button', { name: '更新', exact: true }).click();
       await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled({ timeout: 20_000 });
+      // The task was completed before the update, so it sits in the
+      // collapsed completed fold after reload; open it.
+      await page.locator('summary:visible', { hasText: '已完成' }).click({
+        timeout: 20_000,
+      });
       await expect(page.getByRole('article', { name: '更新前任务E2E' })).toBeVisible({
         timeout: 20_000,
       });
