@@ -74,7 +74,8 @@
     "test:e2e": "playwright test",
     "test:a11y": "playwright test --config playwright.a11y.config.ts",
     "test:roundtrip": "node scripts/verify-roundtrip.mjs",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run test:roundtrip",
+    "test:scripts": "node --test scripts/version.test.mjs",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run test:roundtrip && npm run test:scripts",
     "test:coverage": "vitest run --coverage"
   },
   "type": "module",

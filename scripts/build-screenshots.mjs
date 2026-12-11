@@ -16,7 +16,7 @@
  * The script serves dist/ itself on a scratch port; pass a base URL to
  * shoot an already-running preview instead.
  */
-/* global localStorage -- browser context */
+/* global document, fetch, localStorage, setTimeout -- fetch/setTimeout are Node 22 globals; document/localStorage run in browser context */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

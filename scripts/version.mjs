@@ -4,7 +4,7 @@
  *
  *   npm run version:sync                 sync + verify
  *   npm run version:sync -- --check      verify only (CI drift gate)
- *   npm run release:prepare -- 6.2.0     bump, sync, scaffold changelog
+ *   npm run release:prepare -- 6.2.0     bump, sync, convert Unreleased
  *
  * package.json is the single source of truth. Synced targets:
  * package-lock.json (root + packages[""]), diagnostics constants in
@@ -13,7 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,6 +117,43 @@ function sync({ checkOnly = false } = {}) {
   );
 }
 
+/**
+ * Turn the changelog's Unreleased section into the release section,
+ * preserving its entries verbatim (subheadings included), and leave a
+ * fresh empty Unreleased above it. An empty Unreleased gains a TODO
+ * placeholder so the release workflow's TODO gate still trips. With
+ * no Unreleased section, scaffold a TODO section before the first
+ * release. A version that already has a section is left untouched.
+ * Pure (exported for scripts/version.test.mjs).
+ */
+export function prepareChangelog(changelog, version, date) {
+  const heading = new RegExp(`^## ${version.replaceAll('.', '\\.')}(\\s|$)`, 'm');
+  if (heading.test(changelog)) return { text: changelog, action: 'exists' };
+
+  const unreleased = /^## Unreleased[ \t]*$/m.exec(changelog);
+  if (unreleased) {
+    const bodyStart = unreleased.index + unreleased[0].length;
+    const rest = changelog.slice(bodyStart);
+    const nextSection = /^## /m.exec(rest);
+    const body = nextSection ? rest.slice(0, nextSection.index) : rest;
+    const entries = body.trim() ? body : '\n\n- TODO: release notes.\n\n';
+    const text =
+      changelog.slice(0, unreleased.index) +
+      `## Unreleased\n\n## ${version} — ${date}` +
+      entries +
+      (nextSection ? rest.slice(nextSection.index) : '');
+    return { text, action: 'converted' };
+  }
+
+  const scaffold = `## ${version} — ${date}\n\n- TODO: release notes.\n\n`;
+  const firstSection = changelog.indexOf('\n## ');
+  const text =
+    firstSection === -1
+      ? `${changelog.trimEnd()}\n\n${scaffold}`
+      : changelog.slice(0, firstSection + 1) + scaffold + changelog.slice(firstSection + 1);
+  return { text, action: 'scaffolded' };
+}
+
 function prepare(version) {
   if (!SEMVER.test(version ?? '')) {
     fail('usage: npm run release:prepare -- <x.y.z>');
@@ -125,18 +162,15 @@ function prepare(version) {
   pkg.version = version;
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`);
 
-  const changelog = read('docs/changelog.md');
-  if (!new RegExp(`^## ${version.replaceAll('.', '\\.')}(\\s|$)`, 'm').test(changelog)) {
-    const date = new Date().toISOString().slice(0, 10);
-    const scaffold = `## ${version} — ${date}\n\n- TODO: release notes.\n\n`;
-    const firstSection = changelog.indexOf('\n## ');
-    write(
-      'docs/changelog.md',
-      firstSection === -1
-        ? `${changelog.trimEnd()}\n\n${scaffold}`
-        : changelog.slice(0, firstSection + 1) + scaffold + changelog.slice(firstSection + 1),
+  const date = new Date().toISOString().slice(0, 10);
+  const { text, action } = prepareChangelog(read('docs/changelog.md'), version, date);
+  if (action !== 'exists') {
+    write('docs/changelog.md', text);
+    console.log(
+      action === 'converted'
+        ? `version: converted Unreleased into docs/changelog.md section for ${version} (entries preserved)`
+        : `version: scaffolded docs/changelog.md section for ${version} — fill in the notes`,
     );
-    console.log(`version: scaffolded docs/changelog.md section for ${version} — fill in the notes`);
   }
 
   sync();
@@ -145,10 +179,13 @@ function prepare(version) {
   console.log(`version: ${version} prepared. Next: finish changelog notes, commit, tag v${version}.`);
 }
 
-if (command === 'sync') {
-  sync({ checkOnly: args.includes('--check') });
-} else if (command === 'prepare') {
-  prepare(args[1]);
-} else {
-  fail(`unknown command "${command}" (expected sync | prepare)`);
+// Run only as a script; importing (the test) must not execute.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (command === 'sync') {
+    sync({ checkOnly: args.includes('--check') });
+  } else if (command === 'prepare') {
+    prepare(args[1]);
+  } else {
+    fail(`unknown command "${command}" (expected sync | prepare)`);
+  }
 }
