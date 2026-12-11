@@ -1,0 +1,306 @@
+import { create } from 'zustand';
+import { useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
+
+declare const __APP_VERSION__: string;
+
+/**
+ * PWA registration, update flow and install prompt.
+ *
+ * Update contract (legacy must-keep): a new bundle installs in the
+ * background and waits; the page prompts; accepting refuses to reload
+ * over unsaved work (dirty editor draft, quick-capture text); only
+ * then does the page post SKIP_WAITING and reload on controllerchange.
+ * Dismissing hides the prompt; checkForUpdate() rediscovers it.
+ */
+
+export type UpdateCheckStatus = 'idle' | 'checking' | 'latest' | 'ready' | 'offline' | 'error';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface PwaState {
+  /** A newer bundle is installed (waiting) or activated, not yet loaded. */
+  updateReady: boolean;
+  updateDismissed: boolean;
+  /** Last applyUpdate() was refused because of unsaved work. */
+  updateBlockedByDraft: boolean;
+  checkStatus: UpdateCheckStatus;
+  canInstall: boolean;
+  installDismissed: boolean;
+  /** Bundle version this page is running (SW handshake), if known. */
+  clientVersion: string | null;
+}
+
+export const usePwaStore = create<PwaState>(() => ({
+  updateReady: false,
+  updateDismissed: false,
+  updateBlockedByDraft: false,
+  checkStatus: 'idle',
+  canInstall: false,
+  installDismissed: false,
+  clientVersion: null,
+}));
+
+let registration: ServiceWorkerRegistration | null = null;
+let deferredInstall: BeforeInstallPromptEvent | null = null;
+let reloadOnControllerChange = false;
+let registered = false;
+
+/** Editor persists its dirty draft under this key (components/Editor). */
+const EDITOR_DRAFT_KEY = 'task-tracer-editor-draft';
+
+/**
+ * Unsaved work an update reload would destroy: a dirty editor draft
+ * (persisted by the editor while dirty, incl. a recovered draft) or
+ * unsubmitted quick-capture text.
+ */
+export function hasUnsavedWork(): boolean {
+  try {
+    if (localStorage.getItem(EDITOR_DRAFT_KEY)) return true;
+  } catch {
+    /* storage unavailable: fall through to DOM checks */
+  }
+  const capture = document.querySelector<HTMLInputElement>('[data-capture-input]');
+  return Boolean(capture && capture.value.trim());
+}
+
+function askVersion(worker: ServiceWorker): Promise<string | null> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = window.setTimeout(() => resolve(null), 3000);
+    channel.port1.onmessage = (event: MessageEvent) => {
+      window.clearTimeout(timer);
+      const data = event.data as { type?: string; version?: string } | null;
+      resolve(data?.type === 'SW_VERSION' && data.version ? data.version : null);
+    };
+    try {
+      worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+    } catch {
+      window.clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
+function reportClientVersion(): void {
+  const version = usePwaStore.getState().clientVersion;
+  const controller = navigator.serviceWorker?.controller;
+  if (version && controller) {
+    controller.postMessage({ type: 'CLIENT_VERSION', version });
+  }
+}
+
+function markUpdateReady(): void {
+  usePwaStore.setState({ updateReady: true, checkStatus: 'ready' });
+}
+
+function watchInstalling(worker: ServiceWorker): void {
+  worker.addEventListener('statechange', () => {
+    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+      markUpdateReady();
+    }
+  });
+}
+
+/** ?task=<id> (notificationclick openWindow fallback): open the editor. */
+function handleTaskParam(): void {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('task');
+  if (raw === null) return;
+  params.delete('task');
+  const query = params.toString();
+  window.history.replaceState(
+    null,
+    '',
+    window.location.pathname + (query ? `?${query}` : '') + window.location.hash,
+  );
+  const taskId = Number(raw);
+  if (!Number.isInteger(taskId)) return;
+  const open = () => {
+    if (useTaskStore.getState().tasks.some((task) => task.id === taskId)) {
+      useUiStore.getState().openEditor(taskId);
+    }
+  };
+  if (useTaskStore.getState().status === 'ready') {
+    open();
+  } else {
+    const unsubscribe = useTaskStore.subscribe((state) => {
+      if (state.status === 'ready') {
+        unsubscribe();
+        open();
+      } else if (state.status === 'unavailable') {
+        unsubscribe();
+      }
+    });
+  }
+}
+
+export function registerPwa(): void {
+  if (registered) return;
+  registered = true;
+  handleTaskParam();
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstall = event as BeforeInstallPromptEvent;
+    usePwaStore.setState({ canInstall: true, installDismissed: false });
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    usePwaStore.setState({ canInstall: false });
+  });
+
+  if (!import.meta.env.PROD) return;
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data as { type?: string } | null;
+    if (data?.type === 'REPORT_CLIENT_VERSION') reportClientVersion();
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadOnControllerChange) {
+      window.location.reload();
+    } else if (usePwaStore.getState().clientVersion) {
+      // A new worker activated behind this page (e.g. accepted in
+      // another tab): offer the reload here too, never force it.
+      markUpdateReady();
+    }
+  });
+
+  const start = async () => {
+    try {
+      registration = await navigator.serviceWorker.register(
+        `${import.meta.env.BASE_URL}sw.js`,
+        { scope: import.meta.env.BASE_URL, updateViaCache: 'none' },
+      );
+    } catch {
+      return; // offline-first is progressive enhancement; app still runs
+    }
+    if (registration.waiting && navigator.serviceWorker.controller) {
+      markUpdateReady();
+    }
+    registration.addEventListener('updatefound', () => {
+      if (registration?.installing) watchInstalling(registration.installing);
+    });
+
+    // Capture the bundle version that served this page BEFORE any
+    // update can swap the controller: cleanup uses it to protect
+    // this tab's assets. Fallback: app version (no hash).
+    const controller = navigator.serviceWorker.controller;
+    const version =
+      (controller ? await askVersion(controller) : null) ??
+      (registration.active ? await askVersion(registration.active) : null) ??
+      __APP_VERSION__;
+    usePwaStore.setState({ clientVersion: version });
+    reportClientVersion();
+  };
+  if (document.readyState === 'complete') {
+    void start();
+  } else {
+    window.addEventListener('load', () => void start(), { once: true });
+  }
+}
+
+/**
+ * Manual update check (Settings → Help wires this up). Requests a
+ * fresh sw.js; resolves with the resulting status. Installs that take
+ * longer than 40s report 'error' (legacy bound) and restore control.
+ */
+export async function checkForUpdate(): Promise<UpdateCheckStatus> {
+  const setStatus = (checkStatus: UpdateCheckStatus) => {
+    usePwaStore.setState({ checkStatus });
+    return checkStatus;
+  };
+  if (usePwaStore.getState().updateReady) {
+    usePwaStore.setState({ updateDismissed: false });
+    return setStatus('ready');
+  }
+  if (!registration) {
+    return setStatus(navigator.onLine ? 'error' : 'offline');
+  }
+  setStatus('checking');
+  try {
+    await registration.update();
+  } catch {
+    return setStatus(navigator.onLine ? 'error' : 'offline');
+  }
+  if (registration.waiting) {
+    markUpdateReady();
+    usePwaStore.setState({ updateDismissed: false });
+    return 'ready';
+  }
+  const installing = registration.installing;
+  if (!installing) return setStatus('latest');
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(setStatus('error')), 40_000);
+    installing.addEventListener('statechange', () => {
+      if (installing.state === 'installed') {
+        window.clearTimeout(timer);
+        markUpdateReady();
+        usePwaStore.setState({ updateDismissed: false });
+        resolve('ready');
+      } else if (installing.state === 'redundant') {
+        window.clearTimeout(timer);
+        resolve(setStatus(navigator.onLine ? 'error' : 'offline'));
+      }
+    });
+  });
+}
+
+/**
+ * Accept the update. Refuses (without any native unload dialog) while
+ * unsaved work exists; the prompt surfaces the refusal and the user
+ * can retry after saving/clearing.
+ */
+export function applyUpdate(): { ok: boolean; reason?: 'unsaved' | 'no-update' } {
+  if (!usePwaStore.getState().updateReady) return { ok: false, reason: 'no-update' };
+  if (hasUnsavedWork()) {
+    usePwaStore.setState({ updateBlockedByDraft: true, updateDismissed: false });
+    return { ok: false, reason: 'unsaved' };
+  }
+  usePwaStore.setState({ updateBlockedByDraft: false });
+  const waiting = registration?.waiting;
+  if (waiting) {
+    reloadOnControllerChange = true;
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+    // Safety net: if controllerchange never fires (worker already
+    // active in another scope state), reload anyway.
+    window.setTimeout(() => {
+      if (reloadOnControllerChange) window.location.reload();
+    }, 5000);
+  } else {
+    // Already activated behind this page: a plain reload loads it.
+    window.location.reload();
+  }
+  return { ok: true };
+}
+
+export function dismissUpdate(): void {
+  usePwaStore.setState({ updateDismissed: true, updateBlockedByDraft: false });
+}
+
+export function dismissInstall(): void {
+  usePwaStore.setState({ installDismissed: true });
+}
+
+export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
+  if (!deferredInstall) return 'unavailable';
+  const event = deferredInstall;
+  deferredInstall = null;
+  usePwaStore.setState({ canInstall: false });
+  await event.prompt();
+  const choice = await event.userChoice;
+  return choice.outcome;
+}
+
+/** Hook for a Settings/sidebar install button. */
+export function useInstallPrompt(): {
+  canInstall: boolean;
+  promptInstall: typeof promptInstall;
+} {
+  const canInstall = usePwaStore((state) => state.canInstall);
+  return { canInstall, promptInstall };
+}

@@ -5,24 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Task Tracer</title>
     <meta name="description" content="Local-first task planner. Offline, no account, your data stays on your device." />
-    <link rel="icon" href="/fav/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/fav/favicon-32x32.png" />
-    <link rel="apple-touch-icon" href="/fav/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.json" />
-    <script>
-      // Apply persisted theme before first paint (key shared with v5: `theme`).
-      (function () {
-        try {
-          var t = localStorage.getItem('theme');
-          var dark =
-            t === 'dark' ||
-            (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        } catch (e) {
-          document.documentElement.dataset.theme = 'light';
-        }
-      })();
-    </script>
+    <meta name="theme-color" content="#f6f2ea" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Task Tracer" />
+    <link rel="icon" href="./fav/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./fav/favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="./fav/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.json" />
+    <script src="./theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

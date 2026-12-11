@@ -1,16 +1,19 @@
 {
   "id": "./",
   "name": "Task Tracer",
-  "short_name": "TaskTracer",
+  "short_name": "Task Tracer",
   "description": "A local-first PWA for tasks, routines, reminders, calendar planning, statistics, import/export backups, and offline use.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f8f6",
-  "theme_color": "#f7f8f6",
-  "categories": ["productivity", "utilities"],
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "fav/android-chrome-192x192.png",
@@ -46,6 +49,19 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Today",
+      "short_name": "Today",
+      "description": "Open Task Tracer on today.",
+      "url": "./",
+      "icons": [
+        {
+          "src": "fav/android-chrome-192x192.png",
+          "type": "image/png",
+          "sizes": "192x192"
+        }
+      ]
+    },
     {
       "name": "Quick Capture",
       "short_name": "Capture",
