@@ -10,13 +10,13 @@ Task Tracer 6.0.0 是浏览器本地优先的静态 PWA：React 19 + Vite + Type
 | 构建 | Vite 7 | `npm run build` = `tsc -b && vite build`，产物 `dist/` |
 | 状态 | Zustand 5 | 四个 store：tasks / ui / theme / toast，见下 |
 | 动效 | Motion 12 | `MotionConfig reducedMotion="user"` 全局尊重系统偏好 |
-| 无障碍原语 | Radix（Dialog / DropdownMenu / Popover） | 焦点管理、Esc、aria 由原语保证，不手写 |
+| 无障碍原语 | Radix（Dialog / DropdownMenu） | 焦点管理、Esc、aria 由原语保证，不手写 |
 | 样式 | CSS Modules + design tokens | 无 CSS 框架；token 集中在 `src/styles/tokens.css` |
 | 存储 | IndexedDB（原生 API 封装） | `TaskTrackerDB` v2，见「数据层契约」 |
 | 测试 | Vitest（单元） | `src/**/*.test.ts`，node 环境，fake-indexeddb |
 | 托管 | Vercel 静态站点 | 合并 `main` 自动部署；安全响应头在 `vercel.json` |
 
-运行时依赖只有 react / react-dom / zustand / motion / 三个 Radix 包。字体 Geist 自托管在 `public/fonts/`，无任何第三方网络请求。
+运行时依赖只有 react / react-dom / zustand / motion / Radix 原语包。字体 Geist 自托管在 `public/fonts/`，无任何第三方网络请求。
 
 ## 模块地图
 
@@ -57,7 +57,7 @@ src/
   styles/             tokens.css（设计 token）+ global.css
   dev/                开发夹具（rich-fixture.json 等，不进生产包逻辑）
 public/               manifest.json、图标、字体、历史下载包、robots/sitemap
-docs/                 本文档与截图资产（docs/assets/）
+docs/                 本文档、data-format.md、development.md 与截图资产（docs/assets/）
 ```
 
 依赖方向：`views/components → store → data/domain`。`domain/` 是纯函数：当前时间、已知项目/标签名、时区都由调用者显式传入，模块加载时不访问页面或存储，因此可直接单元测试。`data/` 不认识 React；`store/tasks.ts` 是唯一同时握有 repository 与 UI 状态的编排层。视图只读 store 的快照与动作，不直接碰 IndexedDB。
@@ -66,25 +66,7 @@ docs/                 本文档与截图资产（docs/assets/）
 
 ## 数据层契约（红线）
 
-以下三项是与 5.3.0 的兼容面，改动即破坏用户数据，任何修改必须有显式迁移方案并经 Jason 批准：
-
-1. **IndexedDB**：库名 `TaskTrackerDB`，版本 2；object store `tasks`（keyPath `id`，`dueDate` 索引）与 `config`（keyPath `key`）。打开时只做 create-if-missing，不升版本、不迁移。`config` 键：`taskRevision`、`recoveryHistory`、`savedViews`、`language`、`notifications_enabled`、`lastBackupAt`、`lastTaskBackup`。
-2. **Task 记录形状**：`src/data/types.ts` 的字段集（29 个任务字段，含 `focusDate` 今日计划、`dueLocalDate/Time/TimeZone` 本地截止语义、重复与提醒字段、归档与完成时间）。未知字段须原样 round-trip，不得丢弃。
-3. **备份格式 2.4**：JSON 信封 + FNV-1a 校验和；6.0.0 导出可被 5.3.0 导入，反之亦然。保存视图是独立 JSON 文件，不进任务备份。CSV 只是报表，不可恢复。
-
-### 并发与事务
-
-- 每次任务写入在一个覆盖 `tasks` + `config` 两 store 的 readwrite 事务内完成，由 `taskRevision` 乐观并发计数把关：调用者（store 层）持有自己观察到的 revision 并以 `expectedRevision` 传入；不匹配则抛 `TaskConflictError` 且零写入。提交成功 revision 恰好 +1。
-- 原子性：任务变更与其相关 config（恢复点、备份元数据、保存视图）必须在同一事务。读取快照时 tasks 与 revision 在同一 readonly 事务内取，保证配对。
-- 跨标签页：靠 focus / visibility / 30 秒轮询检测 revision 或保存视图变化后重载；不做 storage 事件即时同步，打开中的编辑器不实时更新（已知取舍）。
-
-### 恢复点（checkpoints）
-
-写入前可对旧任务集打检查点存入 `recoveryHistory`：历史为空、距上次 ≥5 分钟（`RECOVERY_INTERVAL_MS = 300000`）、或调用者强制（导入替换、恢复、清空等破坏性操作前）时生成；最多保留 10 个（`RECOVERY_LIMIT`）。恢复某个恢复点前先强制生成当前检查点，因此恢复本身可逆。恢复点与任务同库存储，清除站点数据时一并消失——它不是外部备份。
-
-### 导入语义
-
-导入先预览（数量、来源版本、重复 ID、文件内重名、校验和状态），零写入；替换模式先下载当前快照再执行，合并模式逐冲突 keep/skip/replace；校验和不通过须显式确认风险；预览后 revision 若已变化（stale approval），必须重新预览确认。导入整体可撤销。
+与 5.3.0 的兼容面有三项：IndexedDB（`TaskTrackerDB` v2，`tasks`/`config` 两 store）、Task 记录字段集（未知字段原样 round-trip）、备份格式 2.4（JSON 信封 + FNV-1a 校验和；保存视图独立文件，CSV 仅报表）。写入契约（双 store 单事务、`expectedRevision` 把关、revision 恰好 +1、冲突零写入）、恢复点规则（≤10 个、间隔 ≥5 分钟、破坏性操作前强制）与导入语义（预览零写入、合并逐冲突、替换先快照、整体可撤销）同属红线。完整契约见 [data-format.md](data-format.md)；任何改动必须有显式迁移方案并经 Jason 批准。
 
 ## 设计系统
 
@@ -104,21 +86,4 @@ Service Worker 源模板 `public/sw.js`，构建时 `scripts/build-sw.mjs` 扫�
 
 ## 构建与部署
 
-```bash
-npm ci
-npm run dev        # Vite 开发服务器（HMR）
-npm run build      # tsc -b && vite build → dist/
-npm run preview    # 本地预览生产构建
-```
-
-生产站点 https://todo.muquew.com/ 由 Vercel 托管：**合并到 `main` 即自动部署**，合并等于发布，未经 Jason 批准不得推送/合并 `main`。`vercel.json` 携带安全响应头（CSP、Referrer-Policy、X-Content-Type-Options、X-Frame-Options、Permissions-Policy），部署时必须保留。`vercel.json`：buildCommand `npm run build && node scripts/build-sw.mjs`，outputDirectory `dist`。
-
-便携包：生产构建打成 ZIP + SHA-256 供下载，解压后用任意静态 HTTP 服务即可运行；不同 origin 是独立工作区，靠 JSON 备份迁移。历史版本 ZIP 存放在 `public/downloads/`（4.15.1–5.3.0），不覆盖已发布字节与校验和。打包命令 `npm run build:release`（构建 + `scripts/build-zip.mjs` 确定性 ZIP），产物 `public/downloads/task-tracer-6.0.0.zip` + `.sha256`，包内含独立 `vercel.json` 与 `integrity.json`。
-
-## 测试策略
-
-- **单元测试（Vitest）**：`src/**/*.test.ts`，覆盖 domain 纯逻辑（记录/搜索语法、日期与 DST、重复、提醒、库筛选、设置/新鲜度）与 data 层（备份编解码 round-trip、normalize、repository 事务/revision/恢复点，fake-indexeddb）。`npm test` 全量跑，`npm run typecheck` 与 `npm run lint` 为静态门。
-- **数据兼容夹具**：5.3.0 备份夹具（`src/data/fixtures/`，来源见该目录 README）导入后零差异 round-trip 是 Phase 0 定下的契约；`npm run test:roundtrip` 已纳入 `npm run check` 与 CI，改 data 层必须保持其绿。
-- **行为/e2e 测试**：`npm run test:e2e`（Playwright Chromium，`e2e/`，语义定位）覆盖捕获语法、完成/重复/撤销、今日计划、任务库搜索/批量、编辑器草稿恢复、5.3.0 夹具导入导出往返、保存视图、主题/语言、离线持久化。
-- **无障碍**：焦点可见、skip link、roving tabindex（设置页签）、单一 toast live region、aria 由 Radix 原语保证；改界面须中英双语 + 键盘 + 窄屏实际走查，自动化通过不代替走查。axe-core 审计已脚本化：`npm run test:a11y`（`e2e/a11y.spec.ts`，CI e2e job 内一步）扫 Today/Library/Settings/Editor/Palette × zh 明暗 + en 明暗抽样 + 移动端 Today 明暗，serious/critical 为门。
-- 导入/恢复/浏览器测试一律用一次性 profile 与合成数据，禁止拿真实备份做测试夹具提交进仓库。
+生产站点 https://todo.muquew.com/ 由 Vercel 托管，合并到 `main` 即自动部署（合并等于发布）；`vercel.json` 的安全响应头必须保留。命令、测试策略、截图资产与发布流程见 [development.md](development.md)。
