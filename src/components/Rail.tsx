@@ -79,8 +79,9 @@ export function Rail() {
         <div className={`${styles.block} ${styles.nextBlock}`}>
           <div className={styles.label}>{s.nextUp}</div>
           <div className={styles.nextTime}>
-            {next.dueLocalDate === todayKey ? next.dueLocalTime : next.dueLocalDate}
-            {next.dueLocalDate === todayKey && next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}
+            {next.dueLocalDate === todayKey
+              ? (next.dueLocalTime ?? '')
+              : `${next.dueLocalDate}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
           </div>
           <div className={styles.nextTitle}>{next.name}</div>
           {next.project && <p className={styles.nextMeta}>{next.project}</p>}

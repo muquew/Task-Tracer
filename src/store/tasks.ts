@@ -87,9 +87,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   seedDevFixture: async () => {
     if (!import.meta.env.DEV) return;
-    const [{ default: richFixture }, { default: viewsFixture }] = await Promise.all([
-      import('../dev/rich-fixture.json'),
-      import('../dev/saved-views-fixture.json'),
+    // Fetched (not imported) so fixture JSON never enters the prod bundle;
+    // Vite dev server serves /src files directly.
+    const [richFixture, viewsFixture] = await Promise.all([
+      fetch('/src/dev/rich-fixture.json').then((r) => r.json() as Promise<unknown>),
+      fetch('/src/dev/saved-views-fixture.json').then((r) => r.json() as Promise<unknown>),
     ]);
     const repo = await ensureRepository();
     const parsed = parseTaskBackup(richFixture);
@@ -103,9 +105,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
 /** Deterministic project color from the muted palette in tokens.css. */
 export function projectColor(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return `var(--proj-${h % 8})`;
+  // FNV-1a with final mix — plain polynomial hash collides on short CJK names.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x5bd1e995);
+  h ^= h >>> 15;
+  return `var(--proj-${(h >>> 0) % 8})`;
 }
 
 export function localDateKey(d: Date): string {
