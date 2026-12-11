@@ -316,6 +316,17 @@ describe('config + saved views + backup status (§3)', () => {
       .toEqual({ recorded: false, taskRevision: 2 });
     const [stored] = (await repo.readTaskSnapshot()).tasks;
     expect(stored?.lastReminderAt).toBe('2026-12-11T23:45:00.000Z');
+    // First delivery: repeat budget untouched.
+    expect(stored?.reminderRepeatCount).toBe(0);
+    // A repeat delivery increments the persisted count.
+    const repeatExpected = {
+      id: 1, key: key(task), snoozedUntil: null,
+      lastReminderAt: '2026-12-11T23:45:00.000Z',
+    };
+    expect(await repo.recordReminderDelivery(repeatExpected, '2026-12-11T23:50:00.000Z', key))
+      .toEqual({ recorded: true, taskRevision: 3 });
+    const [afterRepeat] = (await repo.readTaskSnapshot()).tasks;
+    expect(afterRepeat?.reminderRepeatCount).toBe(1);
     repo.close();
   });
 });

@@ -112,15 +112,39 @@ describe('DST / month-end / leap successors', () => {
     const next = dates.calculateNextRepeatDueFields(task, dates.getTaskRepeatRule(task));
     expect(next.dueLocalDate).toBe('2026-03-08');
   });
-  it('monthly Jan 31 clamps then continues from the clamped day (legacy; monthly-last is the month-end rule)', () => {
-    let task = makeTask(1, { repeatType: 'monthly', dueLocalDate: '2026-01-31', dueLocalTime: '10:00' });
-    const seq: (string | null)[] = [task.dueLocalDate];
+  it('monthly anchor day survives clamped months via successors (Jan 31 → Feb 28 → Mar 31)', () => {
+    let tasks = [makeTask(1, { repeatType: 'monthly', dueLocalDate: '2026-01-31', dueLocalTime: '10:00' })];
+    const seq: (string | null)[] = ['2026-01-31'];
     for (let i = 0; i < 4; i++) {
-      const next = dates.calculateNextRepeatDueFields(task, dates.getTaskRepeatRule(task));
-      seq.push(next.dueLocalDate);
-      task = { ...task, ...next };
+      const current = tasks.find((t) => !t.completed) as Task;
+      const result = setCompleted(tasks, [current.id], true, dates, NOW, OPTS);
+      tasks = result.tasks;
+      const successor = result.successors[0] as Task;
+      seq.push(successor.dueLocalDate);
+      expect(successor.repeatAnchorDay).toBe(31);
     }
-    expect(seq).toEqual(['2026-01-31', '2026-02-28', '2026-03-28', '2026-04-28', '2026-05-28']);
+    expect(seq).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+  });
+  it('monthly anchor survives clamped months via skip, leap year included', () => {
+    let tasks = [makeTask(1, { repeatType: 'monthly', dueLocalDate: '2024-01-31', dueLocalTime: '10:00' })];
+    const seq: (string | null)[] = ['2024-01-31'];
+    for (let i = 0; i < 3; i++) {
+      tasks = skipRepeat(tasks, 1, dates);
+      seq.push(tasks[0]?.dueLocalDate ?? null);
+      expect(tasks[0]?.repeatAnchorDay).toBe(31);
+    }
+    expect(seq).toEqual(['2024-01-31', '2024-02-29', '2024-03-31', '2024-04-30']);
+  });
+  it('monthly anchored on the 29th returns to the 29th after February', () => {
+    let tasks = [makeTask(1, { repeatType: 'monthly', dueLocalDate: '2024-02-29', dueLocalTime: '10:00' })];
+    const seq: (string | null)[] = ['2024-02-29'];
+    for (let i = 0; i < 12; i++) {
+      tasks = skipRepeat(tasks, 1, dates);
+      seq.push(tasks[0]?.dueLocalDate ?? null);
+    }
+    expect(seq[12]).toBe('2025-02-28');
+    tasks = skipRepeat(tasks, 1, dates);
+    expect(tasks[0]?.dueLocalDate).toBe('2025-03-29');
   });
   it('monthly-last Jan 31 -> Feb 28 -> Mar 31', () => {
     let task = makeTask(1, { repeatType: 'monthly-last', dueLocalDate: '2026-01-31', dueLocalTime: '10:00' });

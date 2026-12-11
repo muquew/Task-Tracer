@@ -189,6 +189,41 @@ describe('normalizeLoadedTasks (§2.8)', () => {
   });
 });
 
+describe('optional 6.0.0 fields (repeatAnchorDay / reminderRepeatCount)', () => {
+  it('load keeps valid values, drops invalid, absent stays absent', () => {
+    const { tasks, changed } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, repeatType: 'monthly', repeatAnchorDay: 31, reminderRepeatCount: 4 }),
+        canonicalTask({ id: 2, repeatType: 'monthly', repeatAnchorDay: 99, reminderRepeatCount: -3 }),
+        canonicalTask({ id: 3, repeatType: 'daily', repeatAnchorDay: 15 }),
+        canonicalTask({ id: 4 }),
+      ],
+      opts,
+    );
+    expect(tasks[0]?.repeatAnchorDay).toBe(31);
+    expect(tasks[0]?.reminderRepeatCount).toBe(4);
+    expect(tasks[1] && 'repeatAnchorDay' in tasks[1]).toBe(false);
+    expect(tasks[1] && 'reminderRepeatCount' in tasks[1]).toBe(false);
+    expect(tasks[2] && 'repeatAnchorDay' in tasks[2]).toBe(false);
+    expect(tasks[3] && 'repeatAnchorDay' in tasks[3]).toBe(false);
+    expect(changed).toBe(true);
+  });
+
+  it('import whitelists valid optional fields and clamps the count', () => {
+    const [monthly, daily] = normalizeImportedTasks(
+      [
+        canonicalTask({ id: 1, repeatType: 'monthly', repeatAnchorDay: 31, reminderRepeatCount: 999 }),
+        canonicalTask({ id: 2, repeatType: 'daily', repeatAnchorDay: 31, reminderRepeatCount: 0 }),
+      ],
+      opts,
+    );
+    expect(monthly?.repeatAnchorDay).toBe(31);
+    expect(monthly?.reminderRepeatCount).toBe(10);
+    expect(daily && 'repeatAnchorDay' in daily).toBe(false);
+    expect(daily && 'reminderRepeatCount' in daily).toBe(false);
+  });
+});
+
 describe('normalizeImportedTasks (§6.3)', () => {
   it('whitelists to exactly 29 fields, dropping unknown fields', () => {
     const [task] = normalizeImportedTasks(

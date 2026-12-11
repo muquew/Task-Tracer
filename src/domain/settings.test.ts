@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../data/types';
-import { dueReminders, nextReminderAt, nextReminderWakeAt, reminderKey } from './reminders';
+import {
+  dueReminders,
+  nextReminderAt,
+  nextReminderWakeAt,
+  reminderKey,
+  reminderRepeatCountAfterDelivery,
+  MAX_REMINDER_REPEATS,
+} from './reminders';
 import { backupFreshness, buildDiagnostics } from './settings';
 
 const NOW = Date.parse('2026-12-11T05:00:00.000Z');
@@ -86,6 +93,67 @@ describe('reminder engine', () => {
     expect(dueReminders([task()], late)).toEqual([]);
     const snoozed = task({ snoozedUntil: '2026-12-11T06:31:00.000Z' });
     expect(dueReminders([snoozed], late)).toHaveLength(1);
+  });
+
+  it('caps repeats at 10 deliveries after the first', () => {
+    const base = task({
+      reminderRepeat: 5,
+      lastReminderAt: '2026-12-11T05:45:00.000Z',
+      reminderRepeatCount: MAX_REMINDER_REPEATS - 1,
+    });
+    expect(nextReminderAt(base, NOW)).toBe(Date.parse('2026-12-11T05:50:00.000Z'));
+    const capped = task({
+      reminderRepeat: 5,
+      lastReminderAt: '2026-12-11T05:50:00.000Z',
+      reminderRepeatCount: MAX_REMINDER_REPEATS,
+    });
+    expect(nextReminderAt(capped, NOW)).toBeNull();
+    expect(dueReminders([capped], NOW + 60 * 60_000)).toEqual([]);
+    expect(nextReminderWakeAt([capped], NOW)).toBeNull();
+  });
+
+  it('stops repeats 24h past the due instant, whichever cap comes first', () => {
+    // Due 2026-12-11T06:00Z; repeat every 60m, count still low.
+    const within = task({
+      reminderRepeat: 60,
+      lastReminderAt: '2026-12-12T05:00:00.000Z',
+      reminderRepeatCount: 3,
+    });
+    expect(nextReminderAt(within, Date.parse('2026-12-12T05:30:00.000Z'))).toBe(
+      Date.parse('2026-12-12T06:00:00.000Z'),
+    );
+    const beyond = task({
+      reminderRepeat: 60,
+      lastReminderAt: '2026-12-12T05:30:00.000Z',
+      reminderRepeatCount: 3,
+    });
+    expect(nextReminderAt(beyond, Date.parse('2026-12-12T05:45:00.000Z'))).toBeNull();
+    // Late wake-up days later does not revive a stale repeat.
+    expect(nextReminderAt(within, Date.parse('2026-12-15T00:00:00.000Z'))).toBeNull();
+  });
+
+  it('simulated engine stops firing after the cap; snooze resets the budget', () => {
+    let t = task({ reminderRepeat: 5 });
+    let now = Date.parse('2026-12-11T05:45:00.000Z');
+    let deliveries = 0;
+    for (let i = 0; i < 50; i++) {
+      const at = nextReminderAt(t, now);
+      if (at === null) break;
+      now = Math.max(now, at);
+      deliveries += 1;
+      t = {
+        ...t,
+        lastReminderAt: new Date(now).toISOString(),
+        reminderRepeatCount: reminderRepeatCountAfterDelivery(t, now),
+      };
+    }
+    // First delivery + MAX_REMINDER_REPEATS repeats, then silence.
+    expect(deliveries).toBe(1 + MAX_REMINDER_REPEATS);
+    expect(t.reminderRepeatCount).toBe(MAX_REMINDER_REPEATS);
+    // Explicit snooze after the cap delivers once and resets the count.
+    const snoozed = { ...t, snoozedUntil: new Date(now + 600_000).toISOString() };
+    expect(nextReminderAt(snoozed, now)).toBe(now + 600_000);
+    expect(reminderRepeatCountAfterDelivery(snoozed, now + 600_000)).toBe(0);
   });
 
   it('skips completed, archived and undated tasks; wake is earliest future', () => {

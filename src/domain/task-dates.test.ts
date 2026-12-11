@@ -324,12 +324,13 @@ describe('repeat normalization (data-compat §2.5)', () => {
         repeatWeekdays: [1, 3],
         repeatPaused: true,
       }),
-    ).toEqual({ type: 'daily', interval: 1, weekdays: [], paused: true });
+    ).toEqual({ type: 'daily', interval: 1, weekdays: [], paused: true, anchorDay: null });
     expect(dates.getTaskRepeatRule({ repeatType: 'none', repeatPaused: 'yes' })).toEqual({
       type: 'none',
       interval: 1,
       weekdays: [],
       paused: false,
+      anchorDay: null,
     });
   });
 
@@ -362,6 +363,7 @@ describe('calculateNextRepeatDueFields', () => {
       interval: 1,
       weekdays: [],
       paused: false,
+      anchorDay: null,
       ...rule,
     });
   }
@@ -396,6 +398,28 @@ describe('calculateNextRepeatDueFields', () => {
     expect(next('2024-01-31', '09:00', 'UTC', { type: 'monthly' }).dueLocalDate).toBe('2024-02-29');
     expect(next('2026-03-31', '09:00', 'UTC', { type: 'monthly' }).dueLocalDate).toBe('2026-04-30');
     expect(next('2026-12-15', '09:00', 'UTC', { type: 'monthly' }).dueLocalDate).toBe('2027-01-15');
+  });
+
+  it('monthly anchor day is preserved across clamped months', () => {
+    // Feb 28 occurrence carrying anchor 31 advances to Mar 31, not Mar 28.
+    expect(
+      next('2026-02-28', '09:00', 'UTC', { type: 'monthly', anchorDay: 31 }).dueLocalDate,
+    ).toBe('2026-03-31');
+    expect(
+      next('2026-04-30', '09:00', 'UTC', { type: 'monthly', anchorDay: 31 }).dueLocalDate,
+    ).toBe('2026-05-31');
+    expect(
+      next('2025-02-28', '09:00', 'UTC', { type: 'monthly', anchorDay: 29 }).dueLocalDate,
+    ).toBe('2025-03-29');
+    // No anchor: current day is the anchor (first occurrence semantics).
+    expect(next('2026-02-28', '09:00', 'UTC', { type: 'monthly' }).dueLocalDate).toBe(
+      '2026-03-28',
+    );
+    expect(dates.getMonthlyAnchorDay({ dueLocalDate: '2026-02-28', repeatAnchorDay: 31 })).toBe(31);
+    expect(dates.getMonthlyAnchorDay({ dueLocalDate: '2026-02-28' })).toBe(28);
+    expect(
+      dates.getTaskRepeatRule({ repeatType: 'monthly', repeatAnchorDay: 99 }).anchorDay,
+    ).toBeNull();
   });
 
   it('monthly-last lands on the last day of next month regardless of start day', () => {
@@ -453,7 +477,7 @@ describe('calculateNextRepeatDueFields', () => {
     expect(
       dates.calculateNextRepeatDueFields(
         {},
-        { type: 'daily', interval: 1, weekdays: [], paused: false },
+        { type: 'daily', interval: 1, weekdays: [], paused: false, anchorDay: null },
       ),
     ).toEqual(CLEARED);
   });
