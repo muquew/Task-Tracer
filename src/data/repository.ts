@@ -133,6 +133,7 @@ interface WriteContext {
   beforeTasks: Task[];
   /** Raw stored savedViews value (un-normalized), for rename. */
   rawSavedViews: unknown;
+  recoveryHistory: RecoveryCheckpoint[];
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -324,6 +325,7 @@ export class TaskRepository {
         config: configStore,
         beforeTasks: beforeTasks as Task[],
         rawSavedViews: savedViewsRecord?.value,
+        recoveryHistory: entries,
       });
       const nextRevision = currentRevision + 1;
       configStore.put({ key: CONFIG_KEYS.taskRevision, value: nextRevision });
@@ -633,6 +635,56 @@ export class TaskRepository {
       config.put({ key: CONFIG_KEYS.savedViews, value: committed });
       return committed;
     });
+  }
+
+
+  /**
+   * Restore one reviewed recovery point atomically. The pre-restore state
+   * is checkpointed by writeTaskTransaction (forceCheckpoint), so restore
+   * itself is reversible. Stale reviews (revision or history ids moved)
+   * abort without writes.
+   */
+  async restoreRecoveryPoint(
+    id: string,
+    expectedRevision: number,
+    expectedHistoryIds: readonly (string | null)[],
+  ): Promise<WriteReceipt & { tasks: Task[] }> {
+    const { taskRevision, result } = await this.writeTaskTransaction(
+      expectedRevision, true, 'Restore recovery point transaction aborted',
+      ({ tasks: store, recoveryHistory }) => {
+        const currentIds = recoveryHistory.map((entry) =>
+          entry && typeof entry.id === 'string' ? entry.id : null,
+        );
+        if (JSON.stringify(currentIds) !== JSON.stringify(expectedHistoryIds)) {
+          throw new RecoveryHistoryConflictError();
+        }
+        const point = recoveryHistory.find((entry) => entry.id === id);
+        if (!point) throw new RecoveryHistoryConflictError();
+        store.clear();
+        point.tasks.forEach((task) => store.put(task));
+        return point.tasks;
+      },
+    );
+    return { taskRevision, tasks: result };
+  }
+
+  /**
+   * Clear workspace data atomically: tasks, saved views, recovery history
+   * and backup metadata. Language/notification preferences survive.
+   * Revision still advances by exactly 1 so other windows notice.
+   */
+  async clearWorkspace(expectedRevision: number): Promise<WriteReceipt> {
+    const { taskRevision } = await this.writeTaskTransaction(
+      expectedRevision, false, 'Clear workspace transaction aborted',
+      ({ tasks, config }) => {
+        tasks.clear();
+        config.delete(CONFIG_KEYS.savedViews);
+        config.delete(CONFIG_KEYS.recoveryHistory);
+        config.delete(CONFIG_KEYS.lastBackupAt);
+        config.delete(CONFIG_KEYS.lastTaskBackup);
+      },
+    );
+    return { taskRevision };
   }
 
   /** Clear recovery history only if it still matches the reviewed id list. */
