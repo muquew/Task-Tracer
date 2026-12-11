@@ -147,8 +147,8 @@ export function Palette() {
             {
               key: 'cmd-focus',
               group: s.paletteCommands,
-              label: s.startFocus,
-              hint: `${focusCandidate.name} · ${shortcutLabel('rowFocus')}`,
+              label: s.cmdFocusNamed.replace('{name}', focusCandidate.name),
+              hint: shortcutLabel('rowFocus'),
               icon: <FocusIcon size={16} />,
               run: () => {
                 close();

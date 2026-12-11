@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ProjectFilter, SavedViewFilter, SavedViewSort } from '../domain/types';
+import { readLocal, writeLocal } from '../local-storage';
 
 export type SettingsTab = 'appearance' | 'reminders' | 'data' | 'help';
 
@@ -72,6 +73,16 @@ interface UiState {
   setProjectSheetOpen: (open: boolean) => void;
 }
 
+const SETTINGS_TAB_KEY = 'settings-tab';
+const SETTINGS_TABS: SettingsTab[] = ['appearance', 'reminders', 'data', 'help'];
+
+function storedSettingsTab(): SettingsTab {
+  const stored = readLocal(SETTINGS_TAB_KEY);
+  return SETTINGS_TABS.includes(stored as SettingsTab)
+    ? (stored as SettingsTab)
+    : 'appearance';
+}
+
 export const useUiStore = create<UiState>((set) => ({
   route: { kind: 'today' },
   library: {
@@ -91,10 +102,11 @@ export const useUiStore = create<UiState>((set) => ({
   captureSheetOpen: false,
   projectSheetOpen: false,
   returnRoute: { kind: 'today' },
-  lastSettingsTab: 'appearance',
+  lastSettingsTab: storedSettingsTab(),
   helpAnchor: null,
   captureRequest: null,
-  navigate: (target) =>
+  navigate: (target) => {
+    if (target.kind === 'settings') writeLocal(SETTINGS_TAB_KEY, target.tab);
     set((st) => {
       if (target.kind === 'project') {
         return {
@@ -124,13 +136,15 @@ export const useUiStore = create<UiState>((set) => ({
         lastSettingsTab:
           target.kind === 'settings' ? target.tab : st.lastSettingsTab,
       };
-    }),
+    });
+  },
   // No tab named: reopen where the user left off (general first
   // time), never dump them in Data. Explicit tabs (backup nag,
   // storage banner) still land exactly where named.
   openSettings: (tab) =>
     set((st) => {
       const next = tab ?? st.lastSettingsTab;
+      writeLocal(SETTINGS_TAB_KEY, next);
       return {
         route: { kind: 'settings', tab: next } as Route,
         lastSettingsTab: next,
@@ -138,12 +152,15 @@ export const useUiStore = create<UiState>((set) => ({
         helpAnchor: null,
       };
     }),
-  openHelp: (anchor) =>
+  openHelp: (anchor) => {
+    writeLocal(SETTINGS_TAB_KEY, 'help');
     set((st) => ({
       route: { kind: 'settings', tab: 'help' } as Route,
       returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
+      lastSettingsTab: 'help' as SettingsTab,
       helpAnchor: anchor,
-    })),
+    }));
+  },
   closeSettings: () => set((st) => ({ route: st.returnRoute, helpAnchor: null })),
   requestCapture: (request) =>
     set((st) => ({

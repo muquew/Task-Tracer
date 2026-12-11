@@ -39,13 +39,10 @@ export function Onboarding() {
     setStep(0);
   };
 
-  // Esc / overlay dismisses without persisting: the intro was not
-  // finished or skipped, so it may greet the next visit. Only
-  // Skip / Start record completion.
-  const dismiss = () => {
-    setOpen(false);
-    setStep(0);
-  };
+  // Esc / overlay dismiss persists like Skip: an intro the user
+  // waved away must not greet every visit. It stays replayable
+  // from Help and Settings > Appearance.
+  const dismiss = finish;
 
   return (
     <Dialog.Root

@@ -76,7 +76,7 @@ test.describe('UX chunk', () => {
 });
 
 test.describe('UX chunk P2', () => {
-  test('onboarding: Next autofocused, Esc does not persist', async ({ page }) => {
+  test('onboarding: Next autofocused, Esc persists like skip', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.removeItem('onboarding-done'));
     await page.reload();
@@ -85,11 +85,9 @@ test.describe('UX chunk P2', () => {
     await expect(dialog.getByRole('button', { name: '下一步' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    expect(await page.evaluate(() => localStorage.getItem('onboarding-done'))).toBeNull();
-    await page.reload();
-    await expect(page.getByRole('dialog').getByText(/在今天写下就上桌面/)).toBeVisible();
-    await page.getByRole('button', { name: '跳过' }).click();
     expect(await page.evaluate(() => localStorage.getItem('onboarding-done'))).toBe('1');
+    await page.reload();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('choose sheet: empty copy, planned count label, single close', async ({ page }) => {

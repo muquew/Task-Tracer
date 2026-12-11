@@ -145,4 +145,35 @@ describe('read-only degradation', () => {
     expect(store.getState().tasks.map((t) => t.id).sort()).toEqual([1, 3]);
     expect(store.getState().status).toBe('readonly');
   });
+
+  it('readonly refresh does not apply rollover in memory only', async () => {
+    const store = await seededStore([makeTask(1)]);
+    blockWrites();
+    await store.getState().load();
+    expect(store.getState().status).toBe('readonly');
+
+    // Another tab writes a task planned for yesterday (stale plan).
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const yesterdayKey =
+      `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+    unblockWrites();
+    const other = await openTaskRepository();
+    const snapshot = await other.readTaskSnapshot();
+    await other.replaceAll(
+      [makeTask(1), makeTask(3, { focusDate: yesterdayKey })],
+      snapshot.taskRevision,
+    );
+    other.close();
+
+    blockWrites();
+    await store.getState().refreshFromStorage();
+    // The rollover write-back cannot land, so memory must match
+    // storage: the stale plan is still there, no returned-note.
+    const task = store.getState().tasks.find((t) => t.id === 3);
+    expect(task?.focusDate).toBe(yesterdayKey);
+    expect(store.getState().returnedNoteCount).toBe(0);
+    expect(store.getState().status).toBe('readonly');
+  });
 });

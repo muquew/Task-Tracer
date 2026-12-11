@@ -8,6 +8,23 @@ import {
 } from './helpers';
 
 test.describe('settings', () => {
+  test('last settings tab persists after reload', async ({ page }) => {
+    await gotoApp(page);
+    await goSettings(page);
+    await page.getByRole('tab', { name: '数据' }).click();
+    await expect(page.getByRole('tab', { name: '数据' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.reload();
+    await expect(captureInput(page)).toBeEnabled();
+    await goSettings(page);
+    await expect(page.getByRole('tab', { name: '数据' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   test('dark theme persists after reload', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);

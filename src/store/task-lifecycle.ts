@@ -236,16 +236,17 @@ export function createLifecycleActions({
       const { tasks: normalized, changed } = normalizeLoadedTasks(snapshot.tasks);
       const todayKey = localDateKey(new Date());
       const rollover = returnOverduePlanned(normalized, todayKey);
-      set({
-        tasks: rollover.tasks,
-        savedViews,
-        revision: session.observedRevision,
-        ...backupFields,
-      });
-      if (changed || rollover.returned.length > 0) {
-        // Write normalization/rollover back like load does, so
-        // coerced ids do not leave old-key ghosts behind. A conflict
-        // just means another tab moved first; next refresh resyncs.
+      // Write normalization/rollover back BEFORE publishing the
+      // rolled set, like load does: publishing first and swallowing
+      // a write failure (readonly/quota tab) left memory diverged
+      // from storage — plans cleared in memory only, returned-note
+      // recorded for a rollover that never persisted. On failure
+      // publish the stored snapshot as-is (normalized, un-rolled)
+      // and degrade to readonly; a conflict just means another tab
+      // moved first and the next refresh resyncs.
+      let published = rollover.tasks;
+      let rolled = rollover.returned.length > 0;
+      if (changed || rolled) {
         try {
           const idsMoved = snapshot.tasks.some(
             (raw, i) => (raw as Task)?.id !== normalized[i]?.id,
@@ -254,12 +255,26 @@ export function createLifecycleActions({
             ? await repo.replaceAll(rollover.tasks, session.observedRevision)
             : await repo.updateTasks(rollover.tasks, session.observedRevision);
           session.observedRevision = receipt.taskRevision;
-          set({ revision: session.observedRevision });
-        } catch {
-          /* resync on next refresh */
+        } catch (error) {
+          published = normalized;
+          rolled = false;
+          if (!(error instanceof TaskConflictError)) {
+            const quota =
+              error instanceof DOMException && error.name === 'QuotaExceededError';
+            set({
+              status: 'readonly',
+              quotaWarning: quota || get().quotaWarning,
+            });
+          }
         }
       }
-      if (rollover.returned.length > 0) {
+      set({
+        tasks: published,
+        savedViews,
+        revision: session.observedRevision,
+        ...backupFields,
+      });
+      if (rolled) {
         recordReturned(rollover.returned.length, todayKey);
       } else {
         syncReturnedNote(todayKey);
