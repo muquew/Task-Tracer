@@ -40,35 +40,35 @@
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer task library"
+      "label": "Task Tracer library — all tasks grouped by project (English)"
     },
     {
       "src": "screenshots/add-task-en.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer task editor"
+      "label": "Task Tracer task editor — planned day, due date, reminder and repeat (English)"
     },
     {
       "src": "screenshots/task-list.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer 任务库"
+      "label": "Task Tracer library — all tasks grouped by project (Chinese)"
     },
     {
       "src": "screenshots/add-task.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer 任务编辑器"
+      "label": "Task Tracer task editor — planned day, due date, reminder and repeat (Chinese)"
     },
     {
       "src": "screenshots/mobile-today.jpg",
       "type": "image/jpeg",
       "sizes": "390x844",
       "form_factor": "narrow",
-      "label": "Task Tracer 今日（移动端）"
+      "label": "Task Tracer Today on mobile — next deadline and the day plan (Chinese)"
     }
   ],
   "shortcuts": [

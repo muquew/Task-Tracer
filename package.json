@@ -64,6 +64,8 @@
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.e2e.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
     "build:icons": "node scripts/build-icons.mjs",
     "build:social": "node scripts/build-social.mjs",
+    "build:hero": "node scripts/build-hero.mjs",
+    "build:screenshots": "node scripts/build-screenshots.mjs",
     "frame:screenshots": "node scripts/frame-screenshots.mjs",
     "version:sync": "node scripts/version.mjs sync",
     "release:prepare": "node scripts/version.mjs prepare",
