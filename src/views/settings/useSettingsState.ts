@@ -57,6 +57,8 @@ export function useSettingsState(tab: SettingsTab) {
   const importInput = useRef<HTMLInputElement>(null);
   const readToken = useRef(0);
   const [readingFile, setReadingFile] = useState<string | null>(null);
+  const submittingImportRef = useRef(false);
+  const [submittingImport, setSubmittingImport] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const { canInstall, promptInstall } = useInstallPrompt();
 
@@ -160,6 +162,20 @@ export function useSettingsState(tab: SettingsTab) {
   }, [importState]);
 
   const submitImport = async () => {
+    // Double-submit guard: the snapshot/apply steps are async; a
+    // second click must not re-enter and double-apply the import.
+    if (!importState || submittingImportRef.current) return;
+    submittingImportRef.current = true;
+    setSubmittingImport(true);
+    try {
+      await submitImportImpl();
+    } finally {
+      submittingImportRef.current = false;
+      setSubmittingImport(false);
+    }
+  };
+
+  const submitImportImpl = async () => {
     if (!importState) return;
     const { preview, mode } = importState;
     if (preview.parsed.checksumStatus === 'invalid' && !importState.riskConfirmed) {
@@ -167,7 +183,8 @@ export function useSettingsState(tab: SettingsTab) {
       return;
     }
     if (mode === 'replace' && preview.currentCount > 0 && !importState.snapshotDownloaded) {
-      await store.getState().downloadPreImportSnapshot();
+      const downloaded = await store.getState().downloadPreImportSnapshot();
+      if (!downloaded) return;
       if (store.getState().revision !== preview.reviewedRevision) {
         const rebuilt = store.getState().prepareImport(preview.fileName, importState.text);
         setImportState({
@@ -242,7 +259,7 @@ export function useSettingsState(tab: SettingsTab) {
     importInput, readToken, readingFile,
     setReadingFile, updateStatus, setUpdateStatus, canInstall,
     promptInstall, tabLabel, refreshRecovery, selectedRecovery,
-    historyIds, onImportFile, mergeCounts, submitImport,
+    historyIds, onImportFile, mergeCounts, submitImport, submittingImport,
     toggleNotifications, integrityLabel, refreshStorage,
   };
 }

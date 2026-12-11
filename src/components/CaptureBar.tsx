@@ -43,6 +43,8 @@ export function CaptureBar({
   const [value, setValue] = useState('');
   const [shared, setShared] = useState<{ title: string; description: string } | null>(null);
   const composing = useRef(false);
+  const submitting = useRef(false);
+  const [submitBusy, setSubmitBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const handledNonce = useRef(0);
 
@@ -150,17 +152,27 @@ export function CaptureBar({
     shared && value === shared.title ? shared.description : undefined;
 
   const submit = async () => {
-    if (!value.trim() || status !== 'ready') return;
-    const result = await addFromCapture(value, focusToday, sharedDescription, defaultProject);
-    if (result) {
-      setValue('');
-      setShared(null);
-      if (onSubmitted) {
-        onSubmitted();
-        return;
+    // Double-submit guard: Enter mashing / double-tap while the
+    // first capture is in flight must not create duplicates (the
+    // input only clears after the write lands).
+    if (!value.trim() || status !== 'ready' || submitting.current) return;
+    submitting.current = true;
+    setSubmitBusy(true);
+    try {
+      const result = await addFromCapture(value, focusToday, sharedDescription, defaultProject);
+      if (result) {
+        setValue('');
+        setShared(null);
+        if (onSubmitted) {
+          onSubmitted();
+          return;
+        }
       }
+      inputRef.current?.focus();
+    } finally {
+      submitting.current = false;
+      setSubmitBusy(false);
     }
-    inputRef.current?.focus();
   };
 
   const openDetails = () => {
@@ -205,7 +217,7 @@ export function CaptureBar({
           className={styles.capturePlus}
           aria-label={s.quickCapture}
           tabIndex={-1}
-          disabled={status !== 'ready'}
+          disabled={status !== 'ready' || submitBusy}
         >
           <PlusIcon />
         </button>

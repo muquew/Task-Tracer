@@ -32,6 +32,7 @@ interface Props {
   mergeCounts: MergeCounts | null;
   integrityLabel: string;
   submitImport: () => Promise<void>;
+  submittingImport: boolean;
   confirm: ConfirmState;
   setConfirm: (next: ConfirmState) => void;
   clearWord: string;
@@ -51,6 +52,7 @@ export function SettingsDialogs({
   mergeCounts,
   integrityLabel,
   submitImport,
+  submittingImport,
   confirm,
   setConfirm,
   clearWord,
@@ -166,7 +168,8 @@ export function SettingsDialogs({
                         : sheet.btnPrimary
                     }`}
                     disabled={
-                      importState.mode === 'merge' && mergeCounts?.added === 0
+                      submittingImport ||
+                      (importState.mode === 'merge' && mergeCounts?.added === 0)
                     }
                     data-no-import-changes={
                       importState.mode === 'merge' && mergeCounts?.added === 0 ? true : undefined

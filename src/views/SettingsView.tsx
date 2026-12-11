@@ -83,6 +83,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
         mergeCounts={mergeCounts}
         integrityLabel={integrityLabel}
         submitImport={submitImport}
+        submittingImport={ctx.submittingImport}
         confirm={confirm}
         setConfirm={setConfirm}
         clearWord={clearWord}

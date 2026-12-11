@@ -5,7 +5,7 @@
  * Imports the 5.3.0 fixtures through the real repository + backup code
  * (parse → replaceAll / saved-views store → snapshot → load-normalize →
  * export) and diffs field-by-field against the originals. Zero differences
- * required. Also checks fixture checksums and the saved-views merge path.
+ * required. Also checks fixture checksums and stored saved-view round-trip.
  *
  * The TypeScript sources in src/data (plus src/domain/types.ts) are compiled to a temp dir with the
  * repo's own typescript devDependency, then required as CommonJS.
@@ -84,7 +84,7 @@ try {
   const { openTaskRepository } = require(join(buildDir, 'data', 'repository.js'));
   const backup = require(join(buildDir, 'data', 'backup.js'));
   const { normalizeLoadedTasks } = require(join(buildDir, 'data', 'normalize.js'));
-  const { planSavedViewsMerge } = require(join(buildDir, 'data', 'saved-views.js'));
+  const { normalizeSavedViews } = require(join(buildDir, 'data', 'saved-views.js'));
 
   const readFixture = (name) => JSON.parse(readFileSync(join(fixturesDir, name), 'utf8'));
 
@@ -129,37 +129,19 @@ try {
     backup.createChecksum(viewsOriginal) === viewsOriginal.checksum,
     viewsOriginal.checksum,
   );
-  const incoming = backup.parseSavedViewsBackup(viewsOriginal);
+  // No saved-view transfer file/UI: stored views from older builds
+  // must round-trip through the repository untouched.
+  const incoming = normalizeSavedViews(viewsOriginal.savedViews);
   const repo = await openTaskRepository({ indexedDB: new IDBFactory() });
   await repo.updateSavedViews(() => incoming);
   const stored = await repo.getSavedViews();
-  const exportedViews = backup.createSavedViewsBackup(stored, { date: viewsOriginal.date });
-  const viewDiffs = diffById(viewsOriginal.savedViews, exportedViews.savedViews, 'view');
+  const viewDiffs = diffById(viewsOriginal.savedViews, stored, 'view');
   check(
-    'saved-views-5.3.0.json: parse → store → export round-trip',
+    'saved-views-5.3.0.json: stored views round-trip',
     viewDiffs.length === 0,
     `${viewsOriginal.savedViews.length} views, ${viewDiffs.length} field differences`,
   );
   viewDiffs.slice(0, 20).forEach((diff) => console.log(`       ${diff}`));
-  check(
-    'saved-views-5.3.0.json: exported checksum matches fixture (same date)',
-    exportedViews.checksum === viewsOriginal.checksum,
-    exportedViews.checksum,
-  );
-
-  // The real import path merges with fresh ids (§5.3); verify counts.
-  const plan = planSavedViewsMerge([], incoming);
-  check(
-    'saved-views merge plan into empty store',
-    plan.added === incoming.length && plan.duplicate === 0 && plan.capacity === 0,
-    `added=${plan.added} duplicate=${plan.duplicate} capacity=${plan.capacity}`,
-  );
-  const replan = planSavedViewsMerge(plan.views, incoming);
-  check(
-    'saved-views merge plan re-import is all duplicates',
-    replan.added === 0 && replan.duplicate === incoming.length,
-    `added=${replan.added} duplicate=${replan.duplicate} capacity=${replan.capacity}`,
-  );
   repo.close();
 } finally {
   rmSync(buildDir, { recursive: true, force: true });

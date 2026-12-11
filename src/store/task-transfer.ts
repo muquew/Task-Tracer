@@ -68,14 +68,18 @@ export function createTransferActions({ get, set }: TransferHost) {
     }),
 
     exportEmergencyBackup: () => {
-      const payload = createTaskBackup(get().tasks, 'emergency-backup', {
-        versionNotes: backupNotes('emergency-backup'),
-      });
-      downloadText(
-        taskBackupFilename('emergency-backup', payload.date),
-        JSON.stringify(payload, null, 2),
-      );
-      showToast(s().backupExported);
+      try {
+        const payload = createTaskBackup(get().tasks, 'emergency-backup', {
+          versionNotes: backupNotes('emergency-backup'),
+        });
+        downloadText(
+          taskBackupFilename('emergency-backup', payload.date),
+          JSON.stringify(payload, null, 2),
+        );
+        showToast(s().backupExported);
+      } catch {
+        showToast(s().storageUnavailable, { tone: 'error' });
+      }
     },
 
     prepareImport: (fileName: string, text: string): ImportPreview => {
@@ -123,19 +127,26 @@ export function createTransferActions({ get, set }: TransferHost) {
       };
     },
 
-    downloadPreImportSnapshot: queuedWrite(async () => {
-      const repo = await ensureRepository();
-      const snapshot = await repo.readTaskSnapshot();
-      const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
-      const payload = createTaskBackup(tasks, 'pre-import-backup', {
-        versionNotes: backupNotes('pre-import-backup'),
-      });
-      downloadText(
-        taskBackupFilename('pre-import-backup', payload.date),
-        JSON.stringify(payload, null, 2),
-      );
-      session.observedRevision = snapshot.taskRevision;
-      set({ tasks, revision: session.observedRevision });
+    downloadPreImportSnapshot: queuedWrite(async (): Promise<boolean> => {
+      try {
+        const repo = await ensureRepository();
+        const snapshot = await repo.readTaskSnapshot();
+        const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
+        const payload = createTaskBackup(tasks, 'pre-import-backup', {
+          versionNotes: backupNotes('pre-import-backup'),
+        });
+        downloadText(
+          taskBackupFilename('pre-import-backup', payload.date),
+          JSON.stringify(payload, null, 2),
+        );
+        session.observedRevision = snapshot.taskRevision;
+        set({ tasks, revision: session.observedRevision });
+        return true;
+      } catch {
+        // Replace import must not proceed without its snapshot.
+        showToast(s().storageUnavailable, { tone: 'error' });
+        return false;
+      }
     }),
 
     applyImport: queuedWrite(async (
@@ -228,14 +239,20 @@ export function createTransferActions({ get, set }: TransferHost) {
     }),
 
     exportRecoveryPoint: (point: RecoveryCheckpoint) => {
-      const payload = createTaskBackup(normalizeLoadedTasks(point.tasks).tasks, 'backup', {
-        versionNotes: backupNotes('backup'),
-      });
-      downloadText(
-        taskBackupFilename('recovery-backup', payload.date),
-        JSON.stringify(payload, null, 2),
-      );
-      showToast(s().backupExported);
+      try {
+        const payload = createTaskBackup(
+          normalizeLoadedTasks(Array.isArray(point.tasks) ? point.tasks : []).tasks,
+          'backup',
+          { versionNotes: backupNotes('backup') },
+        );
+        downloadText(
+          taskBackupFilename('recovery-backup', payload.date),
+          JSON.stringify(payload, null, 2),
+        );
+        showToast(s().backupExported);
+      } catch {
+        showToast(s().storageUnavailable, { tone: 'error' });
+      }
     },
 
     clearRecoveryHistory: queuedWrite(async (

@@ -77,6 +77,8 @@ export function Editor() {
   const [dragSubtask, setDragSubtask] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const nameRef = useRef<HTMLTextAreaElement>(null);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const returnFocus = useRef<Element | null>(null);
 
   // Initialize draft when the editor target changes; restore a stored
@@ -154,7 +156,7 @@ export function Editor() {
     else close();
   };
 
-  const save = async () => {
+  const saveImpl = async () => {
     if (!draft.name.trim()) {
       showToast(s.nameRequired, { tone: 'error' });
       nameRef.current?.focus();
@@ -250,6 +252,22 @@ export function Editor() {
     if (result === 'ok') close(true);
     else if (result === 'stale') setConflict(true);
     else showToast(s.storageUnavailable, { tone: 'error' });
+  };
+
+  const save = async () => {
+    // Double-submit guard: double Enter/click while saving must not
+    // create the task twice or race the baseline revision.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await saveImpl();
+    } catch {
+      showToast(s.storageUnavailable, { tone: 'error' });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const reloadLatest = () => {
@@ -438,7 +456,7 @@ export function Editor() {
               <button
                 type="button"
                 className={`${sheet.btn} ${sheet.btnPrimary}`}
-                disabled={readOnly}
+                disabled={readOnly || saving}
                 onClick={() => void save()}
               >
                 {s.save}

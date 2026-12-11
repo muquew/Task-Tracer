@@ -88,7 +88,7 @@ export interface TaskState {
   exportBackup: () => Promise<void>;
   exportEmergencyBackup: () => void;
   prepareImport: (fileName: string, text: string) => ImportPreview;
-  downloadPreImportSnapshot: () => Promise<void>;
+  downloadPreImportSnapshot: () => Promise<boolean>;
   /** Merge keeps both sides of a same-name conflict. */
   applyImport: (
     preview: ImportPreview,

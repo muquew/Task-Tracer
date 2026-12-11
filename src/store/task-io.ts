@@ -7,14 +7,26 @@ import { stringsFor, useLanguageStore } from '../i18n/ui';
  * commit(). No store state lives here.
  */
 
+/**
+ * Dispatch a file download. Throws when the browser refuses
+ * (Blob/URL/click failure) — callers must catch and must not record
+ * backup freshness for a download that never dispatched. Anchor
+ * download gives no save confirmation, so freshness records only
+ * successful dispatch, never an unconfirmed/failed attempt.
+ */
 export function downloadText(fileName: string, text: string, type = 'application/json') {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body?.appendChild(a);
+    a.click();
+    a.remove?.();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 export function backupNotes(

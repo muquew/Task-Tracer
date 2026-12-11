@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BackupFormatError,
   createChecksum,
-  createSavedViewsBackup,
   createTaskBackup,
-  parseSavedViewsBackup,
-  parseSavedViewsBackupJson,
   parseTaskBackup,
   prepareImportedTasksForMerge,
-  SavedViewsFormatError,
   stableStringify,
 } from './backup';
 import { normalizeImportedTasks, normalizeLoadedTasks } from './normalize';
-import { normalizeSavedViews, planSavedViewsMerge } from './saved-views';
+import { normalizeSavedViews } from './saved-views';
 import type { Task } from '../domain/types';
 
 import richFixture from './fixtures/task-backup-rich-5.3.0.json';
@@ -203,94 +199,33 @@ describe('prepareImportedTasksForMerge (§6.2)', () => {
   });
 });
 
-describe('saved-views file (§5.3)', () => {
-  it('parses the fixture and re-exports it identically', () => {
+describe('stored saved views (data compatibility, no transfer file)', () => {
+  it('fixture views normalize and round-trip identically', () => {
     const original = fixture('saved-views-5.3.0.json');
-    const incoming = parseSavedViewsBackup(original);
-    expect(incoming).toHaveLength(2);
-    const exported = createSavedViewsBackup(incoming, { date: original.date as string });
-    expect(exported.savedViews).toEqual(original.savedViews);
-    expect(exported.checksum).toBe(original.checksum);
+    const stored = normalizeSavedViews(original.savedViews);
+    expect(stored).toEqual(original.savedViews);
   });
 
-  it('export converts legacy string projectFilter to object form', () => {
-    const views = normalizeSavedViews([
-      { id: 'v1', name: 'Legacy', searchQuery: '', filter: 'active', projectFilter: 'Work', sort: 'smart', viewMode: 'list' },
-      { id: 'v2', name: 'None', searchQuery: '', filter: 'all', projectFilter: '__none__', sort: 'smart', viewMode: 'list' },
-    ]);
-    expect(views[0]?.projectFilter).toBe('Work'); // stored form preserved
-    const payload = createSavedViewsBackup(views, { date: '2026-12-11T00:00:00.000Z' });
-    expect(payload.savedViews[0]?.projectFilter).toEqual({ kind: 'project', name: 'Work' });
-    expect(payload.savedViews[1]?.projectFilter).toEqual({ kind: 'unassigned' });
-    expect(parseSavedViewsBackup(payload)).toHaveLength(2);
-  });
-
-  it('accepts v1.0 string projectFilter, rejects it in v1.1', () => {
-    const view = {
-      id: 'v1', name: 'Old', searchQuery: '', filter: 'active',
-      projectFilter: 'Work', sort: 'smart', viewMode: 'list',
-    };
-    const base = { app: 'Task Tracer', type: 'saved-views', date: '2026-12-11T00:00:00.000Z', savedViews: [view] };
-    const v10 = { ...base, version: '1.0' };
-    expect(parseSavedViewsBackup({ ...v10, checksum: createChecksum(v10) })[0]?.projectFilter)
-      .toEqual({ kind: 'project', name: 'Work' });
-    const v11 = { ...base, version: '1.1' };
-    expect(() => parseSavedViewsBackup({ ...v11, checksum: createChecksum(v11) }))
-      .toThrow(SavedViewsFormatError);
-  });
-
-  it('strict validation: extra keys, bad checksum, bad enums all reject', () => {
-    const original = fixture('saved-views-5.3.0.json');
-    expect(() => parseSavedViewsBackup({ ...original, extra: 1 })).toThrow(SavedViewsFormatError);
-    expect(() => parseSavedViewsBackup({ ...original, checksum: 'fnv1a32:00000000' }))
-      .toThrow(SavedViewsFormatError);
-    const badEnum = JSON.parse(JSON.stringify(original)) as Record<string, unknown>;
-    (badEnum.savedViews as Record<string, unknown>[])[0] = {
-      ...(badEnum.savedViews as Record<string, unknown>[])[0],
-      filter: 'bogus',
-    };
-    badEnum.checksum = createChecksum(badEnum);
-    expect(() => parseSavedViewsBackup(badEnum)).toThrow(SavedViewsFormatError);
-    expect(() => parseSavedViewsBackupJson('x'.repeat(1024 * 1024 + 1))).toThrow(SavedViewsFormatError);
-  });
-
-  it('legacy timeline/stats viewModes normalize to list on read', () => {
+  it('legacy string projectFilter and timeline/stats modes normalize on read', () => {
     const stored = normalizeSavedViews([
-      { id: 'v1', name: 'T', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'timeline' },
-      { id: 'v2', name: 'S', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'stats' },
-      { id: 'v3', name: 'C', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'calendar' },
+      { id: 'v1', name: 'Legacy', searchQuery: '', filter: 'active', projectFilter: 'Work', sort: 'smart', viewMode: 'timeline' },
+      { id: 'v2', name: 'None', searchQuery: '', filter: 'all', projectFilter: '__none__', sort: 'smart', viewMode: 'stats' },
+      { id: 'v3', name: 'Cal', searchQuery: '', filter: 'all', projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'calendar' },
     ]);
+    // Stored string form is preserved for round-trip; dead modes read as list.
+    expect(stored[0]?.projectFilter).toBe('Work');
     expect(stored.map((v) => v.viewMode)).toEqual(['list', 'list', 'calendar']);
-
-    const file = {
-      app: 'Task Tracer', type: 'saved-views', version: '1.1',
-      date: '2026-12-11T00:00:00.000Z',
-      savedViews: [{
-        id: 'v1', name: 'T', searchQuery: '', filter: 'all',
-        projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'timeline',
-      }],
-    };
-    expect(parseSavedViewsBackup({ ...file, checksum: createChecksum(file) })[0]?.viewMode)
-      .toBe('list');
   });
 
-  it('merge plan: duplicates skipped, fresh ids, capacity 12', () => {
-    const incoming = parseSavedViewsBackup(fixture('saved-views-5.3.0.json'));
-    const first = planSavedViewsMerge([], incoming, opts);
-    expect(first).toMatchObject({ added: 2, duplicate: 0, capacity: 0 });
-    expect(first.views.map((v) => v.id)).not.toEqual(incoming.map((v) => v.id));
-    const second = planSavedViewsMerge(first.views, incoming, opts);
-    expect(second).toMatchObject({ added: 0, duplicate: 2, capacity: 0 });
-
-    const full = normalizeSavedViews(
-      Array.from({ length: 12 }, (_, i) => ({
-        id: `v${i}`, name: `V${i}`, searchQuery: `q${i}`, filter: 'all',
+  it('caps at 12 and dedupes ids', () => {
+    const stored = normalizeSavedViews(
+      Array.from({ length: 20 }, () => ({
+        id: 'same', name: 'V', searchQuery: '', filter: 'all',
         projectFilter: { kind: 'all' }, sort: 'smart', viewMode: 'list',
       })),
     );
-    const overflow = planSavedViewsMerge(full, incoming, opts);
-    expect(overflow).toMatchObject({ added: 0, capacity: 2 });
-    expect(overflow.views).toHaveLength(12);
+    expect(stored).toHaveLength(12);
+    expect(new Set(stored.map((v) => v.id)).size).toBe(12);
   });
 });
 

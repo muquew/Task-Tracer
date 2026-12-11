@@ -3,6 +3,7 @@ import { DownloadIcon } from '../../components/icons';
 import styles from '../SettingsView.module.css';
 import { formatBytes } from './controls';
 import type { SettingsState } from './useSettingsState';
+import { showToast } from '../../store/toast';
 
 /**
  * Settings "data" tab: backup/import, storage, cleanup, and the
@@ -314,15 +315,21 @@ export function DataPanel({ ctx }: { ctx: SettingsState }) {
           disabled={!diagnostics}
           onClick={() => {
             if (!diagnostics) return;
-            const blob = new Blob([JSON.stringify(diagnostics, null, 2)], {
-              type: 'application/json',
-            });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `task-tracer-diagnostics-${diagnostics.appVersion}.json`;
-            a.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            try {
+              const blob = new Blob([JSON.stringify(diagnostics, null, 2)], {
+                type: 'application/json',
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `task-tracer-diagnostics-${diagnostics.appVersion}.json`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch {
+              showToast(s.storageUnavailable, { tone: 'error' });
+            }
           }}
         >
           {s.exportDiagnostics}

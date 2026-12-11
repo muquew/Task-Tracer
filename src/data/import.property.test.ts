@@ -6,7 +6,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   createTaskBackup,
-  parseSavedViewsBackup,
   parseTaskBackup,
   parseTaskBackupJson,
   prepareImportedTasksForMerge,
@@ -118,23 +117,6 @@ describe('backup tamper / truncation', () => {
     );
     const merged = prepareImportedTasksForMerge(existing, imported, OPTS);
     expect(merged.tasks[0]?.repeatCreatedFrom).toBe(100);
-  });
-});
-
-describe('saved-views hostile file', () => {
-  it('huge/duplicate/malformed views are capped and deduped', () => {
-    const views = Array.from({ length: 500 }, (_, i) => ({
-      id: `v${i % 10}`, name: `View ${i % 10}`, searchQuery: 'x', statusFilter: 'all',
-      projectFilter: { type: 'all' }, sortMode: 'manual', layoutMode: 'list',
-    }));
-    // Strict §5.3 validation rejects the whole hostile file.
-    expect(() => parseSavedViewsBackup({ version: '1.0', views })).toThrow();
-    expect(() =>
-      parseSavedViewsBackup({
-        app: 'Task Tracer', type: 'saved-views', version: '1.1',
-        date: NOW.toISOString(), savedViews: views, checksum: 'x',
-      }),
-    ).toThrow();
   });
 });
 

@@ -2,8 +2,8 @@
  * Backup / export file formats (§5) and task-import semantics (§6).
  *
  * Task backup: version "2.4" JSON envelope + FNV-1a checksum (checksum.ts).
- * Saved views: separate "1.1" file, retained for data round-trip
- * compatibility (no UI entry points).
+ * Saved views have no transfer file or UI entry points; stored views
+ * are retained only for data round-trip compatibility (saved-views.ts).
  *
  * createTaskBackup is a pure payload builder like the legacy one:
  * pass load-normalized tasks (normalizeLoadedTasks), as the legacy
@@ -19,20 +19,11 @@ import {
   ORDER_STEP,
   type NormalizeOptions,
 } from './normalize';
-import {
-  isValidProjectFilter,
-  normalizeSavedViewSnapshot,
-  normalizeSavedViews,
-  MAX_SAVED_VIEWS,
-  type SavedViewOptions,
-} from './saved-views';
-import type { SavedView, Task } from '../domain/types';
+import type { Task } from '../domain/types';
 
 export { createChecksum, createStableHash, stableStringify } from './checksum';
 
 export const BACKUP_FILE_VERSION = '2.4';
-export const SAVED_VIEWS_FILE_VERSION = '1.1';
-export const SAVED_VIEWS_MAX_BYTES = 1024 * 1024;
 /**
  * Import size cap for task backups. A pretty-printed backup runs
  * ~1 KB/task, so 32 MiB covers ~30k tasks while refusing files
@@ -382,125 +373,4 @@ export function prepareImportedTasksForMerge(
     survivingExistingIds,
   );
   return { tasks, idsToDelete: [...idsToDelete] };
-}
-
-// ---------------------------------------------------------------------------
-// Saved-views transfer file (§5.3)
-// ---------------------------------------------------------------------------
-
-export interface SavedViewsPayload {
-  app: string;
-  type: string;
-  version: string;
-  date: string;
-  savedViews: SavedView[];
-  checksum: string;
-}
-
-export class SavedViewsFormatError extends Error {
-  constructor(message = 'Unrecognized saved-views file format') {
-    super(message);
-    this.name = 'SavedViewsFormatError';
-  }
-}
-
-/**
- * Export payload with projectFilter always in object form. Throws
- * SavedViewsFormatError if the serialized file would exceed 1 MiB.
- */
-export function createSavedViewsBackup(
-  views: readonly SavedView[],
-  options: { date?: string } & SavedViewOptions = {},
-): SavedViewsPayload {
-  const savedViews = normalizeSavedViews(views, options).map((view) => ({
-    ...view,
-    ...normalizeSavedViewSnapshot(view as unknown as Record<string, unknown>),
-  }));
-  const payload: Omit<SavedViewsPayload, 'checksum'> = {
-    app: 'Task Tracer',
-    type: 'saved-views',
-    version: SAVED_VIEWS_FILE_VERSION,
-    date: options.date ?? new Date().toISOString(),
-    savedViews,
-  };
-  const withChecksum: SavedViewsPayload = { ...payload, checksum: createChecksum(payload) };
-  if (new Blob([JSON.stringify(withChecksum, null, 2)]).size > SAVED_VIEWS_MAX_BYTES) {
-    throw new SavedViewsFormatError('Saved-views file exceeds 1 MiB');
-  }
-  return withChecksum;
-}
-
-export function savedViewsBackupFilename(date: string): string {
-  return `task-tracer-saved-views-${date.replace(/[:.]/g, '-')}.json`;
-}
-
-/**
- * Strict validation (§5.3): exactly 6 top-level keys, exact app/type,
- * version 1.0 (string projectFilter) or 1.1 (object), parseable date,
- * ≤ 12 views, checksum must verify, each view exactly 7 fields with valid
- * enums. Any failure rejects the whole file. Returns incoming views with
- * snapshot fields normalized (projectFilter in object form).
- */
-export function parseSavedViewsBackup(data: unknown): SavedView[] {
-  const invalid = (): never => {
-    throw new SavedViewsFormatError();
-  };
-  const fields = ['app', 'type', 'version', 'date', 'savedViews', 'checksum'];
-  if (!data || typeof data !== 'object' || Array.isArray(data)) invalid();
-  const payload = data as Record<string, unknown>;
-  if (Object.keys(payload).length !== fields.length || fields.some((key) => !Object.hasOwn(payload, key))) {
-    invalid();
-  }
-  if (payload.app !== 'Task Tracer' || payload.type !== 'saved-views') invalid();
-  if (!['1.0', '1.1'].includes(payload.version as string)) invalid();
-  if (typeof payload.date !== 'string' || Number.isNaN(Date.parse(payload.date))) invalid();
-  if (!Array.isArray(payload.savedViews) || payload.savedViews.length > MAX_SAVED_VIEWS) invalid();
-  if (typeof payload.checksum !== 'string' || payload.checksum !== createChecksum(payload)) invalid();
-  const viewFields = ['id', 'name', 'searchQuery', 'filter', 'projectFilter', 'sort', 'viewMode'];
-  const incoming: SavedView[] = [];
-  for (const rawView of payload.savedViews as unknown[]) {
-    if (!rawView || typeof rawView !== 'object' || Array.isArray(rawView)) invalid();
-    const view = rawView as Record<string, unknown>;
-    if (Object.keys(view).length !== viewFields.length || viewFields.some((key) => !Object.hasOwn(view, key))) {
-      invalid();
-    }
-    if (typeof view.id !== 'string' || !view.id.trim()) invalid();
-    if (typeof view.name !== 'string' || !view.name.trim() || view.name.length > 48) invalid();
-    if (typeof view.searchQuery !== 'string') invalid();
-    if (payload.version === '1.0') {
-      if (typeof view.projectFilter !== 'string' || !view.projectFilter.trim()) invalid();
-    } else if (!isValidProjectFilter(view.projectFilter)) {
-      invalid();
-    }
-    const snapshot = normalizeSavedViewSnapshot(view);
-    // Legacy 'timeline'/'stats' viewModes normalize to 'list' on read
-    // instead of rejecting the file; other enums stay strict.
-    const legacyMode = view.viewMode === 'timeline' || view.viewMode === 'stats';
-    if (
-      snapshot.filter !== view.filter ||
-      snapshot.sort !== view.sort ||
-      (!legacyMode && snapshot.viewMode !== view.viewMode)
-    ) {
-      invalid();
-    }
-    incoming.push({
-      ...(view as unknown as SavedView),
-      name: (view.name as string).trim().replace(/\s+/g, ' '),
-      ...snapshot,
-    });
-  }
-  return incoming;
-}
-
-export function parseSavedViewsBackupJson(text: string): SavedView[] {
-  if (new Blob([text]).size > SAVED_VIEWS_MAX_BYTES) {
-    throw new SavedViewsFormatError('Saved-views file exceeds 1 MiB');
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new SavedViewsFormatError('Saved-views file is not valid JSON');
-  }
-  return parseSavedViewsBackup(data);
 }

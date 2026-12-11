@@ -1,7 +1,8 @@
 /**
- * Saved views (§3.4): normalization, snapshot identity, merge planning, and
- * project-rename reference rewriting. Storage lives in repository.ts; the
- * transfer file format (1.1) lives in backup.ts.
+ * Saved views (§3.4): normalization and project-rename reference
+ * rewriting. Storage lives in repository.ts. There is no saved-view
+ * UI or transfer file; this layer exists so stored views from older
+ * builds round-trip untouched (data compatibility).
  */
 import {
   normalizeProject,
@@ -39,23 +40,6 @@ function normalizeProjectFilter(value: unknown): ProjectFilter {
   if (value === 'all' || !value) return { kind: 'all' };
   const name = normalizeProject(value);
   return name ? { kind: 'project', name } : { kind: 'all' };
-}
-
-export function isValidProjectFilter(value: unknown): value is ProjectFilter {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  if (record.kind === 'all' || record.kind === 'unassigned') return Object.keys(record).length === 1;
-  return (
-    record.kind === 'project' &&
-    Object.keys(record).length === 2 &&
-    typeof record.name === 'string' &&
-    !!record.name &&
-    record.name === normalizeProject(record.name)
-  );
-}
-
-function projectFilterKey(value: unknown): string {
-  return JSON.stringify(normalizeProjectFilter(value));
 }
 
 interface SavedViewSnapshot {
@@ -122,64 +106,6 @@ export function normalizeSavedViews(rawViews: unknown, options: SavedViewOptions
     .map((view, index) => normalizeSavedView(view, index, usedIds, options))
     .filter((view): view is SavedView => view !== null)
     .slice(0, MAX_SAVED_VIEWS);
-}
-
-/** Snapshot identity (name and id do not participate). */
-export function isSameSavedView(
-  a: Pick<SavedView, 'searchQuery' | 'filter' | 'projectFilter' | 'sort' | 'viewMode'>,
-  b: Pick<SavedView, 'searchQuery' | 'filter' | 'projectFilter' | 'sort' | 'viewMode'>,
-): boolean {
-  return (
-    a.searchQuery === b.searchQuery &&
-    a.filter === b.filter &&
-    projectFilterKey(a.projectFilter) === projectFilterKey(b.projectFilter) &&
-    a.sort === b.sort &&
-    a.viewMode === b.viewMode
-  );
-}
-
-export interface SavedViewsMergePlan {
-  views: SavedView[];
-  added: number;
-  duplicate: number;
-  capacity: number;
-}
-
-/**
- * §5.3 merge: snapshot duplicates (against existing or earlier incoming)
- * skipped, total capped at 12, added views get fresh ids. No replace mode.
- */
-export function planSavedViewsMerge(
-  existing: readonly SavedView[],
-  incoming: readonly SavedView[],
-  options: SavedViewOptions = {},
-): SavedViewsMergePlan {
-  const merged = [...existing];
-  const seen = [...existing];
-  const usedIds = new Set(existing.map((view) => view.id));
-  let added = 0;
-  let duplicate = 0;
-  let capacity = 0;
-  for (const view of incoming) {
-    if (seen.some((current) => isSameSavedView(current, view))) {
-      duplicate++;
-      continue;
-    }
-    seen.push(view);
-    if (merged.length >= MAX_SAVED_VIEWS) {
-      capacity++;
-      continue;
-    }
-    const normalized = normalizeSavedView(
-      { ...view, id: createSavedViewId(options) },
-      merged.length,
-      usedIds,
-      options,
-    );
-    if (normalized) merged.push(normalized);
-    added++;
-  }
-  return { views: merged, added, duplicate, capacity };
 }
 
 /**

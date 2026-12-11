@@ -252,3 +252,26 @@ describe('diagnostics', () => {
     expect(report.databaseVersion).toBe(2);
   });
 });
+
+describe('download failure handling', () => {
+  it('failed download dispatch does not record backup freshness and does not throw', async () => {
+    const store = await freshStore();
+    await store.getState().createTask({ name: 'precious' });
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        href: '',
+        download: '',
+        click: () => {
+          throw new Error('download refused');
+        },
+        remove: () => undefined,
+      }),
+      documentElement: { dataset: {} },
+    });
+    await store.getState().exportBackup();
+    expect(store.getState().lastBackupAt).toBeNull();
+    expect(store.getState().backupCoverage).toBeNull();
+    expect(() => store.getState().exportEmergencyBackup()).not.toThrow();
+    expect(await store.getState().downloadPreImportSnapshot()).toBe(false);
+  });
+});
