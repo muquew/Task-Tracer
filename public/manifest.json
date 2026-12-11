@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Task Tracer",
   "short_name": "Task Tracer",
-  "description": "A local-first task planner PWA: plan today, quick capture, library with calendar and saved views, reminders, recurrence, and JSON backup. Works offline; your tasks never leave your device.",
+  "description": "Plan today. Nothing leaves your device.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

@@ -11,7 +11,7 @@
     "react-dom": "^19.1.0",
     "zustand": "^5.0.0"
   },
-  "description": "Local-first task planner PWA: no account, no server, works offline, data stays on your device. React + Vite + TypeScript.",
+  "description": "Task planner PWA. React + Vite + TypeScript.",
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.65.1",
