@@ -169,3 +169,14 @@
     display: grid;
   }
 }
+
+/* Tap targets >=44px hit area; 320px EN (hint is secondary). */
+@media (pointer: coarse) {
+  .paletteClose { width: 44px; height: 44px; }
+  .item { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .inputRow { padding: 14px; gap: 8px; }
+  .item { padding-inline: 10px; }
+  .itemHint { display: none; }
+}

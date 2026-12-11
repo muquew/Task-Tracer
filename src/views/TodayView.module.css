@@ -358,3 +358,20 @@ h1.title {
   transition: transform 0.15s ease;
 }
 .completedFold[open] > summary::after { transform: rotate(90deg); }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.nextCheck { position: relative; }
+@media (pointer: coarse) {
+  .chooseBtn, .nextFocusBtn, .nextPostponeBtn, .exampleChips button,
+  .returnedNote button, .seedButton, .loadMore { min-height: 44px; }
+  .nextCheck::after { content: ''; position: absolute; inset: -10px; }
+  .completedFold > summary { min-height: 44px; display: flex; align-items: center; }
+}
+@media (max-width: 380px) {
+  .scroll { padding-inline: 16px; }
+  h1.title { font-size: 26px; }
+  .dnum { font-size: 34px; }
+  .nextUp { padding: 14px; gap: 10px; }
+  .nextUpText { min-width: 0; flex: 1 1 calc(100% - 44px); }
+  .nextFocusBtn, .nextPostponeBtn { flex: 1 1 0; justify-content: center; }
+}

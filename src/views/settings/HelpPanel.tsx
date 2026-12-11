@@ -28,7 +28,8 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
     const raf = window.requestAnimationFrame(() => {
       const el = document.getElementById(`help-${helpAnchor}`);
       if (!el) return;
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
       el.focus({ preventScroll: true });
       setHighlight(helpAnchor);
     });

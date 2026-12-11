@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGroup, Reorder, useDragControls } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { SavedViewFilter, SavedViewSort, Task } from '../domain/types';
@@ -80,6 +80,7 @@ function DraggableRow({
       <div className={styles.dragWrap}>
         <button
           type="button"
+          tabIndex={-1}
           className={styles.grip}
           aria-label={`${s.dragToReorder}: ${task.name} (${index + 1}/${total}). ${s.reorderKeysHint}`}
           onPointerDown={(e) => controls.start(e)}
@@ -195,9 +196,17 @@ export function LibraryView() {
     return formatShortDate(language, t.dueLocalDate);
   };
 
-  const renderRow = (t: Task) => (
+  const manualDragRef = useRef(false);
+  const moveRef = useRef<(task: Task, delta: -1 | 1) => void>(() => undefined);
+  const keyboardMove = useCallback(
+    (task: Task, delta: -1 | 1) => moveRef.current(task, delta),
+    [],
+  );
+  const renderRow = (t: Task, index = 0) => (
     <TaskRow
       key={t.id}
+      tabStop={index === 0}
+      onKeyboardMove={manualDragRef.current ? keyboardMove : undefined}
       task={t}
       when={rowWhen(t)}
       whenTone={isOverdue(t, now) ? 'over' : 'normal'}
@@ -229,6 +238,7 @@ export function LibraryView() {
     return out;
   }, [groups, shown]);
   const manualDrag = library.sort === 'manual' && !selectMode && library.mode === 'list';
+  manualDragRef.current = manualDrag;
 
   const moveByKeyboard = (task: Task, delta: -1 | 1) => {
     const ids = visible.map((x) => x.id);
@@ -246,6 +256,8 @@ export function LibraryView() {
         .replace('{total}', formatNumber(language, ids.length)),
     );
   };
+
+  moveRef.current = moveByKeyboard;
 
   return (
     <main className={styles.scroll} id="mainContent" tabIndex={-1}>
@@ -556,7 +568,7 @@ export function LibraryView() {
       ) : grouped && visibleGroups ? (
         <LayoutGroup>
           {visibleGroups.map(([project, items, total]) => (
-            <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned}>
+            <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned} data-task-list>
               {project ? (
                 <button
                   type="button"
@@ -586,6 +598,7 @@ export function LibraryView() {
           ))}
         </LayoutGroup>
       ) : manualDrag ? (
+        <div data-task-list>
         <Reorder.Group
           axis="y"
           values={visible.map((t) => t.id)}
@@ -600,13 +613,14 @@ export function LibraryView() {
               total={visible.length}
               onMove={moveByKeyboard}
             >
-              {renderRow(t)}
+              {renderRow(t, index)}
             </DraggableRow>
           ))}
         </Reorder.Group>
+        </div>
       ) : (
         <LayoutGroup>
-          <div>{visible.map(renderRow)}</div>
+          <div data-task-list>{visible.map(renderRow)}</div>
         </LayoutGroup>
       )}
       </div>

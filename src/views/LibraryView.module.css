@@ -518,3 +518,22 @@
     margin-top: 0;
   }
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.renameBtn, .swatch, .search button { position: relative; }
+@media (pointer: coarse) {
+  .chip, .toolBtn, .segmented button, .bulkBar button, .dayFilterBar button,
+  .allTasksBtn, .colorAuto, .loadMore, .clearBtn, .groupHeadBtn { min-height: 44px; }
+  .renameBtn::after { content: ''; position: absolute; inset: -6px; }
+  .swatch::after { content: ''; position: absolute; inset: -11px; }
+  .search button::after { content: ''; position: absolute; inset: -14px; }
+  .grip { width: 44px; margin-left: -44px; }
+}
+@media (max-width: 380px) {
+  .scroll { padding-inline: 14px; }
+  .toolbar { gap: 8px; }
+  .segmented button { padding-inline: 9px; }
+  .chips { margin-inline: -14px; padding-inline: 14px; }
+  .captureWrap { left: 14px; right: 14px; }
+  .title { font-size: 24px; }
+}

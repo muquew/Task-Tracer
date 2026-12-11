@@ -61,3 +61,11 @@
     text-align: right;
   }
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+@media (pointer: coarse) {
+  .more { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .count { font-size: 13px; }
+}

@@ -482,3 +482,18 @@
 .pickerToggle:active:not(:disabled) {
   transform: scale(0.96);
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.check, .selectBox, .actBtn, .title { position: relative; }
+@media (pointer: coarse) {
+  .check::after, .selectBox::after { content: ''; position: absolute; inset: -11px; }
+  .actBtn::after { content: ''; position: absolute; inset: -7px; }
+  .title::after { content: ''; position: absolute; inset: -10px 0; }
+  .pickerToggle { min-height: 44px; }
+  .swipeActions button { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .row { gap: 10px; }
+  .when { font-size: 12px; }
+  .pickerToggle { min-width: 56px; padding-inline: 10px; }
+}

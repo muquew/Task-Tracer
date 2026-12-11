@@ -518,3 +518,18 @@
   gap: 10px;
   margin-left: auto;
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.switch, .subCheck, .subDelete, .dragHandle { position: relative; }
+@media (pointer: coarse) {
+  .weekday { width: 44px; height: 44px; }
+  .switch::after { content: ''; position: absolute; inset: -7px 0; }
+  .subCheck::after { content: ''; position: absolute; inset: -12px; }
+  .subDelete::after, .dragHandle::after { content: ''; position: absolute; inset: -8px; }
+  .moreToggle, .tagSuggestions button, .stepper button { min-height: 44px; }
+  .subItem, .subAdd { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .dangerZone, .footMain { gap: 8px; }
+  .editorFoot button { padding-inline: 12px; }
+}

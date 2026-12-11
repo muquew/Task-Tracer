@@ -272,16 +272,17 @@ export function TodayView() {
             </summary>
             <LayoutGroup>
           {visibleSections.map((sec) => (
-            <section key={sec.key} className={styles.section} aria-label={sec.label}>
+            <section key={sec.key} className={styles.section} aria-label={sec.label} data-task-list>
               <div className={styles.secHead}>
                 <h2>{sec.label}</h2>
                 <span>
                   {formatTaskCount(language, sec.items.length)}
                 </span>
               </div>
-              {sec.visible.map((t) => (
+              {sec.visible.map((t, index) => (
                 <TaskRow
                   key={t.id}
+                  tabStop={index === 0}
                   task={t}
                   when={rowWhen(t)}
                   whenTone={isOverdue(t, now) ? 'over' : 'normal'}
@@ -295,14 +296,15 @@ export function TodayView() {
         ) : (
           <LayoutGroup>
             {visibleSections.map((sec) => (
-              <section key={sec.key} className={styles.section} aria-label={sec.label}>
+              <section key={sec.key} className={styles.section} aria-label={sec.label} data-task-list>
                 <div className={styles.secHead}>
                   <h2>{sec.label}</h2>
                   <span>{formatTaskCount(language, sec.items.length)}</span>
                 </div>
-                {sec.visible.map((t) => (
+                {sec.visible.map((t, index) => (
                   <TaskRow
                     key={t.id}
+                    tabStop={index === 0}
                     task={t}
                     when={rowWhen(t)}
                     whenTone={isOverdue(t, now) ? 'over' : 'normal'}

@@ -158,3 +158,16 @@
 .destination {
   font-weight: 640;
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.capturePlus, .shelfToggle { position: relative; }
+@media (pointer: coarse) {
+  .capturePlus::after, .shelfToggle::after {
+    content: ''; position: absolute; inset: -8px;
+  }
+  .tagSuggest, .detailsBtn { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .capture { gap: 8px; padding-inline: 10px; }
+  .preview { gap: 8px 10px; padding-inline: 10px; }
+}

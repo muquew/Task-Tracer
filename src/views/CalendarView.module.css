@@ -230,3 +230,19 @@
   color: var(--ink2);
   font-size: var(--text-md);
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+.dayNum, .addBtn { position: relative; }
+@media (pointer: coarse) {
+  .calNav button { width: 44px; height: 44px; }
+  .calNav .todayBtn { width: auto; }
+  .dayNum::after { content: ''; position: absolute; inset: -9px; }
+  .addBtn::after { content: ''; position: absolute; inset: -11px; }
+  .chip { min-height: 44px; }
+  .more { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .calHead { padding-inline: 12px; }
+  .cell { padding-inline: 2px; }
+  .emptyLine { padding-inline: 12px; }
+}

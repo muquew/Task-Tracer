@@ -143,3 +143,53 @@ test.describe('UX chunk P2', () => {
     await expect(taskRow(page, '下一个E2E')).toHaveCount(0);
   });
 });
+
+test.describe('UX chunk keyboard + targets', () => {
+  test('one tab stop per row list; arrows rove, Right enters controls', async ({ page }) => {
+    await gotoApp(page);
+    await goLibrary(page);
+    await capture(page, '键盘甲E2E');
+    await capture(page, '键盘乙E2E');
+    const rows = main(page).getByRole('article');
+    await expect(rows).toHaveCount(2);
+    const stops = await rows.evaluateAll((els) =>
+      els.map((el) => (el as HTMLElement).tabIndex),
+    );
+    expect(stops.filter((v) => v === 0)).toHaveLength(1);
+    await rows.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+    const stopsAfter = await rows.evaluateAll((els) =>
+      els.map((el) => (el as HTMLElement).tabIndex),
+    );
+    expect(stopsAfter).toEqual([-1, 0]);
+    await page.keyboard.press('ArrowRight');
+    const activeLabel = await page.evaluate(
+      () => document.activeElement?.getAttribute('aria-label'),
+    );
+    expect(activeLabel).toContain('标记为已完成');
+    await page.keyboard.press('Escape');
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(rows.first()).toBeFocused();
+  });
+
+  test('320px EN: no horizontal overflow on today/library/settings', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await gotoApp(page);
+    await capture(page, 'Narrow task with a fairly long name E2E');
+    // Switch to English via settings (general tab).
+    await page.keyboard.press('Control+,');
+    await page.getByRole('button', { name: /^语言 / }).click();
+    await page.getByRole('option', { name: 'English' }).click();
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Control+1');
+    await expect(page.getByPlaceholder(/Add a task/)).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Control+2');
+    await expect(page.getByPlaceholder(/Search tasks/)).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+  });
+});

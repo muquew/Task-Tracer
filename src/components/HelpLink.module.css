@@ -11,3 +11,9 @@
   color: var(--accent);
   background: var(--fill);
 }
+
+/* Tap target >=44px hit area without changing layout. */
+.link { position: relative; }
+@media (pointer: coarse) {
+  .link::after { content: ''; position: absolute; inset: -8px; }
+}

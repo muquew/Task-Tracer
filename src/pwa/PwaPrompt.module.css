@@ -65,3 +65,8 @@
   font-weight: 600;
   padding: 7px 16px;
 }
+
+/* Tap targets >=44px hit area. */
+@media (pointer: coarse) {
+  .primary, .ghost { min-height: 44px; }
+}

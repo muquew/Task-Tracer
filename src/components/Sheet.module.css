@@ -154,3 +154,14 @@
 .body {
   scroll-padding-bottom: 24px;
 }
+
+/* Tap targets >=44px hit area. */
+@media (pointer: coarse) {
+  .closeBtn { width: 44px; height: 44px; margin: -7px -7px -7px 0; }
+  .btn { min-height: 44px; }
+  .foot { flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .head, .body, .foot { padding-inline: 16px; }
+  .btn { padding-inline: 14px; }
+}

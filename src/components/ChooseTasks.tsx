@@ -62,16 +62,17 @@ export function ChooseTasks() {
           </div>
           <div className={sheet.body}>
             {carryover.length > 0 && (
-              <section aria-label={s.previouslyPlanned}>
+              <section aria-label={s.previouslyPlanned} data-task-list>
                 <div className={styles.secHead}>
                   {s.previouslyPlanned}
                   <span>
                     {formatTaskCount(language, carryover.length)}
                   </span>
                 </div>
-                {carryover.map((t) => (
+                {carryover.map((t, index) => (
                   <TaskRow
                     key={t.id}
+                    tabStop={index === 0}
                     task={t}
                     when={t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined}
                     whenTone={t.dueAt && Date.parse(t.dueAt) < Date.now() ? 'over' : 'normal'}
@@ -81,16 +82,17 @@ export function ChooseTasks() {
               </section>
             )}
             {candidates.length > 0 && (
-            <section aria-label={s.candidates}>
+            <section aria-label={s.candidates} data-task-list>
               <div className={styles.secHead}>
                 {s.candidates}
                 <span>
                   {formatTaskCount(language, candidates.length)}
                 </span>
               </div>
-              {candidates.slice(0, shown).map((t) => (
+              {candidates.slice(0, shown).map((t, index) => (
                 <TaskRow
                   key={t.id}
+                  tabStop={index === 0}
                   task={t}
                   when={
                     t.dueLocalDate === todayKey

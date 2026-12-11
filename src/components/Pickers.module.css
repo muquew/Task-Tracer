@@ -355,3 +355,11 @@
   left: auto;
   right: 0;
 }
+
+/* Tap targets >=44px hit area. */
+.calNav button, .day { position: relative; }
+@media (pointer: coarse) {
+  .trigger, .option, .footBtn, .timeOption, .quickTime { min-height: 44px; }
+  .calNav button { width: 44px; height: 44px; }
+  .day { min-height: 44px; }
+}

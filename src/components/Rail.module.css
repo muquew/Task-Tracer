@@ -165,3 +165,9 @@
 .reviewItem:hover .attnTitle {
   color: var(--accent);
 }
+
+/* Tap targets >=44px hit area. */
+@media (pointer: coarse) {
+  .reviewSummary { min-height: 44px; display: flex; align-items: center; }
+  .reviewItem { min-height: 44px; }
+}

@@ -213,3 +213,8 @@ button.backup:hover {
 .footItem:active svg {
   transform: scale(0.92);
 }
+
+/* Tap targets >=44px hit area. */
+@media (pointer: coarse) {
+  .navItem, .proj, .footItem, .backup { min-height: 44px; height: auto; }
+}

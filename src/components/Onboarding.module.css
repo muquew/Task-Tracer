@@ -80,3 +80,11 @@
   padding: 9px 20px;
   border-radius: var(--radius-pill);
 }
+
+/* Tap targets >=44px hit area; 320px EN. */
+@media (pointer: coarse) {
+  .skip, .next { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .card { padding: 24px 20px 20px; }
+}

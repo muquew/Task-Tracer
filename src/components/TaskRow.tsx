@@ -52,6 +52,10 @@ interface Props {
    */
   picker?: boolean;
   dragHandle?: ReactNode;
+  /** Roving tabindex: exactly one row per list is the Tab stop. */
+  tabStop?: boolean;
+  /** Manual-order lists: Alt+Arrow reorders from the row itself. */
+  onKeyboardMove?: ((task: Task, delta: -1 | 1) => void) | undefined;
 }
 
 function TaskRowInner({
@@ -65,6 +69,8 @@ function TaskRowInner({
   hidePlanToggle = false,
   picker = false,
   dragHandle,
+  tabStop = false,
+  onKeyboardMove,
 }: Props) {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
@@ -107,11 +113,21 @@ function TaskRowInner({
                 ? `${s.repeatCustom.replace('N', String(task.repeatInterval))}`
                 : '';
 
+  const listRows = (current: HTMLElement) => {
+    const list = current.closest('[data-task-list]');
+    return [
+      ...(list ?? document).querySelectorAll<HTMLElement>('[data-task-row]'),
+    ];
+  };
   const focusSibling = (delta: number, current: HTMLElement) => {
-    const rows = [...document.querySelectorAll<HTMLElement>('[data-task-row]')];
+    const rows = listRows(current);
     const index = rows.indexOf(current);
     rows[index + delta]?.focus();
   };
+  const innerControls = (row: HTMLElement) =>
+    [...row.querySelectorAll<HTMLElement>('button:not([disabled])')].filter(
+      (el) => el.offsetParent !== null || el === document.activeElement,
+    );
 
   return (
     <div className={styles.swipeWrap} data-swipe-open={revealed || dragging || undefined}>
@@ -156,7 +172,7 @@ function TaskRowInner({
       // Siblings now snap instantly when a row leaves/joins.
       layoutDependency={task.order}
       data-task-row
-      tabIndex={0}
+      tabIndex={tabStop ? 0 : -1}
       role="article"
       aria-label={task.name}
       drag={selectMode || picker || readOnly || task.archived ? false : 'x'}
@@ -165,6 +181,13 @@ function TaskRowInner({
       dragConstraints={{ left: -144, right: 110 }}
       dragElastic={0.12}
       animate={{ x: revealed ? -144 : 0 }}
+      onFocus={(e) => {
+        // Roving: the focused row becomes its list's one Tab stop.
+        if (e.target !== e.currentTarget) return;
+        for (const row of listRows(e.currentTarget)) {
+          row.tabIndex = row === e.currentTarget ? 0 : -1;
+        }
+      }}
       onPointerDown={(e) => {
         if (e.pointerType === 'touch' || e.pointerType === 'pen') {
           dragControls.start(e);
@@ -184,19 +207,66 @@ function TaskRowInner({
       }}
       onKeyDown={(e) => {
         const target = e.target as HTMLElement;
-        if (target !== e.currentTarget) return;
-        if (e.key === 'j' || e.key === 'ArrowDown') {
+        const row = e.currentTarget;
+        if (target !== row) {
+          // Inside the row's controls: Left/Right walk them,
+          // Escape returns to the row, Up/Down move rows.
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            row.focus();
+          } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            const controls = innerControls(row);
+            const index = controls.indexOf(target);
+            const next =
+              controls[index + (e.key === 'ArrowRight' ? 1 : -1)];
+            if (next) {
+              e.preventDefault();
+              next.focus();
+            }
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            focusSibling(e.key === 'ArrowDown' ? 1 : -1, row);
+          }
+          return;
+        }
+        if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && onKeyboardMove) {
           e.preventDefault();
-          focusSibling(1, e.currentTarget);
+          onKeyboardMove(task, e.key === 'ArrowDown' ? 1 : -1);
+        } else if (e.key === 'j' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          focusSibling(1, row);
         } else if (e.key === 'k' || e.key === 'ArrowUp') {
           e.preventDefault();
-          focusSibling(-1, e.currentTarget);
-        } else if (e.key === 'Enter' && !task.archived) {
+          focusSibling(-1, row);
+        } else if (e.key === 'Home' || e.key === 'End') {
           e.preventDefault();
-          openEditor(task.id);
-        } else if (e.key === ' ' && !task.archived && !readOnly) {
+          const rows = listRows(row);
+          (e.key === 'Home' ? rows[0] : rows[rows.length - 1])?.focus();
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          const controls = innerControls(row);
+          const next = e.key === 'ArrowRight' ? controls[0] : controls[controls.length - 1];
+          if (next) {
+            e.preventDefault();
+            next.focus();
+          }
+        } else if (e.key === 'Enter') {
           e.preventDefault();
-          void toggleComplete(task.id);
+          if (picker) {
+            if (!readOnly) void planToggle(task.id);
+          } else if (selectMode) {
+            onSelectToggle?.(task.id);
+          } else if (!task.archived) {
+            openEditor(task.id);
+          }
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          if (picker) {
+            if (!readOnly) void planToggle(task.id);
+          } else if (selectMode) {
+            onSelectToggle?.(task.id);
+          } else if (!task.archived && !readOnly) {
+            void toggleComplete(task.id);
+          }
         } else if (e.key === 'f' && !task.completed && !task.archived && !readOnly) {
           e.preventDefault();
           setFocusTask(task.id);
@@ -224,6 +294,7 @@ function TaskRowInner({
       ) : selectMode ? (
         <button
           type="button"
+          tabIndex={-1}
           className={`${styles.selectBox} ${selected ? styles.selectOn : ''}`}
           role="checkbox"
           aria-checked={selected}
@@ -239,6 +310,7 @@ function TaskRowInner({
       ) : (
         <motion.button
           type="button"
+          tabIndex={-1}
           className={styles.check}
           role="checkbox"
           aria-checked={task.completed}
@@ -258,6 +330,7 @@ function TaskRowInner({
         ) : (
           <button
             type="button"
+            tabIndex={-1}
             className={styles.title}
             disabled={task.archived}
             onClick={() => openEditor(task.id)}
@@ -326,6 +399,7 @@ function TaskRowInner({
       {picker ? (
         <button
           type="button"
+          tabIndex={-1}
           className={`${styles.pickerToggle} ${planned ? styles.pickerToggleOn : ''}`}
           aria-pressed={planned}
           aria-label={planned ? s.removeFromPlan : s.addToPlan}
@@ -341,6 +415,7 @@ function TaskRowInner({
           {!hidePlanToggle && !task.completed && !task.archived && (
             <button
               type="button"
+              tabIndex={-1}
               className={`${styles.actBtn} ${styles.planBtn} ${planned ? styles.actOn : ''}`}
               aria-pressed={planned}
               aria-label={planned ? s.removeFromPlan : s.addToPlan}
@@ -355,6 +430,7 @@ function TaskRowInner({
             <DropdownMenu.Trigger asChild>
               <button
                 type="button"
+                tabIndex={-1}
                 className={styles.actBtn}
                 aria-label={s.moreActions}
                 aria-haspopup="menu"
@@ -522,5 +598,7 @@ export const TaskRow = memo(TaskRowInner, (prev, next) =>
   Boolean(prev.onSelectToggle) === Boolean(next.onSelectToggle) &&
   prev.hidePlanToggle === next.hidePlanToggle &&
   prev.picker === next.picker &&
-  prev.dragHandle === next.dragHandle,
+  prev.dragHandle === next.dragHandle &&
+  prev.tabStop === next.tabStop &&
+  Boolean(prev.onKeyboardMove) === Boolean(next.onKeyboardMove),
 );
