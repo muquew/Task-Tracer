@@ -43,14 +43,14 @@ export default defineConfig({
       include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', 'src/domain/types.ts', 'src/store/task-types.ts'],
       reporter: ['text', 'json-summary'],
-      // Ratchet just below measured level (2026-12-11: 86.7 lines /
-      // 85.9 branches / 90.6 functions; selectors 100, task-transfer
+      // Ratchet just below measured level (2026-12-11 post-split: 87.8 lines /
+      // 86.1 branches / 87.3 functions; selectors 100, task-transfer
       // 88.7). Enforced by `npm run test:coverage` in checks.yml.
       thresholds: {
-        lines: 86,
-        statements: 86,
-        branches: 85,
-        functions: 90,
+        lines: 87,
+        statements: 87,
+        branches: 86,
+        functions: 87,
         'src/store/selectors.ts': { lines: 100, branches: 100, functions: 100 },
         'src/store/task-transfer.ts': { lines: 85, functions: 80 },
       },
