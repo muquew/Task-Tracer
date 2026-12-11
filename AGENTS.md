@@ -58,4 +58,4 @@ npm run typecheck
 npm run lint
 ```
 
-交付前 typecheck / lint / test / build 全绿，并完成界面走查。`npm run test:e2e` 运行 Playwright 行为套件；`npm run check` 为 typecheck+lint+单元测试。
+交付前 typecheck / lint / test / build 全绿，并完成界面走查。`npm run test:e2e` 运行 Playwright 行为套件；`npm run check` 为 typecheck+lint+单元测试+5.3.0 round-trip 证明（`npm run test:roundtrip`）。

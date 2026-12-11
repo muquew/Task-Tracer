@@ -136,7 +136,7 @@ npm run typecheck
 npm run lint
 ```
 
-`npm run test:e2e` runs the Playwright behavior suite (Chromium; `npx playwright install chromium` first). `npm run check` runs typecheck + lint + unit tests.
+`npm run test:e2e` runs the Playwright behavior suite (Chromium; `npx playwright install chromium` first). `npm run check` runs typecheck + lint + unit tests + the 5.3.0 round-trip proof (`npm run test:roundtrip`).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development rules and [docs/architecture.md](docs/architecture.md) for module layout.
 

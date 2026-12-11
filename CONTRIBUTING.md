@@ -18,8 +18,10 @@ npm run dev
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run typecheck` | `tsc -b --noEmit` |
 | `npm run lint` | ESLint over the repo |
+| `npm run test:roundtrip` | 5.3.0 fixtures import → store → export, zero field differences |
+| `npm run check` | typecheck + lint + unit tests + round-trip proof |
 
-`npm run test:e2e` 运行 Playwright 行为套件；`npm run check` 为 typecheck+lint+单元测试。
+`npm run test:e2e` 运行 Playwright 行为套件。
 
 Before handing work over: `npm run typecheck && npm run lint && npm test && npm run build` all green, plus a manual walkthrough (below). A green test run does not replace looking at the UI.
 

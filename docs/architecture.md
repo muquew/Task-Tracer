@@ -118,7 +118,7 @@ npm run preview    # 本地预览生产构建
 ## 测试策略
 
 - **单元测试（Vitest）**：`src/**/*.test.ts`，覆盖 domain 纯逻辑（记录/搜索语法、日期与 DST、重复、提醒、库筛选、设置/新鲜度）与 data 层（备份编解码 round-trip、normalize、repository 事务/revision/恢复点，fake-indexeddb）。`npm test` 全量跑，`npm run typecheck` 与 `npm run lint` 为静态门。
-- **数据兼容夹具**：5.3.0 备份夹具导入后零差异 round-trip 是 Phase 0 定下的契约，改 data 层必须保持其绿。
+- **数据兼容夹具**：5.3.0 备份夹具（`src/data/fixtures/`，来源见该目录 README）导入后零差异 round-trip 是 Phase 0 定下的契约；`npm run test:roundtrip` 已纳入 `npm run check` 与 CI，改 data 层必须保持其绿。
 - **行为/e2e 测试**：`npm run test:e2e`（Playwright Chromium，`e2e/`，语义定位）覆盖捕获语法、完成/重复/撤销、今日计划、任务库搜索/批量、编辑器草稿恢复、5.3.0 夹具导入导出往返、保存视图、主题/语言、离线持久化。
 - **无障碍**：焦点可见、skip link、roving tabindex（设置页签）、单一 toast live region、aria 由 Radix 原语保证；改界面须中英双语 + 键盘 + 窄屏实际走查，自动化通过不代替走查。axe-core 审计基线见 M6 映射笔记（`task-tracer-audit/m6-mapping.md`）：Today/Library/Settings/Editor/Palette × 明暗无 serious/critical。
 - 导入/恢复/浏览器测试一律用一次性 profile 与合成数据，禁止拿真实备份做测试夹具提交进仓库。

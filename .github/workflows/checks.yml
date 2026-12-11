@@ -35,6 +35,9 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm test
+      # 5.3.0 fixtures import → store → export, zero field differences.
+      - name: Round-trip proof
+        run: npm run test:roundtrip
       - name: Build
         run: npm run build
       - name: Upload dist artifact
