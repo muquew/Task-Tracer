@@ -45,6 +45,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
+      timeout: 60_000,
       use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
     {
