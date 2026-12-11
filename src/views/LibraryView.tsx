@@ -206,10 +206,12 @@ export function LibraryView() {
     (task: Task, delta: -1 | 1) => moveRef.current(task, delta),
     [],
   );
-  const renderRow = (t: Task, index = 0) => (
+  // One tab stop for the whole list (grouped or not), not one per
+  // project section: arrows/J/K walk across group boundaries.
+  const renderRow = (t: Task, tabStop = false) => (
     <TaskRow
       key={t.id}
-      tabStop={index === 0}
+      tabStop={tabStop}
       onKeyboardMove={manualDragRef.current ? keyboardMove : undefined}
       task={t}
       when={rowWhen(t)}
@@ -571,8 +573,9 @@ export function LibraryView() {
         </div>
       ) : grouped && visibleGroups ? (
         <LayoutGroup>
-          {visibleGroups.map(([project, items, total]) => (
-            <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned} data-task-list>
+          <div data-task-list>
+          {visibleGroups.map(([project, items, total], groupIndex) => (
+            <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned}>
               {project ? (
                 <button
                   type="button"
@@ -597,9 +600,10 @@ export function LibraryView() {
                   <span>{formatTaskCount(language, total)}</span>
                 </div>
               )}
-              {items.map(renderRow)}
+              {items.map((t, index) => renderRow(t, groupIndex === 0 && index === 0))}
             </section>
           ))}
+          </div>
         </LayoutGroup>
       ) : manualDrag ? (
         <div data-task-list>
@@ -617,14 +621,14 @@ export function LibraryView() {
               total={visible.length}
               onMove={moveByKeyboard}
             >
-              {renderRow(t, index)}
+              {renderRow(t, index === 0)}
             </DraggableRow>
           ))}
         </Reorder.Group>
         </div>
       ) : (
         <LayoutGroup>
-          <div data-task-list>{visible.map(renderRow)}</div>
+          <div data-task-list>{visible.map((t, index) => renderRow(t, index === 0))}</div>
         </LayoutGroup>
       )}
       </div>

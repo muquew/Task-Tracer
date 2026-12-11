@@ -22,4 +22,19 @@ describe('shortcut registry', () => {
     expect(matchesShortcut(ev({ key: 'c', ctrlKey: true }), shortcutById('capture'))).toBe(false);
     expect(matchesShortcut(ev({ key: '?', shiftKey: true }), shortcutById('help'))).toBe(true);
   });
+
+  it('row arrow pattern is registered and matches', () => {
+    const ev = (init: Partial<KeyboardEvent>) =>
+      ({ key: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init }) as KeyboardEvent;
+    expect(formatShortcut(shortcutById('rowMove'), 'other')).toBe('↑ / ↓ / J / K');
+    expect(matchesShortcut(ev({ key: 'ArrowDown' }), shortcutById('rowMove'))).toBe(true);
+    expect(matchesShortcut(ev({ key: 'ArrowRight' }), shortcutById('rowActions'))).toBe(true);
+    expect(matchesShortcut(ev({ key: 'ArrowLeft' }), shortcutById('rowActions'))).toBe(true);
+    expect(matchesShortcut(ev({ key: 'Home' }), shortcutById('rowHomeEnd'))).toBe(true);
+    expect(matchesShortcut(ev({ key: 'End' }), shortcutById('rowHomeEnd'))).toBe(true);
+    expect(
+      matchesShortcut(ev({ key: 'ArrowDown', altKey: true }), shortcutById('rowReorder')),
+    ).toBe(true);
+    expect(matchesShortcut(ev({ key: 'ArrowDown' }), shortcutById('rowReorder'))).toBe(false);
+  });
 });

@@ -26,6 +26,9 @@ test('global shortcuts: navigate, capture, search, help deep-link highlight', as
   await expect(model).toHaveClass(/helpHighlight/);
   // Shortcut table is registry-generated, platform-formatted.
   await expect(page.locator('#help-shortcuts')).toContainText(/Ctrl\+K|⌘K/);
+  // Row arrow pattern is documented from the same registry.
+  await expect(page.locator('#help-shortcuts')).toContainText('← / →');
+  await expect(page.locator('#help-shortcuts')).toContainText('Home / End');
 });
 
 test('row shortcuts: t toggles today, f opens focus', async ({ page }) => {
@@ -60,4 +63,26 @@ test('onboarding: first run once, skippable, replayable from settings', async ({
   await page.getByRole('tab', { name: /通用|外观|General|Appearance/ }).click();
   await page.getByRole('button', { name: '重看引导' }).click();
   await expect(page.getByRole('dialog')).toContainText('在今天写下');
+});
+
+test('today list: one tab stop, arrows cross sections into actions', async ({ page }) => {
+  await gotoApp(page);
+  await capture(page, '今天 00:01 上午键盘E2E');
+  await capture(page, '不限时键盘E2E');
+  const morning = taskRow(page, '上午键盘E2E');
+  const anytime = taskRow(page, '不限时键盘E2E');
+  await expect(morning).toBeVisible();
+  await expect(anytime).toBeVisible();
+  // Exactly one row in the whole desk list is a Tab stop.
+  await expect(page.locator('[data-task-row][tabindex="0"]')).toHaveCount(1);
+  await morning.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(anytime).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  // Focus moved into the row's actions; Esc returns to the row.
+  await expect(anytime).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(anytime).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(morning).toBeFocused();
 });

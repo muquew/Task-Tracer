@@ -22,6 +22,9 @@ export type ShortcutId =
   | 'undo'
   | 'close'
   | 'rowMove'
+  | 'rowActions'
+  | 'rowHomeEnd'
+  | 'rowReorder'
   | 'rowEdit'
   | 'rowComplete'
   | 'rowFocus'
@@ -51,7 +54,10 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'help', labelKey: 'shortcutHelp', key: '?', shift: true, display: '?' },
   { id: 'undo', labelKey: 'shortcutUndo', key: 'z', mod: true },
   { id: 'close', labelKey: 'close', key: 'escape', display: 'Esc' },
-  { id: 'rowMove', labelKey: 'shortcutRowMove', key: 'j', display: 'J / K', row: true },
+  { id: 'rowMove', labelKey: 'shortcutRowMove', key: 'j', display: '↑ / ↓ / J / K', row: true },
+  { id: 'rowActions', labelKey: 'shortcutRowActions', key: 'arrowright', display: '← / →', row: true },
+  { id: 'rowHomeEnd', labelKey: 'shortcutRowHomeEnd', key: 'home', display: 'Home / End', row: true },
+  { id: 'rowReorder', labelKey: 'shortcutRowReorder', key: 'arrowdown', display: 'Alt+↑ / Alt+↓', row: true },
   { id: 'rowEdit', labelKey: 'shortcutRowEdit', key: 'enter', display: 'Enter', row: true },
   { id: 'rowComplete', labelKey: 'shortcutRowComplete', key: ' ', display: 'Space', row: true },
   { id: 'rowFocus', labelKey: 'shortcutRowFocus', key: 'f', row: true },
@@ -101,6 +107,9 @@ export function matchesShortcut(e: KeyboardEvent, def: ShortcutDef): boolean {
   const key = e.key.toLowerCase();
   if (def.id === 'help') return (key === '?' || (key === '/' && e.shiftKey)) && !e.metaKey && !e.ctrlKey && !e.altKey;
   if (def.id === 'rowMove') return key === 'j' || key === 'k' || key === 'arrowdown' || key === 'arrowup';
+  if (def.id === 'rowActions') return key === 'arrowleft' || key === 'arrowright';
+  if (def.id === 'rowHomeEnd') return key === 'home' || key === 'end';
+  if (def.id === 'rowReorder') return e.altKey && (key === 'arrowdown' || key === 'arrowup');
   if (key !== def.key) return false;
   if (def.mod) return (e.metaKey || e.ctrlKey) && !e.altKey;
   // Plain keys: no modifiers (Shift only where the glyph needs it, ?).

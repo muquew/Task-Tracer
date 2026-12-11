@@ -71,12 +71,28 @@ export function TodayView() {
 
   // Next-up is shown once, in its card — not again as a list row.
   const listed = nextUp ? planned.filter((t) => t.id !== nextUp.id) : planned;
-  const sections = [
-    { key: 'morning', label: s.morning, items: listed.filter((t) => bucket(t, todayKey) === 'morning') },
-    { key: 'afternoon', label: s.afternoon, items: listed.filter((t) => bucket(t, todayKey) === 'afternoon') },
-    { key: 'evening', label: s.evening, items: listed.filter((t) => bucket(t, todayKey) === 'evening') },
-    { key: 'anytime', label: s.anytime, items: listed.filter((t) => bucket(t, todayKey) === 'anytime') },
-  ].filter((sec) => sec.items.length > 0);
+  // Section counts include the next-up task in its bucket (it is
+  // shown as the card, not a row), so section counts sum to the
+  // planned total the ring/summary use. Its bucket section stays
+  // even when the card is its only member.
+  const nextUpBucket = nextUp ? bucket(nextUp, todayKey) : null;
+  const sections = (
+    [
+      { key: 'morning', label: s.morning },
+      { key: 'afternoon', label: s.afternoon },
+      { key: 'evening', label: s.evening },
+      { key: 'anytime', label: s.anytime },
+    ] as const
+  )
+    .map((sec) => {
+      const items = listed.filter((t) => bucket(t, todayKey) === sec.key);
+      return {
+        ...sec,
+        items,
+        count: items.length + (nextUpBucket === sec.key ? 1 : 0),
+      };
+    })
+    .filter((sec) => sec.count > 0);
 
   // Slice across sections so the first paint mounts at most PAGE
   // rows however full the day is.
@@ -85,9 +101,12 @@ export function TodayView() {
     const items = sec.items.slice(0, Math.max(0, budget));
     budget -= items.length;
     return { ...sec, visible: items };
-  }).filter((sec) => sec.visible.length > 0);
-  const totalRows = listed.length;
-  const visibleRows = Math.min(shown, totalRows);
+  }).filter((sec) => sec.visible.length > 0 || nextUpBucket === sec.key);
+  // Load-more counts the next-up card as shown, like section counts.
+  const totalRows = planned.length;
+  const visibleRows = Math.min(shown, listed.length) + (nextUp ? 1 : 0);
+  const firstVisibleId = visibleSections.find((sec) => sec.visible.length > 0)
+    ?.visible[0]?.id;
 
   // Locale field order/punctuation from Intl (en "Friday, December
   // 11", zh "12月11日星期五"); the day number keeps its big style.
@@ -116,6 +135,42 @@ export function TodayView() {
     if (t.dueLocalDate) return formatShortDate(language, t.dueLocalDate);
     return undefined;
   };
+
+  const loadMore = listed.length > shown && (
+    <button
+      type="button"
+      className={styles.loadMore}
+      onClick={() => setShown((n) => n + PAGE)}
+    >
+      {s.loadMore} · {formatNumber(language, visibleRows)}/{formatNumber(language, totalRows)}
+    </button>
+  );
+  // One tab stop for the whole desk list, not one per section:
+  // arrows/J/K walk across section boundaries.
+  const sectionsNode = (
+    <LayoutGroup>
+      <div data-task-list>
+        {visibleSections.map((sec) => (
+          <section key={sec.key} className={styles.section} aria-label={sec.label}>
+            <div className={styles.secHead}>
+              <h2>{sec.label}</h2>
+              <span>{formatTaskCount(language, sec.count)}</span>
+            </div>
+            {sec.visible.map((t) => (
+              <TaskRow
+                key={t.id}
+                tabStop={t.id === firstVisibleId}
+                task={t}
+                when={rowWhen(t)}
+                whenTone={isOverdue(t, now) ? 'over' : 'normal'}
+                hidePlanToggle
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+    </LayoutGroup>
+  );
 
   return (
     <div className={styles.grid}>
@@ -270,50 +325,12 @@ export function TodayView() {
             <summary>
               {s.completed} · {formatTaskCount(language, planned.length)}
             </summary>
-            <LayoutGroup>
-          {visibleSections.map((sec) => (
-            <section key={sec.key} className={styles.section} aria-label={sec.label} data-task-list>
-              <div className={styles.secHead}>
-                <h2>{sec.label}</h2>
-                <span>
-                  {formatTaskCount(language, sec.items.length)}
-                </span>
-              </div>
-              {sec.visible.map((t, index) => (
-                <TaskRow
-                  key={t.id}
-                  tabStop={index === 0}
-                  task={t}
-                  when={rowWhen(t)}
-                  whenTone={isOverdue(t, now) ? 'over' : 'normal'}
-                  hidePlanToggle
-                />
-              ))}
-            </section>
-          ))}
-            </LayoutGroup>
+            {sectionsNode}
+            {/* Load-more belongs inside the fold it expands. */}
+            {loadMore}
           </details>
         ) : (
-          <LayoutGroup>
-            {visibleSections.map((sec) => (
-              <section key={sec.key} className={styles.section} aria-label={sec.label} data-task-list>
-                <div className={styles.secHead}>
-                  <h2>{sec.label}</h2>
-                  <span>{formatTaskCount(language, sec.items.length)}</span>
-                </div>
-                {sec.visible.map((t, index) => (
-                  <TaskRow
-                    key={t.id}
-                    tabStop={index === 0}
-                    task={t}
-                    when={rowWhen(t)}
-                    whenTone={isOverdue(t, now) ? 'over' : 'normal'}
-                    hidePlanToggle
-                  />
-                ))}
-              </section>
-            ))}
-          </LayoutGroup>
+          sectionsNode
         )}
 
         {/* Decision 3: tomorrow + week stats live in the collapsed
@@ -322,15 +339,7 @@ export function TodayView() {
         <div className={styles.reviewBriefMobile}>
           <ReviewBrief />
         </div>
-        {totalRows > shown && (
-          <button
-            type="button"
-            className={styles.loadMore}
-            onClick={() => setShown((n) => n + PAGE)}
-          >
-            {s.loadMore} · {formatNumber(language, visibleRows)}/{formatNumber(language, totalRows)}
-          </button>
-        )}
+        {!allDone && loadMore}
       </main>
       <Rail />
     </div>

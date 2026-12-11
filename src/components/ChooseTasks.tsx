@@ -75,9 +75,9 @@ export function ChooseTasks() {
               )}
             </span>
           </div>
-          <div className={sheet.body}>
+          <div className={sheet.body} data-task-list>
             {carryover.length > 0 && (
-              <section aria-label={s.previouslyPlanned} data-task-list>
+              <section aria-label={s.previouslyPlanned}>
                 <div className={styles.secHead}>
                   {s.previouslyPlanned}
                   <span>
@@ -106,7 +106,7 @@ export function ChooseTasks() {
               </section>
             )}
             {candidates.length > 0 && (
-            <section aria-label={s.candidates} data-task-list>
+            <section aria-label={s.candidates}>
               <div className={styles.secHead}>
                 {s.candidates}
                 <span>

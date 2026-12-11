@@ -172,6 +172,7 @@ function TaskRowInner({
       // Siblings now snap instantly when a row leaves/joins.
       layoutDependency={task.order}
       data-task-row
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter"
       tabIndex={tabStop ? 0 : -1}
       role="article"
       aria-label={task.name}
