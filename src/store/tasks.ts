@@ -138,6 +138,7 @@ interface TaskState {
 }
 
 export const useTaskStore = create<TaskState>((set, get) => {
+  let loadConflictRetried = false;
   const commitImpl = async (nextTasks: Task[], options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean }) => {
     // Patches clear optional fields with undefined; strip those keys so
     // they never reach IndexedDB (a stored undefined reads back as a
@@ -178,6 +179,12 @@ export const useTaskStore = create<TaskState>((set, get) => {
     }
     const { put, deleteIds } = diffTasks(before, nextTasks);
     if (put.length === 0 && deleteIds.length === 0) return true;
+    if (get().status === 'readonly') {
+      // Read-only degradation: never let memory diverge from storage.
+      // The banner offers emergency export + retry instead.
+      if (!options?.silent) showToast(s().storageReadOnly, { tone: 'error' });
+      return false;
+    }
     const beforeViews = get().savedViews;
     set({ tasks: nextTasks });
     try {
@@ -214,7 +221,7 @@ export const useTaskStore = create<TaskState>((set, get) => {
         // emergency-backup path can still export it.
         const quota =
           error instanceof DOMException && error.name === 'QuotaExceededError';
-        set({ status: 'unavailable', quotaWarning: quota || get().quotaWarning });
+        set({ status: 'readonly', quotaWarning: quota || get().quotaWarning });
         if (!options?.silent) showToast(s().storageUnavailable, { tone: 'error' });
       }
       return false;
@@ -340,74 +347,120 @@ export const useTaskStore = create<TaskState>((set, get) => {
   dismissQuotaWarning: () => set({ quotaWarning: false }),
 
   load: async () => {
+    // Read first, probe second. The old order (probeWrite before any
+    // read) meant a quota-locked / read-only database never got its
+    // tasks into memory: the app showed an empty list and the
+    // emergency backup exported that empty list. Now the stored
+    // snapshot is published as 'readonly' before any write is
+    // attempted, and only a proven-writable store flips to 'ready'.
+    let repo;
     try {
-      const repo = await ensureRepository();
-      await repo.probeWrite();
-      const snapshot = await repo.readTaskSnapshot();
-      session.observedRevision = snapshot.taskRevision;
-      const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
-      if (changed) {
-        const receipt = await repo.updateTasks(tasks, session.observedRevision);
-        session.observedRevision = receipt.taskRevision;
-      }
-      const [savedViews, backupStatus, storedLanguage, storedNotifications] =
+      repo = await ensureRepository();
+    } catch {
+      set({ status: 'unavailable' });
+      return;
+    }
+    let snapshot, savedViews, backupStatus, storedLanguage, storedNotifications;
+    try {
+      [snapshot, savedViews, backupStatus, storedLanguage, storedNotifications] =
         await Promise.all([
+          repo.readTaskSnapshot(),
           repo.getSavedViews(),
           repo.getTaskBackupStatus(),
           repo.getConfig<unknown>('language'),
           repo.getConfig<unknown>('notifications_enabled'),
         ]);
-      // localStorage mirror breaks the reload race: setLanguage
-      // writes it synchronously, while the IndexedDB write is async
-      // and can lose to an immediate reload on slow storage.
-      const mirroredLanguage = readLocal('language');
-      // Mirror first: it is written synchronously on every switch,
-      // so when it disagrees with IndexedDB it is the newer value;
-      // the sync below then repairs IndexedDB.
-      const language: Language =
-        mirroredLanguage === 'zh-CN' || mirroredLanguage === 'en'
-          ? mirroredLanguage
-          : storedLanguage === 'zh-CN' || storedLanguage === 'en'
-            ? storedLanguage
-            : navigator.language.toLowerCase().startsWith('zh')
-              ? 'zh-CN'
-              : 'en';
-      useLanguageStore.setState({ language });
-      if (storedLanguage !== language) {
-        void repo.setConfig('language', language).catch(() => undefined);
-      }
-      const permission =
-        typeof Notification !== 'undefined' ? Notification.permission : 'denied';
-      const notificationsEnabled = storedNotifications === true && permission === 'granted';
-      if (storedNotifications === true && !notificationsEnabled) {
-        void repo.setConfig('notifications_enabled', false).catch(() => undefined);
-      }
-      set({
-        status: 'ready',
-        tasks,
-        savedViews,
-        revision: session.observedRevision,
-        lastBackupAt: backupStatus.lastBackupAt
-          ? new Date(backupStatus.lastBackupAt).getTime()
-          : null,
-        backupCoverage: backupStatus.lastTaskBackup,
-        notificationsEnabled,
-      });
     } catch {
       set({ status: 'unavailable' });
+      return;
     }
+    session.observedRevision = snapshot.taskRevision;
+    const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
+    // localStorage mirror breaks the reload race: setLanguage
+    // writes it synchronously, while the IndexedDB write is async
+    // and can lose to an immediate reload on slow storage.
+    const mirroredLanguage = readLocal('language');
+    // Mirror first: it is written synchronously on every switch,
+    // so when it disagrees with IndexedDB it is the newer value;
+    // the sync below then repairs IndexedDB.
+    const language: Language =
+      mirroredLanguage === 'zh-CN' || mirroredLanguage === 'en'
+        ? mirroredLanguage
+        : storedLanguage === 'zh-CN' || storedLanguage === 'en'
+          ? storedLanguage
+          : navigator.language.toLowerCase().startsWith('zh')
+            ? 'zh-CN'
+            : 'en';
+    useLanguageStore.setState({ language });
+    const permission =
+      typeof Notification !== 'undefined' ? Notification.permission : 'denied';
+    const notificationsEnabled = storedNotifications === true && permission === 'granted';
+    // Publish the read snapshot before attempting any write: from
+    // here on, tasks are visible and emergency-exportable even if
+    // every write below fails.
+    set({
+      status: 'readonly',
+      tasks,
+      savedViews,
+      revision: session.observedRevision,
+      lastBackupAt: backupStatus.lastBackupAt
+        ? new Date(backupStatus.lastBackupAt).getTime()
+        : null,
+      backupCoverage: backupStatus.lastTaskBackup,
+      notificationsEnabled,
+    });
+    try {
+      await repo.probeWrite();
+      if (changed) {
+        const receipt = await repo.updateTasks(tasks, session.observedRevision);
+        session.observedRevision = receipt.taskRevision;
+      }
+    } catch (error) {
+      if (error instanceof TaskConflictError && !loadConflictRetried) {
+        // Another tab wrote between our read and the normalize
+        // write-back; storage itself is writable. Reload once with
+        // a fresh snapshot/revision. A second conflict lands in
+        // readonly below, with retry offered in the banner.
+        loadConflictRetried = true;
+        try {
+          await get().load();
+        } finally {
+          loadConflictRetried = false;
+        }
+        return;
+      }
+      const quota =
+        error instanceof DOMException && error.name === 'QuotaExceededError';
+      set({
+        status: 'readonly',
+        revision: session.observedRevision,
+        quotaWarning: quota || get().quotaWarning,
+      });
+      return;
+    }
+    if (storedLanguage !== language) {
+      void repo.setConfig('language', language).catch(() => undefined);
+    }
+    if (storedNotifications === true && !notificationsEnabled) {
+      void repo.setConfig('notifications_enabled', false).catch(() => undefined);
+    }
+    set({ status: 'ready', revision: session.observedRevision });
   },
 
   retryStorage: queuedWrite(async () => {
     session.repository = null;
     await get().load();
-    if (get().status !== 'ready') {
+    if (get().status === 'readonly') {
+      showToast(s().storageReadOnly, { tone: 'error' });
+    } else if (get().status !== 'ready') {
       showToast(s().storageUnavailable, { tone: 'error' });
     }
   }),
 
   refreshFromStorage: queuedWrite(async () => {
-    if (get().status !== 'ready') return;
+    // Readonly tabs still track other tabs' writes; only 'ready'
+    // is gated on the write probe, which refresh does not run.
+    if (get().status !== 'ready' && get().status !== 'readonly') return;
     try {
       const repo = await ensureRepository();
       const snapshot = await repo.readTaskSnapshot();
@@ -496,13 +549,20 @@ export const useTaskStore = create<TaskState>((set, get) => {
     set({ canUndo: false, tasks: entry.beforeTasks });
     try {
       const repo = await ensureRepository();
-      const receipt = await repo.replaceAll(entry.beforeTasks, session.observedRevision);
+      // Tasks + saved views restore in ONE transaction: the old
+      // replaceAll-then-updateSavedViews pair could commit the task
+      // restore and then fail on views, leaving a half-undone state
+      // reported as a conflict.
+      const receipt = await repo.replaceAllWithViews(
+        entry.beforeTasks,
+        entry.beforeViews,
+        session.observedRevision,
+      );
       session.observedRevision = receipt.taskRevision;
-      set({ revision: session.observedRevision });
-      if (entry.beforeViews) {
-        const views = await repo.updateSavedViews(() => entry.beforeViews as SavedView[]);
-        set({ savedViews: views });
-      }
+      set({
+        revision: session.observedRevision,
+        ...(receipt.views ? { savedViews: receipt.views } : {}),
+      });
       showToast(s().undone);
     } catch {
       await get().load();

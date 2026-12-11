@@ -330,3 +330,53 @@ describe('config + saved views + backup status (§3)', () => {
     repo.close();
   });
 });
+
+describe('replaceAllWithViews (undo single transaction)', () => {
+  const view = {
+    id: 'view-1',
+    name: 'Focus',
+    searchQuery: 'focus',
+    filter: 'active' as const,
+    projectFilter: { kind: 'all' } as const,
+    sort: 'smart' as const,
+    viewMode: 'list' as const,
+  };
+
+  it('replaces tasks and views together, revision +1', async () => {
+    const repo = await openRepo();
+    await repo.replaceAll([makeTask(1)], 0);
+    await repo.updateSavedViews(() => [view]);
+    const receipt = await repo.replaceAllWithViews(
+      [makeTask(2)],
+      [{ ...view, name: 'Restored' }],
+      1,
+    );
+    expect(receipt.taskRevision).toBe(2);
+    expect(receipt.views?.map((v) => v.name)).toEqual(['Restored']);
+    expect((await repo.readTaskSnapshot()).tasks.map((t) => t.id)).toEqual([2]);
+    expect((await repo.getSavedViews()).map((v) => v.name)).toEqual(['Restored']);
+    repo.close();
+  });
+
+  it('views: null leaves stored views untouched', async () => {
+    const repo = await openRepo();
+    await repo.replaceAll([makeTask(1)], 0);
+    await repo.updateSavedViews(() => [view]);
+    const receipt = await repo.replaceAllWithViews([makeTask(2)], null, 1);
+    expect(receipt.views).toBeNull();
+    expect((await repo.getSavedViews()).map((v) => v.name)).toEqual(['Focus']);
+    repo.close();
+  });
+
+  it('revision conflict writes neither tasks nor views', async () => {
+    const repo = await openRepo();
+    await repo.replaceAll([makeTask(1)], 0);
+    await repo.updateSavedViews(() => [view]);
+    await expect(
+      repo.replaceAllWithViews([makeTask(2)], [{ ...view, name: 'Nope' }], 99),
+    ).rejects.toThrowError(/another window/);
+    expect((await repo.readTaskSnapshot()).tasks.map((t) => t.id)).toEqual([1]);
+    expect((await repo.getSavedViews()).map((v) => v.name)).toEqual(['Focus']);
+    repo.close();
+  });
+});

@@ -95,12 +95,12 @@ export default function App() {
     const description = [text, url].filter(Boolean).join('\n');
     window.history.replaceState(null, '', window.location.pathname + window.location.hash);
     if (add !== null) {
-      const value = add.slice(0, 300);
-      if (params.get('save') === '1' && value.trim()) {
-        void useTaskStore.getState().addFromCapture(value, true);
-      } else {
-        useUiStore.getState().requestCapture({ value });
-      }
+      // ?add= only prefills capture; the user confirms with Enter.
+      // There is deliberately no save=1 auto-save: any site could
+      // link (or redirect) to /?add=<grammar>&save=1 and silently
+      // create tasks — quick-add grammar included — in a visitor's
+      // database. Share target already works this way (?capture=1).
+      useUiStore.getState().requestCapture({ value: add.slice(0, 300) });
       return;
     }
     useUiStore.getState().requestCapture({
@@ -344,9 +344,15 @@ export default function App() {
         </a>
         <Sidebar />
         <div className={styles.main}>
-          {status === 'unavailable' && (
+          {(status === 'unavailable' || status === 'readonly') && (
             <div className={styles.banner} role="alert">
-              <span>{quotaWarning ? s.storageQuota : s.storageUnavailable}</span>
+              <span>
+                {quotaWarning
+                  ? s.storageQuota
+                  : status === 'readonly'
+                    ? s.storageReadOnly
+                    : s.storageUnavailable}
+              </span>
               <span className={styles.bannerActions}>
                 {quotaWarning && (
                   <button

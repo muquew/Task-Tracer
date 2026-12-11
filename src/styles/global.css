@@ -1,6 +1,10 @@
 @font-face {
   font-family: 'Geist';
-  src: url('/fonts/Geist-Variable.woff2') format('woff2-variations');
+  /* /fonts/* is served immutable for a year (vercel.json), so the
+     URL itself must change when the font bytes do: ?v= is the
+     first 8 hex of the file's sha256. Update it with the font.
+     (Filename stays stable for scripts/build-social.mjs.) */
+  src: url('/fonts/Geist-Variable.woff2?v=2ffebe99') format('woff2-variations');
   font-weight: 100 900;
   font-display: swap;
 }

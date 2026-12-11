@@ -31,6 +31,14 @@ export { createChecksum, createStableHash, stableStringify } from './checksum';
 export const BACKUP_FILE_VERSION = '2.4';
 export const SAVED_VIEWS_FILE_VERSION = '1.1';
 export const SAVED_VIEWS_MAX_BYTES = 1024 * 1024;
+/**
+ * Import size cap for task backups. A pretty-printed backup runs
+ * ~1 KB/task, so 32 MiB covers ~30k tasks while refusing files
+ * whose JSON.parse + normalize would freeze/OOM the tab. Checked
+ * on the raw text before parsing (the file itself is already read
+ * by the caller; this bounds parse/normalize work and memory).
+ */
+export const TASK_BACKUP_MAX_BYTES = 32 * 1024 * 1024;
 
 export type BackupMode = 'backup' | 'emergency-backup' | 'pre-import-backup';
 
@@ -189,6 +197,9 @@ export function parseTaskBackup(data: unknown, options: NormalizeOptions = {}): 
 }
 
 export function parseTaskBackupJson(text: string, options: NormalizeOptions = {}): ParsedTaskBackup {
+  if (new Blob([text]).size > TASK_BACKUP_MAX_BYTES) {
+    throw new BackupFormatError('Task backup file is too large');
+  }
   let data: unknown;
   try {
     data = JSON.parse(text);

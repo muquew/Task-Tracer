@@ -471,6 +471,32 @@ export class TaskRepository {
   }
 
   /**
+   * Undo restore: replace all tasks AND saved views in one
+   * transaction (writeTaskTransaction already spans both stores).
+   * `views: null` leaves stored views untouched. Returns the
+   * normalized views actually stored, or null when untouched.
+   * Forces a checkpoint, like replaceAll.
+   */
+  async replaceAllWithViews(
+    tasks: readonly Task[],
+    views: readonly SavedView[] | null,
+    expectedRevision: number,
+  ): Promise<WriteReceipt & { views: SavedView[] | null }> {
+    const { taskRevision, result } = await this.writeTaskTransaction(
+      expectedRevision, true, 'Replace tasks and views transaction aborted',
+      ({ tasks: store, config }) => {
+        store.clear();
+        tasks.forEach((task) => store.put(task));
+        if (views === null) return null;
+        const committed = normalizeSavedViews(views, this.normalizeOptions);
+        config.put({ key: CONFIG_KEYS.savedViews, value: committed });
+        return committed;
+      },
+    );
+    return { taskRevision, views: result };
+  }
+
+  /**
    * Merge import (§6.2): plan against the stored set inside the transaction
    * (name-conflict actions, id remapping, order append), delete 'replace'
    * conflicts with lineage repair, put the rest. Forces a checkpoint.

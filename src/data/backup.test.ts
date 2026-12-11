@@ -294,3 +294,20 @@ describe('CSV export (§5.4)', () => {
     expect(csv.split('\r\n')).toHaveLength(4); // header + 2 rows + trailing
   });
 });
+
+describe('import size cap', () => {
+  it('refuses an oversized task backup before parsing', async () => {
+    const { parseTaskBackupJson, TASK_BACKUP_MAX_BYTES, BackupFormatError } =
+      await import('./backup');
+    const huge = `{"tasks":[],"pad":"${'x'.repeat(TASK_BACKUP_MAX_BYTES)}"}`;
+    expect(() => parseTaskBackupJson(huge)).toThrowError(BackupFormatError);
+    expect(() => parseTaskBackupJson(huge)).toThrowError(/too large/);
+  });
+
+  it('still parses a normal backup', async () => {
+    const { parseTaskBackupJson, createTaskBackup } = await import('./backup');
+    const parsed = parseTaskBackupJson(JSON.stringify(createTaskBackup([])));
+    expect(parsed.tasks).toEqual([]);
+    expect(parsed.checksumStatus).toBe('valid');
+  });
+});

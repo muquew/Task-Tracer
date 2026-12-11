@@ -141,11 +141,12 @@ function handleTaskParam(): void {
       useUiStore.getState().openEditor(taskId);
     }
   };
-  if (useTaskStore.getState().status === 'ready') {
+  const initialStatus = useTaskStore.getState().status;
+  if (initialStatus === 'ready' || initialStatus === 'readonly') {
     open();
   } else {
     const unsubscribe = useTaskStore.subscribe((state) => {
-      if (state.status === 'ready') {
+      if (state.status === 'ready' || state.status === 'readonly') {
         unsubscribe();
         open();
       } else if (state.status === 'unavailable') {
