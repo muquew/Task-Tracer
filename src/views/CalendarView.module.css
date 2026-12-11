@@ -175,3 +175,41 @@
     padding: 4px;
   }
 }
+
+.legend {
+  display: flex;
+  gap: 18px;
+  padding: 0 20px 10px;
+  font-size: var(--text-xs);
+  color: var(--ink2);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legendDue {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink3);
+}
+.legendPlanned {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  background: transparent;
+}
+.chipPlanned {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.planRing {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  background: transparent;
+  flex: none;
+}

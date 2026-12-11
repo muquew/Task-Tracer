@@ -116,3 +116,105 @@ export function parseReturnedNote(
     return null;
   }
 }
+
+/** Active = not completed, not archived (mirrors store isActive). */
+function isActiveTask(t: Task): boolean {
+  return !t.completed && !t.archived;
+}
+
+function byDueThenOrder(a: Task, b: Task): number {
+  return (a.dueAt ?? '').localeCompare(b.dueAt ?? '') || a.order - b.order;
+}
+
+/**
+ * Rail next-deadline (decision 2): only tasks planned for today are
+ * on the desk, so only they may surface as "next". A warehouse task
+ * with a sooner deadline stays quiet in the library.
+ */
+export function nextDeadlineToday(
+  tasks: readonly Task[],
+  todayKey: string,
+  nowMs: number,
+): Task | undefined {
+  return tasks
+    .filter(
+      (t) =>
+        isActiveTask(t) &&
+        t.focusDate === todayKey &&
+        t.dueAt !== null &&
+        Date.parse(t.dueAt) >= nowMs,
+    )
+    .sort(byDueThenOrder)[0];
+}
+
+/**
+ * Rail overdue (decision 2): overdue tasks planned for today only.
+ * Overdue warehouse tasks are the library's business, not the desk's.
+ */
+export function overduePlannedToday(
+  tasks: readonly Task[],
+  todayKey: string,
+  nowMs: number,
+): Task[] {
+  return tasks
+    .filter(
+      (t) =>
+        isActiveTask(t) &&
+        t.focusDate === todayKey &&
+        t.dueAt !== null &&
+        Date.parse(t.dueAt) < nowMs,
+    )
+    .sort(byDueThenOrder);
+}
+
+/** Active tasks planned for a given day (e.g. tomorrow's preview). */
+export function plannedOn(tasks: readonly Task[], dayKey: string): Task[] {
+  return tasks
+    .filter((t) => isActiveTask(t) && t.focusDate === dayKey)
+    .sort(
+      (a, b) =>
+        (a.dueLocalTime ?? '99:99').localeCompare(b.dueLocalTime ?? '99:99') ||
+        a.order - b.order,
+    );
+}
+
+export interface CalendarDayEntry {
+  task: Task;
+  /** Task is due this day (dueLocalDate). */
+  due: boolean;
+  /** Task is planned this day (focusDate). */
+  planned: boolean;
+}
+
+/**
+ * Library calendar entries (decision 11): a task appears on its due
+ * day and on its planned day; when both are the same day it is one
+ * entry carrying both markers, never a duplicate chip. Whatever the
+ * caller filtered in is shown (completed/archived included, as with
+ * due chips before). Due entries sort before planned-only ones.
+ */
+export function calendarEntriesByDay(
+  tasks: readonly Task[],
+): Map<string, CalendarDayEntry[]> {
+  const map = new Map<string, CalendarDayEntry[]>();
+  const add = (day: string, task: Task, kind: 'due' | 'planned') => {
+    const entries = map.get(day) ?? [];
+    const existing = entries.find((e) => e.task.id === task.id);
+    if (existing) existing[kind] = true;
+    else entries.push({ task, due: kind === 'due', planned: kind === 'planned' });
+    map.set(day, entries);
+  };
+  for (const t of tasks) {
+    if (t.dueLocalDate) add(t.dueLocalDate, t, 'due');
+    if (t.focusDate) add(t.focusDate, t, 'planned');
+  }
+  for (const entries of map.values()) {
+    entries.sort(
+      (a, b) =>
+        Number(b.due) - Number(a.due) ||
+        (a.task.dueLocalTime ?? '99:99').localeCompare(b.task.dueLocalTime ?? '99:99') ||
+        a.task.order - b.task.order,
+    );
+  }
+  return map;
+}

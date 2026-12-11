@@ -141,8 +141,11 @@ export function LibraryView() {
     () => queryLibrary(tasks, library, dates, now, language),
     [tasks, library, now, language],
   );
+  // Calendar day filter (decision 11): due that day OR planned that day.
   const dayResults = library.dayFilter
-    ? results.filter((t) => t.dueLocalDate === library.dayFilter)
+    ? results.filter(
+        (t) => t.dueLocalDate === library.dayFilter || t.focusDate === library.dayFilter,
+      )
     : results;
   const counts = useMemo(
     () => filterCounts(tasks, library.projectFilter, dates, now),

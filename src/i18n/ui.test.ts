@@ -85,3 +85,40 @@ describe('ui strings', () => {
     );
   });
 });
+
+describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
+  it('rail labels say today, library overdue label stays all-overdue', () => {
+    const zh = stringsFor('zh-CN');
+    const en = stringsFor('en');
+    expect(zh.nextUp).toContain('今日');
+    expect(en.nextUp.toLowerCase()).toContain('today');
+    expect(zh.todayOverdueLabel).toContain('今日');
+    expect(en.todayOverdueLabel.toLowerCase()).toContain('today');
+    expect(zh.needsAttention).toContain('全部');
+    expect(en.needsAttention).toContain('All');
+    expect(zh.noNextDueToday).toContain('今天');
+    expect(en.noNextDueToday.toLowerCase()).toContain('today');
+  });
+
+  it('review brief + calendar legend exist in both languages', () => {
+    const zh = stringsFor('zh-CN');
+    const en = stringsFor('en');
+    expect(zh.reviewBrief).toBe('回顾简报');
+    expect(en.reviewBrief).toBe('Review brief');
+    expect(zh.calendarDue).not.toBe(zh.calendarPlanned);
+    expect(en.calendarDue).not.toBe(en.calendarPlanned);
+    expect(zh.calendarPlanned).toContain('计划');
+    expect(en.calendarPlanned.toLowerCase()).toContain('planned');
+  });
+
+  it('example copy teaches desk vs library pick flow in both languages', () => {
+    const zh = stringsFor('zh-CN');
+    const en = stringsFor('en');
+    expect(zh.exampleTask1).toContain('今天');
+    expect(zh.exampleTask2).toContain('任务库');
+    expect(zh.exampleTask2).toContain('挑选');
+    expect(en.exampleTask1.toLowerCase()).toContain('today');
+    expect(en.exampleTask2.toLowerCase()).toContain('library');
+    expect(en.exampleTask2.toLowerCase()).toContain('pick');
+  });
+});

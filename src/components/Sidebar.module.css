@@ -81,9 +81,6 @@
   color: var(--ink2);
   font-weight: 400;
 }
-.countHot {
-  color: var(--red);
-}
 .sideLabel {
   display: flex;
   align-items: center;

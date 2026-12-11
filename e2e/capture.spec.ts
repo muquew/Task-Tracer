@@ -6,6 +6,7 @@ import {
   goLibrary,
   gotoApp,
   main,
+  openReviewBrief,
   taskRow,
   toast,
   tokyoDateKey,
@@ -30,16 +31,15 @@ test.describe('quick capture', () => {
       toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(1)}`)),
     ).toBeVisible();
 
-    // Not on today's desk; it waits in the tomorrow preview instead.
-    const tomorrowSection = page.getByRole('region', { name: '明天预告' });
-    const row = tomorrowSection.getByRole('article', { name: '语法任务E2E', exact: true });
+    // Not on today's desk, and not in the main flow: tomorrow lives
+    // in the collapsed review brief (decision 3).
+    await expect(main(page).getByRole('article', { name: '语法任务E2E' })).toHaveCount(0);
+    await openReviewBrief(page);
+    const tomorrowSection = page.getByRole('region', { name: '明天预告' }).filter({ visible: true });
+    const row = tomorrowSection.getByRole('button', { name: /语法任务E2E/ });
     await expect(row).toBeVisible();
-    await expect(
-      main(page).getByRole('region', { name: '不限时' }).getByRole('article', { name: '语法任务E2E' }),
-    ).toHaveCount(0);
     await expect(row).toContainText('E2E项目');
-    await expect(row).toContainText('#e2e标签');
-    // Tomorrow-preview rows show the time; the date is in the toast.
+    // Tomorrow-preview items show the time; the date is in the toast.
     await expect(row).toContainText('14:00');
 
     // And it is findable in the library by project qualifier, dated tomorrow.
@@ -105,11 +105,13 @@ test.describe('recurrence', () => {
     await expect(toast(page, new RegExp(`下一次 ${tokyoDateKey(1)}`))).toBeVisible();
 
     // Successor is auto-planned for tomorrow (decision 9): it shows
-    // in the tomorrow preview, not unplanned in the library.
+    // in the review brief's tomorrow preview, not on today's desk.
+    await openReviewBrief(page);
     await expect(
       page
         .getByRole('region', { name: '明天预告' })
-        .getByRole('article', { name: '每日重复E2E', exact: true }),
+        .filter({ visible: true })
+        .getByRole('button', { name: /每日重复E2E/ }),
     ).toBeVisible();
 
     await goLibrary(page);
@@ -152,7 +154,7 @@ test.describe('future capture routing (decision 1)', () => {
     await expect(
       toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(2)}`)),
     ).toBeVisible();
-    // Nowhere on Today (desk or tomorrow preview); waiting in library.
+    // Nowhere on Today's desk; waiting in library.
     await expect(main(page).getByRole('article', { name: '远期任务E2E' })).toHaveCount(0);
     await goLibrary(page);
     await expect(taskRow(page, '远期任务E2E')).toBeVisible();

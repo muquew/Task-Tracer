@@ -139,3 +139,8 @@ export async function importFixture(page: Page): Promise<void> {
     .click();
   await expect(toast(page, /已导入/)).toBeVisible();
 }
+
+/** Expand the (default-collapsed) review brief, wherever it renders. */
+export async function openReviewBrief(page: Page): Promise<void> {
+  await page.locator('summary:visible', { hasText: '回顾简报' }).click();
+}

@@ -14,7 +14,8 @@ import { useUiStore } from '../store/ui';
 import type { Task } from '../domain/types';
 import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
-import { Rail, CompletionRing } from '../components/Rail';
+import { Rail, CompletionRing, ReviewBrief } from '../components/Rail';
+import { nextDeadlineToday } from '../domain/planning';
 import { CheckIcon, SunIcon } from '../components/icons';
 import styles from './TodayView.module.css';
 
@@ -54,10 +55,6 @@ export function TodayView() {
 
   const now = new Date();
   const todayKey = localDateKey(now);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowKey = localDateKey(tomorrow);
-
   const planned = tasks
     .filter((t) => !t.archived && t.focusDate === todayKey)
     .sort(byTimeThenOrder);
@@ -66,13 +63,9 @@ export function TodayView() {
   const carryoverCount = tasks.filter(
     (t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey,
   ).length;
-  const tomorrowTasks = tasks
-    .filter((t) => isActive(t) && t.focusDate === tomorrowKey)
-    .sort(byTimeThenOrder);
   const allDone = planned.length > 0 && activePlanned.length === 0;
-  const nextUp = tasks
-    .filter((t) => isActive(t) && t.dueAt !== null && new Date(t.dueAt).getTime() >= now.getTime())
-    .sort((a, b) => (a.dueAt ?? '').localeCompare(b.dueAt ?? ''))[0];
+  // Decision 2: next-deadline speaks only about today's desk.
+  const nextUp = nextDeadlineToday(tasks, todayKey, now.getTime());
 
   const sections = [
     { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t, todayKey) === 'morning') },
@@ -81,16 +74,15 @@ export function TodayView() {
     { key: 'anytime', label: s.anytime, items: planned.filter((t) => bucket(t, todayKey) === 'anytime') },
   ].filter((sec) => sec.items.length > 0);
 
-  // Slice across sections (and the tomorrow preview) so the first
-  // paint mounts at most PAGE rows however full the day is.
+  // Slice across sections so the first paint mounts at most PAGE
+  // rows however full the day is.
   let budget = shown;
   const visibleSections = sections.map((sec) => {
     const items = sec.items.slice(0, Math.max(0, budget));
     budget -= items.length;
     return { ...sec, visible: items };
   }).filter((sec) => sec.visible.length > 0);
-  const visibleTomorrow = tomorrowTasks.slice(0, Math.max(0, budget));
-  const totalRows = planned.length + tomorrowTasks.length;
+  const totalRows = planned.length;
   const visibleRows = Math.min(shown, totalRows);
 
   // Locale field order/punctuation from Intl (en "Friday, December
@@ -287,19 +279,12 @@ export function TodayView() {
           ))}
         </LayoutGroup>
 
-        {visibleTomorrow.length > 0 && (
-          <section className={styles.section} aria-label={s.tomorrowPreview}>
-            <div className={styles.secHead}>
-              <h2>{s.tomorrowPreview}</h2>
-              <span>
-                {formatTaskCount(language, tomorrowTasks.length)}
-              </span>
-            </div>
-            {visibleTomorrow.map((t) => (
-              <TaskRow key={t.id} task={t} when={t.dueLocalTime ?? undefined} />
-            ))}
-          </section>
-        )}
+        {/* Decision 3: tomorrow + week stats live in the collapsed
+            review brief (rail on wide screens; here, collapsed,
+            only where the rail is hidden). */}
+        <div className={styles.reviewBriefMobile}>
+          <ReviewBrief />
+        </div>
         {totalRows > shown && (
           <button
             type="button"

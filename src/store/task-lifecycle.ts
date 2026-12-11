@@ -416,7 +416,9 @@ export function createLifecycleActions({
       completedAt: null,
       archived: false,
       archivedAt: null,
-      focusDate: today,
+      // Decision 7: one example on today's desk, the rest wait in
+      // the library so the pick-for-today flow is what they teach.
+      focusDate: index === 0 ? today : null,
       createdAt: now,
       order: (index + 1) * ORDER_STEP,
     }));

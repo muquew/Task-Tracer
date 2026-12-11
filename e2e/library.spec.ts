@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   capture,
   goLibrary,
+  goToday,
   gotoApp,
   main,
   taskRow,
@@ -91,5 +92,34 @@ test.describe('library', () => {
     await expect(page.getByPlaceholder(/搜索任务/)).toHaveValue('project:甲项目');
     await expect(taskRow(page, '甲任务一E2E')).toBeVisible();
     await expect(taskRow(page, '乙任务E2E')).toHaveCount(0);
+  });
+});
+
+test.describe('library calendar planned days (decision 11)', () => {
+  test('due and planned markers are distinct, with legend', async ({ page }) => {
+    await gotoApp(page);
+    // Planned today, no due date.
+    await capture(page, '仅计划任务E2E');
+    // Due + planned tomorrow (future capture from Today).
+    await capture(page, '明天 双标记任务E2E');
+    // Due tomorrow, unplanned (library capture).
+    await goLibrary(page);
+    await capture(page, '明天 仅截止任务E2E');
+    await goToday(page);
+    await goLibrary(page);
+
+    await main(page).getByRole('tab', { name: /日历/ }).click();
+    await expect(main(page).getByText('截止日', { exact: true })).toBeVisible();
+    await expect(main(page).getByText('计划日', { exact: true })).toBeVisible();
+    await expect(
+      main(page).getByRole('button', { name: '仅计划任务E2E · 计划日', exact: true }),
+    ).toBeVisible();
+    await expect(
+      main(page).getByRole('button', { name: '仅截止任务E2E · 截止日', exact: true }),
+    ).toBeVisible();
+    // Same-day due+planned is one chip carrying both markers.
+    await expect(
+      main(page).getByRole('button', { name: '双标记任务E2E · 截止日 · 计划日', exact: true }),
+    ).toHaveCount(1);
   });
 });

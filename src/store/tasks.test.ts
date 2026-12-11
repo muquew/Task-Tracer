@@ -395,3 +395,21 @@ describe('batch add-to-today full hint (decision 10)', () => {
     ).toHaveLength(9);
   });
 });
+
+describe('example tasks (decision 7)', () => {
+  it('one planned today, the rest wait in the library', async () => {
+    const useTaskStore = await freshStore();
+    expect(await useTaskStore.getState().addExampleTasks()).toBe(true);
+    const tasks = [...useTaskStore.getState().tasks].sort((a, b) => a.order - b.order);
+    expect(tasks).toHaveLength(3);
+    expect(tasks[0]?.focusDate).toBe(localKey(0));
+    expect(tasks[1]?.focusDate).toBeNull();
+    expect(tasks[2]?.focusDate).toBeNull();
+    // Copy teaches the pick flow in whichever language seeded them.
+    expect(tasks[1]?.name).toMatch(/任务库|library/);
+    expect(tasks[2]?.name).toMatch(/挑选|picked/);
+    // Second call is a no-op (non-empty store).
+    expect(await useTaskStore.getState().addExampleTasks()).toBe(false);
+    expect(useTaskStore.getState().tasks).toHaveLength(3);
+  });
+});

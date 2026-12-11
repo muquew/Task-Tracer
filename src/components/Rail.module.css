@@ -202,3 +202,44 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.quiet {
+  margin-top: 10px;
+  font-size: var(--text-md);
+  color: var(--ink2);
+}
+.reviewSummary {
+  font-size: var(--text-xs);
+  font-weight: 640;
+  letter-spacing: 0.09em;
+  color: var(--ink2);
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+.reviewSummary::-webkit-details-marker {
+  display: none;
+}
+.reviewSummary::after {
+  content: '›';
+  display: inline-block;
+  margin-left: 6px;
+  transition: transform 0.15s ease;
+}
+.review[open] .reviewSummary::after {
+  transform: rotate(90deg);
+}
+.reviewBody {
+  display: grid;
+  gap: 22px;
+  margin-top: 16px;
+}
+.reviewItem {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  padding: 0;
+}
+.reviewItem:hover .attnTitle {
+  color: var(--accent);
+}

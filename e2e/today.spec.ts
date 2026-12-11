@@ -6,6 +6,7 @@ import {
   goToday,
   gotoApp,
   main,
+  openReviewBrief,
   taskRow,
   toast,
   tokyoDateKey,
@@ -123,5 +124,75 @@ test.describe('batch add-to-today (decision 10)', () => {
 
     await goToday(page);
     await expect(main(page).getByRole('article', { name: /批量任务\dE2E/ })).toHaveCount(9);
+  });
+});
+
+test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
+  test('rail ignores warehouse deadlines; sidebar keeps today count only', async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1440) <= 1100, 'rail/sidebar are wide-screen surfaces');
+    await gotoApp(page);
+    // Warehouse: overdue + upcoming, neither planned for today.
+    await goLibrary(page);
+    await capture(page, '昨天 仓库逾期E2E');
+    await capture(page, '明天 23:59 仓库截止E2E');
+    await goToday(page);
+
+    const rail = page.getByRole('complementary', { name: '今日简报' });
+    await expect(rail.getByText('今日下一个截止')).toBeVisible();
+    await expect(rail.getByText('今天没有待到来的截止')).toBeVisible();
+    await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
+    await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
+    await expect(rail.getByText(/今日计划逾期/)).toContainText('0 件');
+
+    // Sidebar badges: today count only — library/overdue/etc. bare.
+    await expect(page.getByRole('button', { name: '任务库', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '逾期', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '本周截止', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '无截止日期', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^今天\s*0$/ })).toBeVisible();
+
+    // Desk tasks do surface: overdue planned today + next due today.
+    await capture(page, '昨天 桌面逾期E2E');
+    await capture(page, '今天 23:59 桌面截止E2E');
+    await expect(rail.getByText('桌面截止E2E')).toBeVisible();
+    await expect(rail.getByText('桌面逾期E2E')).toBeVisible();
+    await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^今天\s*2$/ })).toBeVisible();
+  });
+
+  test('tomorrow + week stats are collapsed in the review brief', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '明天 明日任务E2E');
+    await capture(page, '桌面任务E2E');
+    await expect(taskRow(page, '桌面任务E2E')).toBeVisible();
+    // Not in Today's main flow.
+    await expect(main(page).getByRole('article', { name: '明日任务E2E' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /明日任务E2E/ }).filter({ visible: true })).toHaveCount(0);
+
+    await openReviewBrief(page);
+    const tomorrow = page.getByRole('region', { name: '明天预告' }).filter({ visible: true });
+    await expect(tomorrow.getByRole('button', { name: /明日任务E2E/ })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: '本周完成' }).filter({ visible: true }),
+    ).toBeVisible();
+  });
+});
+
+test.describe('example tasks (decision 7)', () => {
+  test('one on the desk, the rest wait in the library', async ({ page }) => {
+    await gotoApp(page);
+    await page.getByRole('button', { name: '添加示例任务' }).click();
+    await expect(taskRow(page, '示例：这一件在今天的桌面上')).toBeVisible();
+    await expect(
+      main(page).getByRole('article', { name: /示例：我在任务库里等待/ }),
+    ).toHaveCount(0);
+    await expect(
+      main(page).getByRole('article', { name: /示例：其余先放下/ }),
+    ).toHaveCount(0);
+
+    await goLibrary(page);
+    await expect(taskRow(page, '示例：这一件在今天的桌面上')).toBeVisible();
+    await expect(taskRow(page, '示例：我在任务库里等待，需要时为今天挑选我')).toBeVisible();
+    await expect(taskRow(page, '示例：其余先放下，挑选后才会来到今天')).toBeVisible();
   });
 });

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from './types';
 import {
+  calendarEntriesByDay,
   capturePlan,
   isTodayFull,
+  nextDeadlineToday,
+  overduePlannedToday,
   parseReturnedNote,
+  plannedOn,
   plannedTodayCount,
   returnOverduePlanned,
   TODAY_FULL_THRESHOLD,
@@ -149,5 +153,75 @@ describe('parseReturnedNote (decision 4 seen flag)', () => {
     expect(
       parseReturnedNote(JSON.stringify({ date: TODAY, count: 0 }), TODAY),
     ).toBeNull();
+  });
+});
+
+describe('rail next/overdue (decision 2)', () => {
+  const nowMs = Date.parse('2026-12-12T10:00:00.000Z');
+  const due = (id: number, focusDate: string | null, dueAt: string, extra: Partial<Task> = {}) =>
+    task({ id, focusDate, dueAt, dueLocalDate: dueAt.slice(0, 10), ...extra });
+
+  it('next deadline considers today-planned active tasks only', () => {
+    const tasks = [
+      due(1, null, '2026-12-12T11:00:00.000Z'), // warehouse, sooner — ignored
+      due(2, '2026-12-13', '2026-12-12T11:30:00.000Z'), // planned tomorrow — ignored
+      due(3, TODAY, '2026-12-12T15:00:00.000Z'),
+      due(4, TODAY, '2026-12-12T12:00:00.000Z'),
+      due(5, TODAY, '2026-12-12T11:00:00.000Z', { completed: true }),
+      due(6, TODAY, '2026-12-12T09:00:00.000Z'), // already past
+    ];
+    expect(nextDeadlineToday(tasks, TODAY, nowMs)?.id).toBe(4);
+  });
+
+  it('next is undefined when only warehouse deadlines exist (quiet rail)', () => {
+    expect(
+      nextDeadlineToday([due(1, null, '2026-12-12T11:00:00.000Z')], TODAY, nowMs),
+    ).toBeUndefined();
+    expect(nextDeadlineToday([], TODAY, nowMs)).toBeUndefined();
+  });
+
+  it('overdue lists today-planned overdue only, earliest first', () => {
+    const tasks = [
+      due(1, null, '2026-12-01T09:00:00.000Z'), // warehouse overdue — ignored
+      due(2, TODAY, '2026-12-12T09:00:00.000Z'),
+      due(3, TODAY, '2026-12-11T09:00:00.000Z'),
+      due(4, TODAY, '2026-12-12T12:00:00.000Z'), // not yet due
+      due(5, TODAY, '2026-12-10T09:00:00.000Z', { archived: true }),
+    ];
+    expect(overduePlannedToday(tasks, TODAY, nowMs).map((x) => x.id)).toEqual([3, 2]);
+  });
+});
+
+describe('plannedOn (decision 3 tomorrow preview)', () => {
+  it('active tasks planned that day, by due time then order', () => {
+    const tasks = [
+      task({ id: 1, focusDate: '2026-12-13', dueLocalTime: '14:00' }),
+      task({ id: 2, focusDate: '2026-12-13' }),
+      task({ id: 3, focusDate: '2026-12-13', dueLocalTime: '09:00' }),
+      task({ id: 4, focusDate: TODAY }),
+      task({ id: 5, focusDate: '2026-12-13', completed: true }),
+    ];
+    expect(plannedOn(tasks, '2026-12-13').map((x) => x.id)).toEqual([3, 1, 2]);
+  });
+});
+
+describe('calendarEntriesByDay (decision 11)', () => {
+  it('planned-only, due-only, both-same-day (one entry), split days', () => {
+    const map = calendarEntriesByDay([
+      task({ id: 1, focusDate: '2026-12-14' }),
+      task({ id: 2, dueLocalDate: '2026-12-14' }),
+      task({ id: 3, dueLocalDate: '2026-12-15', focusDate: '2026-12-15' }),
+      task({ id: 4, dueLocalDate: '2026-12-20', focusDate: '2026-12-16' }),
+      task({ id: 5 }),
+    ]);
+    expect(map.get('2026-12-14')?.map((e) => [e.task.id, e.due, e.planned])).toEqual([
+      [2, true, false],
+      [1, false, true],
+    ]);
+    expect(map.get('2026-12-15')).toHaveLength(1);
+    expect(map.get('2026-12-15')?.[0]).toMatchObject({ due: true, planned: true });
+    expect(map.get('2026-12-16')?.[0]).toMatchObject({ due: false, planned: true });
+    expect(map.get('2026-12-20')?.[0]).toMatchObject({ due: true, planned: false });
+    expect([...map.values()].flat()).toHaveLength(5);
   });
 });

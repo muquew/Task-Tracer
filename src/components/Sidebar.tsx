@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
-import { currentBackupFreshness, isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
+import { currentBackupFreshness, isActive, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import {
   CalendarIcon,
   LogoIcon,
@@ -38,16 +38,9 @@ export function Sidebar() {
 
   const now = new Date();
   const todayKey = localDateKey(now);
+  // Decision 6: the desk shows its count; the warehouse stays quiet
+  // (no library total, no overdue tally, no other sidebar badges).
   const todayCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
-  const libraryCount = tasks.filter(isActive).length;
-  const overdueCount = tasks.filter((t) => isOverdue(t, now)).length;
-  const weekEnd = new Date(now);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  const weekKey = localDateKey(weekEnd);
-  const weekCount = tasks.filter(
-    (t) => isActive(t) && t.dueLocalDate !== null && t.dueLocalDate >= todayKey && t.dueLocalDate <= weekKey,
-  ).length;
-  const noDeadlineCount = tasks.filter((t) => isActive(t) && t.dueAt === null).length;
   const projects = summarizeProjects(tasks);
 
   const preset = (patch: Parameters<typeof setLibrary>[0]) => {
@@ -92,7 +85,6 @@ export function Sidebar() {
         >
           <InboxIcon />
           {s.library}
-          <span className={styles.count}>{formatNumber(language, libraryCount)}</span>
         </button>
       </nav>
 
@@ -118,7 +110,6 @@ export function Sidebar() {
               <span className={styles.projName} title={p.name}>
                 {p.name}
               </span>
-              <span className={styles.count}>{formatNumber(language, p.activeCount)}</span>
             </button>
           ))}
         </>
@@ -132,9 +123,6 @@ export function Sidebar() {
       >
         <ClockIcon />
         {s.overdue}
-        <span className={`${styles.count} ${overdueCount > 0 ? styles.countHot : ''}`}>
-          {formatNumber(language, overdueCount)}
-        </span>
       </button>
       <button
         type="button"
@@ -143,7 +131,6 @@ export function Sidebar() {
       >
         <CalendarIcon />
         {s.dueThisWeek}
-        <span className={styles.count}>{formatNumber(language, weekCount)}</span>
       </button>
       <button
         type="button"
@@ -152,7 +139,6 @@ export function Sidebar() {
       >
         <FlagIcon />
         {s.noDeadline}
-        <span className={styles.count}>{formatNumber(language, noDeadlineCount)}</span>
       </button>
       {savedViews.map((v) => (
         <div key={v.id} className={styles.savedRow}>
