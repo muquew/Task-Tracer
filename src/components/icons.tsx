@@ -233,32 +233,15 @@ export function PencilIcon(props: SVGProps<SVGSVGElement>) {
 export function LogoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 512 512" aria-hidden {...props}>
-      <defs>
-        <linearGradient id="logo-tile" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1e4d3f" />
-          <stop offset="1" stopColor="#153a2f" />
-        </linearGradient>
-        <clipPath id="logo-round">
-          <rect width="512" height="512" rx="112" />
-        </clipPath>
-      </defs>
-      <g clipPath="url(#logo-round)">
-        <rect width="512" height="512" fill="url(#logo-tile)" />
-        <g fill="none" stroke="#6fcea6" strokeWidth="18">
-          <circle cx="128" cy="396" r="92" opacity="0.45" />
-          <circle cx="128" cy="396" r="168" opacity="0.27" />
-          <circle cx="128" cy="396" r="244" opacity="0.15" />
-        </g>
-        <path
-          d="M182 282 L258 360 L398 192"
-          fill="none"
-          stroke="#f8f5ee"
-          strokeWidth="50"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="128" cy="396" r="25" fill="#6fcea6" />
-      </g>
+      <rect width="512" height="512" rx="114" fill="#171B28" />
+      <path
+        d="M88 332 A162 162 0 0 1 412 332"
+        fill="none"
+        stroke="#EDE6D6"
+        strokeWidth="44"
+        strokeLinecap="round"
+      />
+      <circle cx="370.4" cy="223.6" r="46" fill="#E8A33D" />
     </svg>
   );
 }

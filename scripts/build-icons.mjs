@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fav = join(root, 'public/fav');
 const svg = readFileSync(join(fav, 'task-tracer.svg'), 'utf8');
 /** Full-bleed variant (square corners) for apple-touch / maskable. */
-const bleedSvg = svg.replace('rx="112"', 'rx="0"');
+const bleedSvg = svg.replace(/rx="\d+"/, 'rx="0"');
 const uri = (s) => `data:image/svg+xml,${encodeURIComponent(s)}`;
 
 const browser = await chromium.launch();
@@ -43,7 +43,7 @@ const jobs = [
   // Maskable: artwork inside the 80% safe zone on a full-bleed tile.
   [
     'android-chrome-maskable-512x512.png',
-    `<div style="width:512px;height:512px;background:linear-gradient(180deg,#1e4d3f,#153a2f);display:grid;place-items:center">${img(uri(bleedSvg), 410)}</div>`,
+    `<div style="width:512px;height:512px;background:#171B28;display:grid;place-items:center">${img(uri(bleedSvg), 410)}</div>`,
     512,
   ],
 ];
