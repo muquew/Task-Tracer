@@ -1,11 +1,17 @@
 import { create } from 'zustand';
 
 /**
- * Toast queue: one visible toast at a time (actionable ~6.5s, plain
- * ~3s; hover/focus pauses), up to 3 more waiting. Toasts never stack
- * on top of each other or of the persistent install/update prompts —
- * NotificationStack lays them out in one column. Overflow beyond the
- * queue drops the oldest waiting toast (the visible one is kept).
+ * One visible toast at a time (actionable ~6.5s, plain ~3s;
+ * hover/focus pauses). The newest toast wins: rapid actions (capture
+ * ×3, then batch-complete) each emit actionable feedback, and FIFO
+ * queueing buried the latest result behind up to ~20s of stale
+ * toasts — whose Undo buttons all pointed at the single latest undo
+ * slot anyway. So a new toast replaces the visible one immediately,
+ * except that a visible error toast is never displaced by a normal
+ * one: normal toasts queue behind it (max 3, oldest dropped) and
+ * surface when it dismisses. Toasts never stack on top of each
+ * other or of the persistent install/update prompts —
+ * NotificationStack lays them out in one column.
  */
 export interface Toast {
   id: number;
@@ -54,11 +60,16 @@ export const useToastStore = create<ToastState>((set, get) => {
         tone: options?.tone ?? 'normal',
       };
       const { toast: visible, queue } = get();
-      if (!visible) {
-        arm(toast);
-        set({ toast });
-      } else {
+      if (visible?.tone === 'error' && toast.tone !== 'error') {
         set({ queue: [...queue, toast].slice(-MAX_QUEUED) });
+      } else {
+        clearTimer();
+        arm(toast);
+        // Replacing an error with a newer error keeps the toasts
+        // waiting behind it; any other replacement makes queued
+        // feedback stale, so it is dropped.
+        const keepQueue = visible?.tone === 'error' && toast.tone === 'error';
+        set({ toast, queue: keepQueue ? queue : [] });
       }
     },
     dismiss: () => {

@@ -45,7 +45,7 @@ test.describe('settings', () => {
     await gotoApp(page);
     await goSettings(page);
     await page.getByRole('tab', { name: '帮助' }).click();
-    await expect(page.getByText('诊断信息')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '诊断信息' })).toBeVisible();
     const ua = page.getByTestId('diagnostics-user-agent');
     await expect(ua).toHaveText(await page.evaluate(() => navigator.userAgent));
     const overflow = await page.evaluate(() => {

@@ -357,12 +357,21 @@ export const useTaskStore = create<TaskState>((set, get) => {
           repo.getConfig<unknown>('language'),
           repo.getConfig<unknown>('notifications_enabled'),
         ]);
+      // localStorage mirror breaks the reload race: setLanguage
+      // writes it synchronously, while the IndexedDB write is async
+      // and can lose to an immediate reload on slow storage.
+      const mirroredLanguage = readLocal('language');
+      // Mirror first: it is written synchronously on every switch,
+      // so when it disagrees with IndexedDB it is the newer value;
+      // the sync below then repairs IndexedDB.
       const language: Language =
-        storedLanguage === 'zh-CN' || storedLanguage === 'en'
-          ? storedLanguage
-          : navigator.language.toLowerCase().startsWith('zh')
-            ? 'zh-CN'
-            : 'en';
+        mirroredLanguage === 'zh-CN' || mirroredLanguage === 'en'
+          ? mirroredLanguage
+          : storedLanguage === 'zh-CN' || storedLanguage === 'en'
+            ? storedLanguage
+            : navigator.language.toLowerCase().startsWith('zh')
+              ? 'zh-CN'
+              : 'en';
       useLanguageStore.setState({ language });
       if (storedLanguage !== language) {
         void repo.setConfig('language', language).catch(() => undefined);
@@ -430,12 +439,14 @@ export const useTaskStore = create<TaskState>((set, get) => {
   setLanguage: queuedWrite(async (language) => {
     const previous = useLanguageStore.getState().language;
     useLanguageStore.setState({ language });
+    writeLocal('language', language);
     try {
       const repo = await ensureRepository();
       await repo.setConfig('language', language);
       return true;
     } catch {
       useLanguageStore.setState({ language: previous });
+      writeLocal('language', previous);
       showToast(s().storageUnavailable, { tone: 'error' });
       return false;
     }
