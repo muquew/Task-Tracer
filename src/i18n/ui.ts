@@ -9,7 +9,7 @@ import { create } from 'zustand';
 export type Language = 'zh-CN' | 'en';
 
 const zh = {
-  appTagline: '本地优先 · 离线可用',
+  appTagline: '计划今天',
   today: '今天',
   library: '任务库',
   projects: '项目',
@@ -314,7 +314,16 @@ const zh = {
   shortcutPalette: '命令面板',
   shortcutSettings: '设置与数据',
   shortcutUndo: '撤销',
-  userGuide: '使用指南',
+  helpCapture: '快速捕获语法',
+  helpCaptureExample: '明天 10:00 开会 #工作 /实验室',
+  helpCaptureDate: '日期：今天 / 明天 / 后天 / 下周一 / 12月25日 / 2026-12-25',
+  helpCaptureTime: '时间：10:00 或 10点30分',
+  helpCaptureTagProject: '#标签 与 /项目 即时解析',
+  helpSearch: '任务库搜索',
+  helpSearchExample: 'project:实验室 tag:工作 due:明天 status:已过期',
+  helpRules: '重复与提醒',
+  helpRecurrence: '月重复保留锚点日：1月31日 → 2月28日 → 3月31日',
+  helpReminder: '重复提醒最多 10 次，且不晚于截止后 24 小时；稍后提醒重置计数',
   emptyLibrary: '任务库是空的',
   thingsToday: '件事',
   overdueSuffix: '件已逾期',
@@ -352,7 +361,7 @@ export type UiStrings = {
 };
 
 const en: UiStrings = {
-  appTagline: 'Local-first · Works offline',
+  appTagline: 'Plan today',
   today: 'Today',
   library: 'Library',
   projects: 'Projects',
@@ -658,7 +667,16 @@ const en: UiStrings = {
   shortcutPalette: 'Command palette',
   shortcutSettings: 'Settings & data',
   shortcutUndo: 'Undo',
-  userGuide: 'User guide',
+  helpCapture: 'Quick capture syntax',
+  helpCaptureExample: 'tomorrow 10:00 meeting #work /Lab',
+  helpCaptureDate: 'Dates: today / tomorrow / 12-25 / 2026-12-25',
+  helpCaptureTime: 'Times: 10:00',
+  helpCaptureTagProject: '#tags and /projects parse as you type',
+  helpSearch: 'Library search',
+  helpSearchExample: 'project:Lab tag:work due:tomorrow status:overdue',
+  helpRules: 'Recurrence & reminders',
+  helpRecurrence: 'Monthly recurrence keeps its anchor day: Jan 31 → Feb 28 → Mar 31',
+  helpReminder: 'Repeating reminders cap at 10, never past 24h after due; snoozing resets the count',
   emptyLibrary: 'Your library is empty',
   thingsToday: 'things today',
   overdueSuffix: 'overdue',

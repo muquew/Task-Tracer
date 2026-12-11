@@ -831,18 +831,30 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
               >
                 {s.paletteCommands}
               </button>
-              <a
-                className={styles.actionRow}
-                href={
-                  language === 'zh-CN'
-                    ? 'https://github.com/muquew/Task-Tracer/blob/main/README_zh_cn.md'
-                    : 'https://github.com/muquew/Task-Tracer/blob/main/README.md'
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {s.userGuide}
-              </a>
+            </div>
+            <h2 className={styles.sectionTitle}>{s.helpCapture}</h2>
+            <div className={styles.group}>
+              {[s.helpCaptureExample, s.helpCaptureDate, s.helpCaptureTime, s.helpCaptureTagProject].map(
+                (line) => (
+                  <div key={line} className={styles.row}>
+                    <span>{line}</span>
+                  </div>
+                ),
+              )}
+            </div>
+            <h2 className={styles.sectionTitle}>{s.helpSearch}</h2>
+            <div className={styles.group}>
+              <div className={styles.row}>
+                <span>{s.helpSearchExample}</span>
+              </div>
+            </div>
+            <h2 className={styles.sectionTitle}>{s.helpRules}</h2>
+            <div className={styles.group}>
+              {[s.helpRecurrence, s.helpReminder].map((line) => (
+                <div key={line} className={styles.row}>
+                  <span>{line}</span>
+                </div>
+              ))}
             </div>
             <h2 className={styles.sectionTitle}>{s.diagnostics}</h2>
             <div className={styles.group}>
