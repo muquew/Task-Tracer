@@ -20,11 +20,11 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
     </div>
     <div className={styles.group}>
       {[
-        ['Ctrl/⌘ K', s.shortcutCapture],
-        ['Ctrl I', s.shortcutEditor],
-        ['Ctrl P', s.shortcutPalette],
-        ['Ctrl M', s.shortcutSettings],
-        ['Ctrl/⌘ Z', s.shortcutUndo],
+        ['Ctrl+I', s.shortcutEditor],
+        ['Ctrl/⌘+K', s.shortcutPalette],
+        ['Ctrl+M', s.shortcutSettings],
+        ['Ctrl/⌘+Z', s.shortcutUndo],
+        ['Esc', s.close],
       ].map(([keys, label]) => (
         <div key={keys} className={styles.row}>
           <span>{label}</span>

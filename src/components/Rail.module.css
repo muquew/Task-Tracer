@@ -129,7 +129,7 @@
   border-radius: 5.5px;
   background: linear-gradient(180deg, rgba(128, 116, 100, 0.3), rgba(128, 116, 100, 0.15));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  min-height: 4px;
+  min-height: 6px;
 }
 :root[data-theme='dark'] .bar {
   background: linear-gradient(180deg, rgba(240, 234, 222, 0.3), rgba(240, 234, 222, 0.15));

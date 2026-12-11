@@ -28,7 +28,7 @@
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec), var(--shadow);
-  animation: paletteIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  animation: paletteIn var(--motion-sheet);
   outline: none;
   overflow: hidden;
 }
@@ -153,5 +153,35 @@
 @media (max-width: 760px) {
   .palette {
     top: 8dvh;
+  }
+}
+
+.groupLabel {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  background: var(--glass2);
+}
+.paletteClose {
+  display: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  place-items: center;
+  background: var(--fill);
+  color: var(--ink2);
+  flex: none;
+}
+.paletteClose svg {
+  width: 14px;
+  height: 14px;
+}
+@media (pointer: coarse) {
+  .foot,
+  .escKbd {
+    display: none;
+  }
+  .paletteClose {
+    display: grid;
   }
 }

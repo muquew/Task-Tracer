@@ -71,7 +71,11 @@ export function ScheduleFields({
       <>
         <div className={styles.grid}>
           <div className={styles.field}>
-            <span>{s.dueDate}</span>
+            {/* Toggle row above already labels the due date; keep
+                the spacer for grid alignment only. */}
+            <span className={styles.fieldLabelHidden} aria-hidden>
+              {s.dueDate}
+            </span>
             <DateField
               label={s.dueDate}
               value={draft.dueDate}

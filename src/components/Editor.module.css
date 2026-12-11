@@ -388,3 +388,84 @@
   font-variant-numeric: tabular-nums;
   padding: 4px 0;
 }
+
+.editorHead {
+  position: relative;
+  z-index: 2;
+  padding-bottom: 12px;
+  border-bottom: 0.5px solid var(--hair2);
+  background: var(--glass2);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+}
+.editorBody {
+  padding-bottom: 28px;
+  scroll-padding-bottom: 24px;
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+}
+.fieldLabelHidden {
+  visibility: hidden;
+}
+.nameInput,
+.descInput {
+  border-bottom: 1px solid transparent;
+  padding-bottom: 4px;
+  transition: border-color 0.15s ease;
+}
+.nameInput:hover,
+.descInput:hover {
+  border-bottom-color: var(--hair);
+}
+.nameInput:focus,
+.descInput:focus {
+  border-bottom-color: var(--accent);
+}
+.descInput {
+  resize: none;
+  field-sizing: content;
+  max-height: 180px;
+}
+.nameInput {
+  field-sizing: content;
+  max-height: 140px;
+}
+.focusBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.focusBtn svg {
+  width: 16px;
+  height: 16px;
+}
+.editorFoot .btn:disabled,
+.editorFoot button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  /* Bottom sheet, not a floating card (audit P1-9). */
+  .editorSheet {
+    width: 100vw;
+  }
+  .editorHead {
+    border-radius: 24px 24px 0 0;
+  }
+  .editorFoot {
+    flex-wrap: wrap;
+  }
+  .editorFoot .deleteBtn {
+    order: -1;
+    flex: 1 1 100%;
+    text-align: left;
+    border-bottom: 0.5px solid var(--hair2);
+    border-radius: 0;
+    padding-inline: 2px;
+  }
+  .editorFoot button {
+    padding: 8px 13px;
+    font-size: var(--text-md);
+  }
+}

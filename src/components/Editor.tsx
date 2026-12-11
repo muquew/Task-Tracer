@@ -238,7 +238,8 @@ export function Editor() {
             nameRef.current?.setSelectionRange(draft.name.length, draft.name.length);
           }}
         >
-          <div className={sheet.head}>
+          <div className={sheet.grabber} aria-hidden />
+          <div className={`${sheet.head} ${styles.editorHead}`}>
             <Dialog.Title asChild>
               <h2>{draft.target === 'new' ? s.newTask : s.editTask}</h2>
             </Dialog.Title>
@@ -246,7 +247,7 @@ export function Editor() {
               <XIcon />
             </button>
           </div>
-          <div className={sheet.body}>
+          <div className={`${sheet.body} ${styles.editorBody}`}>
             {!conflict &&
               draft.target !== 'new' &&
               draft.baselineRevision !== null &&
@@ -296,7 +297,7 @@ export function Editor() {
               className={styles.descInput}
               value={draft.description}
               placeholder={s.descriptionPlaceholder}
-              rows={2}
+              rows={Math.min(8, Math.max(2, draft.description.split('\n').length))}
               aria-label={s.descriptionPlaceholder}
               onChange={(e) => set({ description: e.target.value })}
             />

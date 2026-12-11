@@ -1,6 +1,6 @@
 .scroll {
   overflow-y: auto;
-  padding: 44px 56px 120px;
+  padding: var(--page-pad);
   height: 100dvh;
   max-width: 1060px;
 }
@@ -338,20 +338,80 @@
 }
 @media (max-width: 760px) {
   .scroll {
-    padding: 30px 22px 110px;
+    padding: 22px 18px 110px;
     height: auto;
     overflow: visible;
   }
+  .eyebrow {
+    display: none;
+  }
   .title {
-    font-size: 30px;
+    font-size: 26px;
+    margin-top: 0;
+  }
+  .brief {
+    display: none;
   }
   .toolbar {
-    flex-direction: column;
-    align-items: stretch;
+    margin-top: 14px;
+    gap: 10px;
   }
-  .segmented {
-    align-self: flex-start;
+  .segLabel {
+    display: none;
   }
+  .segmented button {
+    padding: 8px 11px;
+  }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px 16px;
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+  .chip,
+  .toolBtn,
+  .viewsPill {
+    flex: none;
+    white-space: nowrap;
+  }
+  .spacer {
+    display: none;
+  }
+  .group {
+    margin-top: 24px;
+  }
+}
+@media (pointer: coarse) {
+  .searchKbd {
+    display: none;
+  }
+}
+.groupHeadBtn {
+  width: 100%;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+.groupHeadBtn:hover h2 {
+  color: var(--accent);
+}
+.clearBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.clearBtn svg {
+  width: 15px;
+  height: 15px;
+}
+.clearBtn:disabled,
+.newBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .emptyMark {
   width: 64px;

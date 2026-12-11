@@ -17,6 +17,9 @@ export function FocusView() {
   const tasks = useTaskStore((st) => st.tasks);
   const toggleComplete = useTaskStore((st) => st.toggleComplete);
   const snooze = useTaskStore((st) => st.snooze);
+  const updateTask = useTaskStore((st) => st.updateTask);
+  const status = useTaskStore((st) => st.status);
+  const readOnly = status !== 'ready';
   const task = tasks.find((t) => t.id === focusTaskId) ?? null;
   const rootRef = useRef<HTMLDivElement>(null);
   const taskId = task?.id ?? null;
@@ -126,7 +129,6 @@ export function FocusView() {
                     style={{ background: projectColor(task.project) }}
                   />
                   {task.project}
-                  {task.dueLocalTime ? ` · ${task.dueLocalTime}` : ''}
                 </>
               )}
             </div>
@@ -162,8 +164,27 @@ export function FocusView() {
             {task.subtasks.length > 0 && (
               <ul className={styles.subs}>
                 {task.subtasks.map((sub) => (
-                  <li key={sub.id} className={sub.completed ? styles.subDone : ''}>
-                    {sub.text}
+                  <li key={sub.id}>
+                    <button
+                      type="button"
+                      className={`${styles.subBtn} ${sub.completed ? styles.subDone : ''}`}
+                      role="checkbox"
+                      aria-checked={sub.completed}
+                      aria-label={sub.text}
+                      disabled={readOnly}
+                      onClick={() =>
+                        void updateTask(task.id, {
+                          subtasks: task.subtasks.map((x) =>
+                            x.id === sub.id ? { ...x, completed: !x.completed } : x,
+                          ),
+                        })
+                      }
+                    >
+                      <span className={`${styles.subCheck} ${sub.completed ? styles.subCheckOn : ''}`}>
+                        <CheckIcon />
+                      </span>
+                      <span>{sub.text}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -172,6 +193,7 @@ export function FocusView() {
               <button
                 type="button"
                 className={styles.primary}
+                disabled={readOnly}
                 onClick={() => {
                   void toggleComplete(task.id);
                   setFocusTask(null);
@@ -182,12 +204,20 @@ export function FocusView() {
               <button
                 type="button"
                 className={styles.ghost}
+                disabled={readOnly}
                 onClick={() => {
                   void snooze(task.id, 60);
                   setFocusTask(null);
                 }}
               >
                 <ClockIcon /> {s.focusSnooze}
+              </button>
+              <button
+                type="button"
+                className={`${styles.ghost} ${styles.exitText}`}
+                onClick={() => setFocusTask(null)}
+              >
+                {s.exitFocus}
               </button>
             </div>
           </motion.div>

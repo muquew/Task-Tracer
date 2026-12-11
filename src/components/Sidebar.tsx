@@ -193,7 +193,7 @@ export function Sidebar() {
         >
           <SlidersIcon />
           {s.settingsData}
-          <kbd className={styles.kbd}>Ctrl M</kbd>
+          <kbd className={styles.kbd}>Ctrl+M</kbd>
         </button>
         <button
           type="button"

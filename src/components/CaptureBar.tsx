@@ -205,7 +205,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
           <SlidersIcon />
         </button>
         <span className={styles.captureHint}>
-          {s.quickCapture} <kbd>Ctrl I</kbd>
+          {s.captureDetails} <kbd>Ctrl+I</kbd>
         </span>
       </form>
       <AnimatePresence>

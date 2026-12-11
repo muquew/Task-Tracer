@@ -47,6 +47,7 @@ export function TodayView() {
   const seedDevFixture = useTaskStore((st) => st.seedDevFixture);
   const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
+  const setFocusTask = useUiStore((st) => st.setFocusTask);
   const requestCapture = useUiStore((st) => st.requestCapture);
 
   const now = new Date();
@@ -67,6 +68,9 @@ export function TodayView() {
     .filter((t) => isActive(t) && t.focusDate === tomorrowKey)
     .sort(byTimeThenOrder);
   const allDone = planned.length > 0 && activePlanned.length === 0;
+  const nextUp = tasks
+    .filter((t) => isActive(t) && t.dueAt !== null && new Date(t.dueAt).getTime() >= now.getTime())
+    .sort((a, b) => (a.dueAt ?? '').localeCompare(b.dueAt ?? ''))[0];
 
   const sections = [
     { key: 'morning', label: s.morning, items: planned.filter((t) => bucket(t, todayKey) === 'morning') },
@@ -120,21 +124,24 @@ export function TodayView() {
       <main className={styles.scroll} id="mainContent" tabIndex={-1}>
         <div className={styles.eyebrow}>{s.today}</div>
         <h1 className={styles.title}>{dateTitle}</h1>
-        <p className={styles.brief}>
-          {s.todayPrefix && <>{s.todayPrefix} </>}
-          <b>
-            {formatThingsToday(language, activePlanned.length)}
-          </b>
-          {overduePlanned.length > 0 && (
-            <>
-              {language === 'zh-CN' ? '，' : ', '}
-              <span className={styles.briefOver}>
-                {formatNumber(language, overduePlanned.length)} {s.overdueSuffix}
-              </span>
-            </>
-          )}
-          {language === 'zh-CN' ? '。' : '.'}
-        </p>
+        {planned.length > 0 && (
+          <p className={styles.brief}>
+            {s.todayPrefix && <>{s.todayPrefix} </>}
+            <b>{formatThingsToday(language, activePlanned.length)}</b>
+            {overduePlanned.length > 0 && (
+              <>
+                {language === 'zh-CN' ? '，' : ', '}
+                <span className={styles.briefOver}>
+                  {s.todayOverdue.replace(
+                    '{count}',
+                    formatTaskCount(language, overduePlanned.length),
+                  )}
+                </span>
+              </>
+            )}
+            {language === 'zh-CN' ? '。' : '.'}
+          </p>
+        )}
 
         <div className={styles.captureWrap}>
           <CaptureBar focusToday />
@@ -157,20 +164,39 @@ export function TodayView() {
           )}
         </div>
 
-        <div className={styles.mBrief}>
-          <CompletionRing
-            done={planned.filter((t) => t.completed).length}
-            total={planned.length}
-            size={54}
-          />
-          <div>
-            <b>
-              {s.completed}{' '}
-              {formatTaskCount(language, planned.filter((t) => t.completed).length)} ·{' '}
-              {s.inProgress} {formatTaskCount(language, activePlanned.length)}
-            </b>
+        {planned.length > 0 && (
+          <div className={styles.mBrief}>
+            <CompletionRing
+              done={planned.filter((t) => t.completed).length}
+              total={planned.length}
+              size={54}
+            />
+            <div className={styles.mBriefText}>
+              <b>
+                {s.completed}{' '}
+                {formatTaskCount(language, planned.filter((t) => t.completed).length)} ·{' '}
+                {s.inProgress} {formatTaskCount(language, activePlanned.length)}
+              </b>
+              {nextUp && (
+                <span className={styles.mNext}>
+                  {s.nextUp}
+                  {nextUp.dueLocalTime ? ` ${nextUp.dueLocalTime}` : ''} · {nextUp.name}
+                </span>
+              )}
+            </div>
+            {nextUp && (
+              <button
+                type="button"
+                className={styles.mFocusBtn}
+                aria-label={`${s.startFocus}: ${nextUp.name}`}
+                disabled={status !== 'ready'}
+                onClick={() => setFocusTask(nextUp.id)}
+              >
+                {s.startFocus}
+              </button>
+            )}
           </div>
-        </div>
+        )}
 
         {status === 'loading' && <p className={styles.brief}>{s.loading}</p>}
         {status === 'unavailable' && <p className={styles.brief}>{s.storageUnavailable}</p>}

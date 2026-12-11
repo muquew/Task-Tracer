@@ -9,8 +9,14 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
   const r = (size - 12) / 2;
   const c = 2 * Math.PI * r;
   const frac = total === 0 ? 0 : done / total;
+  const s = useStrings();
   return (
-    <div className={styles.ring} style={{ width: size, height: size }}>
+    <div
+      className={styles.ring}
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={`${s.ringCaption} ${formatNumber(language, done)}/${formatNumber(language, total)}`}
+    >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <defs>
           <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
@@ -79,7 +85,8 @@ export function Rail() {
     });
   }
   const weekDone = days.reduce((sum, d) => sum + d.count, 0);
-  const maxBar = Math.max(1, ...days.map((d) => d.count));
+  // Cap the scale so one busy day does not flatten the rest.
+  const maxBar = Math.max(3, ...days.map((d) => d.count));
 
   return (
     <aside className={styles.rail} aria-label={s.todayBrief}>
@@ -119,16 +126,29 @@ export function Rail() {
         <div className={styles.briefFlex}>
           <CompletionRing done={doneToday} total={planned.length} />
           <div className={styles.briefStats}>
+            {s.completed} <b>{formatTaskCount(language, doneToday)}</b>
+            <br />
             {s.inProgress} <b>{formatTaskCount(language, activePlanned.length)}</b>
             <br />
-            {s.needsAttention} <span className={styles.over}>{formatTaskCount(language, overdue.length)}</span>
+            {s.needsAttention}{' '}
+            <span className={overdue.length > 0 ? styles.over : undefined}>
+              {formatTaskCount(language, overdue.length)}
+            </span>
             <br />
             {s.weekCompleted} <b>{formatTaskCount(language, weekDone)}</b>
           </div>
         </div>
-        <div className={styles.week} aria-hidden>
+        <div
+          className={styles.week}
+          role="img"
+          aria-label={`${s.weekCompleted} ${formatTaskCount(language, weekDone)}`}
+        >
           {days.map((d) => (
-            <div key={d.key} className={`${styles.day} ${d.isToday ? styles.dayToday : ''}`}>
+            <div
+              key={d.key}
+              className={`${styles.day} ${d.isToday ? styles.dayToday : ''}`}
+              title={`${d.label} ${formatTaskCount(language, d.count)}`}
+            >
               <div className={styles.bar} style={{ height: 6 + (d.count / maxBar) * 36 }} />
               <div className={styles.dayLabel}>{d.label}</div>
             </div>

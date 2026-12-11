@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
-import { isActive, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
+import { isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import {
@@ -12,6 +12,7 @@ import {
   SlidersIcon,
   PlusIcon,
   SearchIcon,
+  XIcon,
   SunIcon,
   TargetIcon,
 } from './icons';
@@ -53,15 +54,25 @@ export function Palette() {
     const q = query.trim().toLowerCase();
     const match = (text: string) => !q || text.toLowerCase().includes(q);
     const close = () => setOpen(false);
+    const now = new Date();
     const taskItems: Item[] = tasks
       .filter((t) => isActive(t) && match(`${t.name} ${t.project} ${t.tags.join(' ')}`))
-      .slice(0, 6)
+      .sort((a, b) => {
+        const over = Number(isOverdue(b, now)) - Number(isOverdue(a, now));
+        if (over !== 0) return over;
+        return (a.dueAt ?? '9999').localeCompare(b.dueAt ?? '9999') || a.order - b.order;
+      })
+      .slice(0, 5)
       .map((t) => ({
         key: `task-${t.id}`,
         group: s.paletteTasks,
         label: t.name,
         hint:
-          [t.project, t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined]
+          [
+            isOverdue(t, now) ? s.overdueBy : undefined,
+            t.project,
+            t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined,
+          ]
             .filter(Boolean)
             .join(' · ') || undefined,
         icon: (
@@ -128,7 +139,7 @@ export function Palette() {
         key: 'cmd-settings',
         group: s.paletteCommands,
         label: s.settingsData,
-        hint: 'Ctrl M',
+        hint: 'Ctrl+M',
         icon: <SlidersIcon />,
         run: () => {
           close();
@@ -252,7 +263,15 @@ export function Palette() {
                 }
               }}
             />
-            <kbd>esc</kbd>
+            <kbd className={styles.escKbd}>Esc</kbd>
+            <button
+              type="button"
+              className={styles.paletteClose}
+              aria-label={s.close}
+              onClick={() => setOpen(false)}
+            >
+              <XIcon />
+            </button>
           </div>
           <div
             className={styles.list}
@@ -303,9 +322,6 @@ export function Palette() {
             </span>
             <span>
               <kbd>↵</kbd> {s.paletteOpen}
-            </span>
-            <span>
-              <kbd>esc</kbd> {s.paletteClose}
             </span>
             <span className={styles.footCheck}>
               <CheckIcon />

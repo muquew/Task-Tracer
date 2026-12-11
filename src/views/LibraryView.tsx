@@ -111,6 +111,17 @@ export function LibraryView() {
   const library = useUiStore((st) => st.library);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const openEditor = useUiStore((st) => st.openEditor);
+  const navigate = useUiStore((st) => st.navigate);
+  const status = useTaskStore((st) => st.status);
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)');
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -244,7 +255,9 @@ export function LibraryView() {
           <>
             {' · '}
             <span className={styles.briefOver}>
-              {formatTaskCount(language, overdueCount)} {s.overdue}
+              {library.projectFilter.kind === 'all'
+                ? `${s.needsAttention} ${formatTaskCount(language, overdueCount)}`
+                : `${formatTaskCount(language, overdueCount)} ${s.overdue}`}
             </span>
           </>
         )}
@@ -256,7 +269,7 @@ export function LibraryView() {
           <input
             data-library-search
             value={library.searchQuery}
-            placeholder={s.searchPlaceholder}
+            placeholder={narrow ? s.searchShort : s.searchPlaceholder}
             aria-label={s.searchPlaceholder}
             onChange={(e) => setLibrary({ searchQuery: e.target.value })}
             onKeyDown={(e) => {
@@ -275,7 +288,7 @@ export function LibraryView() {
               <XIcon />
             </button>
           ) : (
-            <kbd>⌘K</kbd>
+            <kbd className={styles.searchKbd}>Ctrl+K</kbd>
           )}
         </label>
         {/* Roving tabindex: the tab buttons are focusable, the
@@ -314,7 +327,7 @@ export function LibraryView() {
             className={library.mode === 'list' ? styles.segOn : ''}
             onClick={() => setLibrary({ mode: 'list' })}
           >
-            <ListIcon /> {s.list}
+            <ListIcon /> <span className={styles.segLabel}>{s.list}</span>
           </button>
           <button
             type="button"
@@ -326,7 +339,7 @@ export function LibraryView() {
             className={library.mode === 'calendar' ? styles.segOn : ''}
             onClick={() => setLibrary({ mode: 'calendar' })}
           >
-            <CalendarIcon /> {s.calendar}
+            <CalendarIcon /> <span className={styles.segLabel}>{s.calendar}</span>
           </button>
         </div>
       </div>
@@ -489,35 +502,57 @@ export function LibraryView() {
           <b>{tasks.length === 0 ? s.emptyLibrary : s.noMatches}</b>
           {tasks.length === 0 ? s.emptyLibraryHint : s.noMatchesHint}
           <div>
-            <button
-              type="button"
-              className={styles.clearBtn}
-              onClick={() =>
-                setLibrary({
-                  searchQuery: '',
-                  filter: 'active',
-                  projectFilter: { kind: 'all' },
-                  dayFilter: null,
-                })
-              }
-            >
-              {s.clearFilters}
-            </button>
+            {library.searchQuery ||
+            library.filter !== 'active' ||
+            library.projectFilter.kind !== 'all' ||
+            library.dayFilter ? (
+              <button
+                type="button"
+                className={styles.clearBtn}
+                onClick={() =>
+                  setLibrary({
+                    searchQuery: '',
+                    filter: 'active',
+                    projectFilter: { kind: 'all' },
+                    dayFilter: null,
+                  })
+                }
+              >
+                {s.clearFilters}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.clearBtn}
+                disabled={status !== 'ready'}
+                onClick={() => openEditor('new', {})}
+              >
+                <PlusIcon /> {s.newTask}
+              </button>
+            )}
           </div>
         </div>
       ) : grouped && visibleGroups ? (
         <LayoutGroup>
           {visibleGroups.map(([project, items, total]) => (
             <section key={project ? `project:${project}` : 'ungrouped'} className={styles.group} aria-label={project || s.unassigned}>
-              <div className={styles.groupHead}>
-                {project && (
+              {project ? (
+                <button
+                  type="button"
+                  className={`${styles.groupHead} ${styles.groupHeadBtn}`}
+                  aria-label={`${s.openProject}「${project}」`}
+                  onClick={() => navigate({ kind: 'project', name: project })}
+                >
                   <i className={styles.pdot} style={{ background: projectColor(project) }} />
-                )}
-                <h2>{project || s.unassigned}</h2>
-                <span>
-                  {formatTaskCount(language, total)}
-                </span>
-              </div>
+                  <h2>{project}</h2>
+                  <span>{formatTaskCount(language, total)}</span>
+                </button>
+              ) : (
+                <div className={styles.groupHead}>
+                  <h2>{s.unassigned}</h2>
+                  <span>{formatTaskCount(language, total)}</span>
+                </div>
+              )}
               {items.map(renderRow)}
             </section>
           ))}
@@ -557,12 +592,15 @@ export function LibraryView() {
         </button>
       )}
 
-      <div className={styles.captureWrap}>
-        <CaptureBar focusToday={false} />
-      </div>
-      <button
-        type="button"
-        className={styles.newBtn}
+      {dayResults.length > 0 && (
+        <>
+          <div className={styles.captureWrap}>
+            <CaptureBar focusToday={false} />
+          </div>
+          <button
+            type="button"
+            className={styles.newBtn}
+            disabled={status !== 'ready'}
         onClick={() =>
           openEditor('new', {
             project:
@@ -570,8 +608,10 @@ export function LibraryView() {
           })
         }
       >
-        <PlusIcon /> {s.newTask}
-      </button>
+            <PlusIcon /> {s.newTask}
+          </button>
+        </>
+      )}
 
       <Dialog.Root open={moveOpen} onOpenChange={setMoveOpen}>
         <Dialog.Portal>

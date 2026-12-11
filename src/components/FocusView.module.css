@@ -6,9 +6,7 @@
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(340px 340px at 50% 42%, transparent 62%, rgba(42, 122, 99, 0.05) 63%, transparent 64%),
-    radial-gradient(560px 560px at 50% 42%, transparent 62%, rgba(42, 122, 99, 0.04) 63%, transparent 64%),
-    radial-gradient(820px 620px at 50% 32%, rgba(42, 122, 99, 0.15), transparent 65%),
+    radial-gradient(820px 620px at 50% 32%, rgba(42, 122, 99, 0.1), transparent 65%),
     var(--glass);
   backdrop-filter: blur(24px) saturate(165%);
   -webkit-backdrop-filter: blur(24px) saturate(165%);
@@ -140,4 +138,67 @@
    full-screen outline would be noise, actions keep theirs. */
 .root:focus {
   outline: none;
+}
+
+.subs {
+  display: grid;
+  gap: 2px;
+  line-height: 1.5;
+}
+.subBtn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-size: var(--text-base);
+  color: var(--ink2);
+}
+.subBtn:hover:not(:disabled) {
+  background: var(--fill);
+}
+.subBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.subCheck {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.6px solid var(--ink3);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex: none;
+}
+.subCheck svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3.2;
+  opacity: 0;
+}
+.subCheckOn {
+  background: var(--accent-grad);
+  border-color: transparent;
+}
+.subCheckOn svg {
+  opacity: 1;
+}
+.primary:disabled,
+.ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.exitText {
+  display: none;
+}
+@media (max-width: 760px) {
+  .exitText {
+    display: inline-flex;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
 }
