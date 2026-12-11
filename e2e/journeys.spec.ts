@@ -67,30 +67,28 @@ test.describe('capture tag suggestions', () => {
 });
 
 test.describe('library sentinel projects', () => {
-  test('projects named all/__none__/Unassigned filter as themselves', async ({ page }) => {
+  // Project/tag filtering is search-only now (chips are status):
+  // sentinel project names still filter as themselves.
+  test('projects named all/__none__/Unassigned filter via search', async ({ page }) => {
     await gotoApp(page);
     await capture(page, '甲任务E2E /all');
     await capture(page, '乙任务E2E /__none__');
     await capture(page, '丙任务E2E');
     await goLibrary(page);
 
-    const pill = page.getByRole('main').getByRole('button', { name: /^项目 / });
-    await expect(pill).toContainText('全部项目');
-    await pill.click();
-    await page.getByRole('option', { name: 'all', exact: true }).click();
+    const search = page.getByPlaceholder(/搜索任务/);
+    await search.fill('project:all');
     await expect(taskRow(page, '甲任务E2E')).toBeVisible();
-    await expect(taskRow(page, '乙任务E2E')).toBeHidden();
-    await expect(taskRow(page, '丙任务E2E')).toBeHidden();
+    await expect(taskRow(page, '乙任务E2E')).toHaveCount(0);
+    await expect(taskRow(page, '丙任务E2E')).toHaveCount(0);
 
-    await pill.click();
-    await page.getByRole('option', { name: '__none__', exact: true }).click();
+    await search.fill('project:__none__');
     await expect(taskRow(page, '乙任务E2E')).toBeVisible();
-    await expect(taskRow(page, '甲任务E2E')).toBeHidden();
+    await expect(taskRow(page, '甲任务E2E')).toHaveCount(0);
 
-    await pill.click();
-    await page.getByRole('option', { name: '未分组', exact: true }).click();
+    await search.fill('project:未分组');
     await expect(taskRow(page, '丙任务E2E')).toBeVisible();
-    await expect(taskRow(page, '甲任务E2E')).toBeHidden();
+    await expect(taskRow(page, '甲任务E2E')).toHaveCount(0);
   });
 });
 

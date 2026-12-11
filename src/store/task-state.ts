@@ -53,7 +53,13 @@ export interface TaskState {
     options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean },
   ) => Promise<boolean>;
   undo: () => Promise<void>;
-  addFromCapture: (raw: string, focusToday: boolean, description?: string) => Promise<QuickAddResult | null>;
+  addFromCapture: (
+    raw: string,
+    focusToday: boolean,
+    description?: string,
+    /** Project filter the capture was typed under; explicit /project wins. */
+    defaultProject?: string,
+  ) => Promise<QuickAddResult | null>;
   createTask: (fields: NewTaskFields) => Promise<Task | null>;
   updateTask: (id: number, patch: Partial<Task>, toast?: string) => Promise<boolean>;
   /**

@@ -7,6 +7,7 @@ import {
   main,
   taskRow,
   toast,
+  tokyoDateKey,
 } from './helpers';
 
 test.describe('library', () => {
@@ -59,6 +60,42 @@ test.describe('library', () => {
     await expect(taskRow(page, '乙任务E2E')).toHaveCount(0);
   });
 
+  // A project is the library filtered to it: header with rename +
+  // selectable color, capture lands in the project, no stats zone.
+  test('project filter header: color, capture, rename', async ({ page }) => {
+    await main(page).getByRole('button', { name: /^甲项目/ }).click();
+    await expect(main(page).getByRole('heading', { name: '甲项目' })).toBeVisible();
+    await expect(taskRow(page, '乙任务E2E')).toHaveCount(0);
+
+    const swatch = main(page).getByRole('button', { name: '项目颜色 3' });
+    await swatch.click();
+    await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+
+    await capture(page, '甲任务三E2E');
+    await expect(taskRow(page, '甲任务三E2E')).toBeVisible();
+
+    await main(page).getByRole('button', { name: '重命名项目: 甲项目' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('重命名项目').fill('甲项目改名');
+    await dialog.getByRole('button', { name: '确认' }).click();
+    await expect(main(page).getByRole('heading', { name: '甲项目改名' })).toBeVisible();
+    await expect(
+      main(page).getByRole('button', { name: '项目颜色 3' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Color choice persists across reload.
+    await page.reload();
+    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await goLibrary(page);
+    await main(page).getByRole('button', { name: /^甲项目改名/ }).click();
+    await expect(
+      main(page).getByRole('button', { name: '项目颜色 3' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await main(page).getByRole('button', { name: /全部任务/ }).click();
+    await expect(main(page).getByRole('heading', { name: '全部任务' })).toBeVisible();
+    await expect(taskRow(page, '乙任务E2E')).toBeVisible();
+  });
 });
 
 test.describe('library calendar planned days (decision 11)', () => {
@@ -87,5 +124,38 @@ test.describe('library calendar planned days (decision 11)', () => {
     await expect(
       main(page).getByRole('button', { name: '双标记任务E2E · 截止日 · 计划日', exact: true }),
     ).toHaveCount(1);
+  });
+
+  test('plus on a day creates a task that day; day click filters', async ({ page }) => {
+    await gotoApp(page);
+    await goLibrary(page);
+    await main(page).getByRole('tab', { name: /日历/ }).click();
+    const todayLabel = new Intl.DateTimeFormat('zh-CN', {
+      month: 'long',
+      day: 'numeric',
+      weekday: 'short',
+    }).format(new Date(`${tokyoDateKey(0)}T00:00:00`));
+
+    await main(page)
+      .getByRole('button', { name: `在这一天新建任务: ${todayLabel}` })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: '新建任务' })).toBeVisible();
+    await dialog.getByLabel('任务名称').fill('日历新建E2E');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      main(page).getByRole('button', {
+        name: '日历新建E2E · 截止日 · 计划日',
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    // Clicking the day number filters the list to that day.
+    await main(page).getByRole('button', { name: todayLabel, exact: true }).click();
+    await expect(taskRow(page, '日历新建E2E')).toBeVisible();
+    await expect(
+      main(page).getByRole('button', { name: /在这一天新建任务/ }),
+    ).toBeVisible();
   });
 });

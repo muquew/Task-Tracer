@@ -6,6 +6,10 @@ import { filterCounts, queryLibrary } from '../domain/library';
 import { dates } from '../domain/dates';
 import { useTaskStore } from '../store/tasks';
 import { isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
+import {
+  PROJECT_COLOR_COUNT,
+  useProjectColorStore,
+} from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import {
   formatDayLabel,
@@ -26,6 +30,7 @@ import {
   GripIcon,
   InboxIcon,
   ListIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
   TargetIcon,
@@ -108,7 +113,9 @@ export function LibraryView() {
   const library = useUiStore((st) => st.library);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const openEditor = useUiStore((st) => st.openEditor);
-  const navigate = useUiStore((st) => st.navigate);
+  const renameProject = useTaskStore((st) => st.renameProject);
+  const projectColors = useProjectColorStore((st) => st.colors);
+  const setProjectColor = useProjectColorStore((st) => st.setProjectColor);
   const status = useTaskStore((st) => st.status);
   const [narrow, setNarrow] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches,
@@ -126,6 +133,9 @@ export function LibraryView() {
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveName, setMoveName] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [nextName, setNextName] = useState('');
+  const [renameError, setRenameError] = useState(false);
   const [reorderAnnouncement, setReorderAnnouncement] = useState('');
 
   // Refresh "now" whenever task data changes so overdue bands stay honest.
@@ -147,6 +157,10 @@ export function LibraryView() {
     [tasks, library.projectFilter, now],
   );
   const projects = summarizeProjects(tasks);
+  // A project is this library filtered to it — header carries the
+  // rename + color controls, no separate project page / stats.
+  const projectName =
+    library.projectFilter.kind === 'project' ? library.projectFilter.name : null;
   const overdueCount = counts.overdue;
 
   // Prune selection to the current result set (legacy behavior).
@@ -245,8 +259,37 @@ export function LibraryView() {
 
   return (
     <main className={styles.scroll} id="mainContent" tabIndex={-1}>
-      <div className={styles.eyebrow}>{s.library}</div>
-      <h1 className={styles.title}>{s.allTasks}</h1>
+      <div className={styles.eyebrow}>{projectName ? s.projects : s.library}</div>
+      {projectName ? (
+        <div className={styles.projectHead}>
+          <i
+            className={styles.bigDot}
+            style={{ background: projectColor(projectName, projectColors[projectName]) }}
+          />
+          <h1 className={styles.title}>{projectName}</h1>
+          <button
+            type="button"
+            className={styles.renameBtn}
+            aria-label={`${s.renameProject}: ${projectName}`}
+            onClick={() => {
+              setNextName(projectName);
+              setRenameError(false);
+              setRenameOpen(true);
+            }}
+          >
+            <PencilIcon />
+          </button>
+          <button
+            type="button"
+            className={styles.allTasksBtn}
+            onClick={() => setLibrary({ projectFilter: { kind: 'all' } })}
+          >
+            <XIcon /> {s.allTasks}
+          </button>
+        </div>
+      ) : (
+        <h1 className={styles.title}>{s.allTasks}</h1>
+      )}
       <p className={styles.brief}>
         <b>{formatTaskCount(language, counts.active)}</b> {s.filterActive}
         {overdueCount > 0 && (
@@ -260,6 +303,35 @@ export function LibraryView() {
           </>
         )}
       </p>
+
+      {projectName && (
+        <div className={styles.colorRow} role="group" aria-label={s.projectColor}>
+          <span>{s.projectColor}</span>
+          <button
+            type="button"
+            aria-pressed={projectColors[projectName] === undefined}
+            className={`${styles.colorAuto} ${
+              projectColors[projectName] === undefined ? styles.colorOn : ''
+            }`}
+            onClick={() => setProjectColor(projectName, null)}
+          >
+            {s.projectColorAuto}
+          </button>
+          {Array.from({ length: PROJECT_COLOR_COUNT }, (_, index) => (
+            <button
+              key={index}
+              type="button"
+              aria-label={`${s.projectColor} ${formatNumber(language, index + 1)}`}
+              aria-pressed={projectColors[projectName] === index}
+              className={`${styles.swatch} ${
+                projectColors[projectName] === index ? styles.colorOn : ''
+              }`}
+              style={{ background: `var(--proj-${index})` }}
+              onClick={() => setProjectColor(projectName, index)}
+            />
+          ))}
+        </div>
+      )}
 
       <div className={styles.toolbar}>
         <label className={styles.search}>
@@ -359,32 +431,6 @@ export function LibraryView() {
         ))}
         <span className={styles.spacer} />
         <SelectField
-          label={s.projects}
-          variant="pill"
-          value={
-            library.projectFilter.kind === 'all'
-              ? 'all:'
-              : library.projectFilter.kind === 'unassigned'
-                ? 'none:'
-                : `project:${library.projectFilter.name}`
-          }
-          options={[
-            { value: 'all:', label: s.allProjects },
-            { value: 'none:', label: s.unassigned },
-            ...projects.map((p) => ({ value: `project:${p.name}`, label: p.name })),
-          ]}
-          onChange={(next) =>
-            setLibrary({
-              projectFilter:
-                next === 'all:'
-                  ? { kind: 'all' }
-                  : next === 'none:'
-                    ? { kind: 'unassigned' }
-                    : { kind: 'project', name: next.slice('project:'.length) },
-            })
-          }
-        />
-        <SelectField
           label={s.sortSmart}
           variant="pill"
           value={library.sort}
@@ -410,6 +456,18 @@ export function LibraryView() {
       {library.dayFilter && (
         <div className={styles.dayFilterBar}>
           {formatDayLabel(language, library.dayFilter)}
+          <button
+            type="button"
+            onClick={() =>
+              openEditor('new', {
+                focusDate: library.dayFilter,
+                dueDate: library.dayFilter,
+                ...(projectName ? { project: projectName } : {}),
+              })
+            }
+          >
+            <PlusIcon /> {s.newTaskOnDay}
+          </button>
           <button type="button" onClick={() => setLibrary({ dayFilter: null })}>
             <XIcon /> {s.clearFilters}
           </button>
@@ -473,7 +531,7 @@ export function LibraryView() {
         aria-labelledby={`library-tab-${library.mode}`}
       >
       {library.mode === 'calendar' ? (
-        <CalendarView tasks={results} />
+        <CalendarView tasks={results} projectName={projectName} />
       ) : dayResults.length === 0 ? (
         <div className={styles.empty}>
           <div className={styles.emptyMark} aria-hidden>
@@ -512,9 +570,16 @@ export function LibraryView() {
                   type="button"
                   className={`${styles.groupHead} ${styles.groupHeadBtn}`}
                   title={s.openProject}
-                  onClick={() => navigate({ kind: 'project', name: project })}
+                  onClick={() =>
+                    setLibrary({
+                      projectFilter: { kind: 'project', name: project },
+                    })
+                  }
                 >
-                  <i className={styles.pdot} style={{ background: projectColor(project) }} />
+                  <i
+                    className={styles.pdot}
+                    style={{ background: projectColor(project, projectColors[project]) }}
+                  />
                   <h2>{project}</h2>
                   <span>{formatTaskCount(language, total)}</span>
                 </button>
@@ -564,7 +629,7 @@ export function LibraryView() {
       )}
 
       <div className={styles.captureWrap}>
-        <CaptureBar focusToday={false} />
+        <CaptureBar focusToday={false} defaultProject={projectName ?? undefined} />
       </div>
       {dayResults.length > 0 && (
           <button
@@ -581,6 +646,64 @@ export function LibraryView() {
             <PlusIcon /> {s.newTask}
           </button>
       )}
+
+      <Dialog.Root open={renameOpen} onOpenChange={setRenameOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.grabber} aria-hidden />
+            <div className={sheet.head}>
+              <Dialog.Title asChild>
+                <h2>{s.renameProject}</h2>
+              </Dialog.Title>
+            </div>
+            <div className={sheet.body}>
+              <input
+                className={styles.dialogInput}
+                value={nextName}
+                aria-label={s.renameProject}
+                aria-invalid={renameError}
+                /* eslint-disable-next-line jsx-a11y/no-autofocus -- inline rename invoked by the user */
+                autoFocus
+                onChange={(e) => {
+                  setNextName(e.target.value);
+                  setRenameError(false);
+                }}
+              />
+              {renameError && <p className={styles.renameError}>{s.projectExists}</p>}
+            </div>
+            <div className={sheet.foot}>
+              <button type="button" className={sheet.btn} onClick={() => setRenameOpen(false)}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnPrimary}`}
+                disabled={!nextName.trim() || !projectName}
+                onClick={async () => {
+                  if (!projectName) return;
+                  const next = nextName.trim().replace(/\s+/g, ' ');
+                  if (next === projectName) {
+                    setRenameOpen(false);
+                    return;
+                  }
+                  const result = await renameProject(projectName, next);
+                  if (result === 'exists') {
+                    setRenameError(true);
+                    return;
+                  }
+                  setRenameOpen(false);
+                  if (result === 'ok') {
+                    setLibrary({ projectFilter: { kind: 'project', name: next } });
+                  }
+                }}
+              >
+                {s.confirm}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       <Dialog.Root open={moveOpen} onOpenChange={setMoveOpen}>
         <Dialog.Portal>

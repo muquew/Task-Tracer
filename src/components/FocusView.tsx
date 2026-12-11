@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useTaskStore } from '../store/tasks';
-import { projectColor } from '../store/selectors';
+import { useProjectColor } from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { CheckIcon, ClockIcon, XIcon } from './icons';
@@ -21,6 +21,7 @@ export function FocusView() {
   const status = useTaskStore((st) => st.status);
   const readOnly = status !== 'ready';
   const task = tasks.find((t) => t.id === focusTaskId) ?? null;
+  const projectDot = useProjectColor(task?.project ?? '');
   const rootRef = useRef<HTMLDivElement>(null);
   const taskId = task?.id ?? null;
 
@@ -126,7 +127,7 @@ export function FocusView() {
                 <>
                   <span
                     className={styles.dot}
-                    style={{ background: projectColor(task.project) }}
+                    style={{ background: projectDot }}
                   />
                   {task.project}
                 </>

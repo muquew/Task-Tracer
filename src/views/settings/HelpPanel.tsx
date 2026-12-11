@@ -20,6 +20,7 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
         s.helpModelDeskOnly,
         s.helpModelPick,
         s.helpModelCalendar,
+        s.helpSubtasks,
       ].map((line) => (
         <div key={line} className={styles.row}>
           <span>{line}</span>
@@ -66,7 +67,12 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
     </div>
     <h2 className={styles.sectionTitle}>{s.helpRules}</h2>
     <div className={styles.group}>
-      {[s.helpRecurrence, s.helpReminderDefault, s.helpReminderClick, s.helpReminder].map((line) => (
+      {[
+        s.helpRecurrence,
+        s.helpReminderDefault,
+        s.helpReminderClick,
+        s.helpReminder,
+      ].map((line) => (
         <div key={line} className={styles.row}>
           <span>{line}</span>
         </div>

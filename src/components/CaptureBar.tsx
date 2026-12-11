@@ -15,9 +15,11 @@ interface Props {
   /** Plan captured tasks into today (Today screen) or not (library). */
   focusToday: boolean;
   autoFocus?: boolean;
+  /** Library project filter: captures land in it unless /project says otherwise. */
+  defaultProject?: string | undefined;
 }
 
-export function CaptureBar({ focusToday, autoFocus = false }: Props) {
+export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Props) {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
@@ -118,7 +120,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
 
   const submit = async () => {
     if (!value.trim() || status !== 'ready') return;
-    const result = await addFromCapture(value, focusToday, sharedDescription);
+    const result = await addFromCapture(value, focusToday, sharedDescription, defaultProject);
     if (result) {
       setValue('');
       setShared(null);
@@ -129,9 +131,10 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
 
   const openDetails = () => {
     if (status !== 'ready') return;
+    const project = parsed?.project || defaultProject;
     openEditor('new', {
       name: parsed?.name ?? value.trim(),
-      ...(parsed?.project ? { project: parsed.project } : {}),
+      ...(project ? { project } : {}),
       tags: parsed?.tags ?? [],
       dueDate: parsed?.date || null,
       dueTime: parsed?.time || null,
@@ -151,7 +154,7 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
     input.addEventListener('task-tracer:capture-details', onDetails);
     return () => input.removeEventListener('task-tracer:capture-details', onDetails);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, parsed, status, focusToday, sharedDescription]);
+  }, [value, parsed, status, focusToday, sharedDescription, defaultProject]);
 
   return (
     <div className={styles.wrap}>

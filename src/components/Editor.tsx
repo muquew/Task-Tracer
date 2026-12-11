@@ -9,7 +9,7 @@ import { summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { showToast } from '../store/toast';
-import { ArchiveIcon, TargetIcon, XIcon } from './icons';
+import { ArchiveIcon, ChevronDownIcon, TargetIcon, XIcon } from './icons';
 import { isPickerOpen } from './Pickers';
 import {
   DRAFT_KEY,
@@ -23,6 +23,27 @@ import { ScheduleFields } from './editor/ScheduleFields';
 import { SubtasksField } from './editor/SubtasksField';
 import sheet from './Sheet.module.css';
 import styles from './Editor.module.css';
+
+/**
+ * Progressive disclosure: name / planned day / due by default,
+ * everything else behind 更多. A draft that already carries
+ * more-content (notes, project, tags, subtasks, non-default
+ * reminder/repeat) opens expanded so nothing set is hidden.
+ */
+function draftHasMore(draft: Draft): boolean {
+  return Boolean(
+    draft.description.trim() ||
+      draft.project.trim() ||
+      draft.tagsInput.trim() ||
+      draft.subtasks.length > 0 ||
+      draft.pendingSubtask.trim() ||
+      (draft.hasDue &&
+        (draft.repeatType !== 'none' ||
+          draft.reminderOffset !== 15 ||
+          draft.reminderSound ||
+          draft.reminderVibration)),
+  );
+}
 
 /**
  * Task editor dialog: draft lifecycle (init/restore/persist/save) and
@@ -53,6 +74,7 @@ export function Editor() {
   const [tagOpen, setTagOpen] = useState(false);
   const [tagIndex, setTagIndex] = useState(-1);
   const [dragSubtask, setDragSubtask] = useState<number | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const nameRef = useRef<HTMLTextAreaElement>(null);
   const returnFocus = useRef<Element | null>(null);
 
@@ -72,10 +94,13 @@ export function Editor() {
     if (stored && stored.target === editor && JSON.stringify(stored) !== JSON.stringify(base)) {
       // A recovered draft keeps its original baseline (legacy drafts have
       // none, which save treats as stale rather than overwriting newer data).
-      setDraft({ ...stored, baselineRevision: stored.baselineRevision ?? null });
+      const restored = { ...stored, baselineRevision: stored.baselineRevision ?? null };
+      setDraft(restored);
+      setMoreOpen(draftHasMore(restored));
       showToast(s.draftRestored);
     } else {
       setDraft(base);
+      setMoreOpen(draftHasMore(base));
     }
     setInitial(JSON.stringify(base));
     setConfirmDiscard(false);
@@ -132,6 +157,7 @@ export function Editor() {
     }
     if (draft.hasDue && draft.repeatType === 'weekly-days' && draft.repeatWeekdays.length === 0) {
       setWeekdayError(true);
+      setMoreOpen(true);
       return;
     }
     const subtasks = [...draft.subtasks];
@@ -225,6 +251,7 @@ export function Editor() {
     if (!task) return;
     const base = draftFromTask(task, useTaskStore.getState().revision);
     setDraft(base);
+    setMoreOpen(draftHasMore(base));
     setInitial(JSON.stringify(base));
     setConflict(false);
   };
@@ -305,41 +332,62 @@ export function Editor() {
                 }
               }}
             />
-            <textarea
-              className={styles.descInput}
-              value={draft.description}
-              placeholder={s.descriptionPlaceholder}
-              rows={Math.min(8, Math.max(2, draft.description.split('\n').length))}
-              aria-label={s.descriptionPlaceholder}
-              onChange={(e) => set({ description: e.target.value })}
-            />
-
-            <ProjectTagsField
-              s={s}
-              draft={draft}
-              set={set}
-              tasks={tasks}
-              projects={projects}
-              tagOpen={tagOpen}
-              setTagOpen={setTagOpen}
-              tagIndex={tagIndex}
-              setTagIndex={setTagIndex}
-            />
             <ScheduleFields
               s={s}
               draft={draft}
               set={set}
               weekdayError={weekdayError}
               setWeekdayError={setWeekdayError}
+              section="primary"
             />
-            <SubtasksField
-              s={s}
-              draft={draft}
-              set={set}
-              tasks={tasks}
-              dragSubtask={dragSubtask}
-              setDragSubtask={setDragSubtask}
-            />
+            <button
+              type="button"
+              className={styles.moreToggle}
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              {s.moreOptions}
+              <ChevronDownIcon className={moreOpen ? styles.moreChevronOpen : ''} />
+            </button>
+            {moreOpen && (
+              <>
+                <textarea
+                  className={styles.descInput}
+                  value={draft.description}
+                  placeholder={s.descriptionPlaceholder}
+                  rows={Math.min(8, Math.max(2, draft.description.split('\n').length))}
+                  aria-label={s.descriptionPlaceholder}
+                  onChange={(e) => set({ description: e.target.value })}
+                />
+                <ProjectTagsField
+                  s={s}
+                  draft={draft}
+                  set={set}
+                  tasks={tasks}
+                  projects={projects}
+                  tagOpen={tagOpen}
+                  setTagOpen={setTagOpen}
+                  tagIndex={tagIndex}
+                  setTagIndex={setTagIndex}
+                />
+                <ScheduleFields
+                  s={s}
+                  draft={draft}
+                  set={set}
+                  weekdayError={weekdayError}
+                  setWeekdayError={setWeekdayError}
+                  section="more"
+                />
+                <SubtasksField
+                  s={s}
+                  draft={draft}
+                  set={set}
+                  tasks={tasks}
+                  dragSubtask={dragSubtask}
+                  setDragSubtask={setDragSubtask}
+                />
+              </>
+            )}
           </div>
           <div className={`${sheet.foot} ${styles.editorFoot}`}>
             {draft.target !== 'new' && task && !task.completed && !task.archived && (

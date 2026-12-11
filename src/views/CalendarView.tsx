@@ -2,19 +2,28 @@ import { useMemo, useState } from 'react';
 import { calendarEntriesByDay } from '../domain/planning';
 import type { Task } from '../domain/types';
 import { isOverdue, localDateKey, projectColor } from '../store/selectors';
+import { useProjectColorStore } from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import { formatDayLabel, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
-import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
 import styles from './CalendarView.module.css';
 
 /** Month grid: due chips (solid dot) and planned chips (hollow
  * ring, dashed edge) per day — decision 11. Click a day to filter
  * the list to tasks due or planned that day. */
-export function CalendarView({ tasks }: { tasks: Task[] }) {
+export function CalendarView({
+  tasks,
+  projectName,
+}: {
+  tasks: Task[];
+  /** Library project filter, inherited by tasks created from a day. */
+  projectName?: string | null;
+}) {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const openEditor = useUiStore((st) => st.openEditor);
+  const projectColors = useProjectColorStore((st) => st.colors);
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
@@ -97,14 +106,30 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
                 cell.key === todayKey ? styles.cellToday : ''
               }`}
             >
-              <button
-                type="button"
-                className={`${styles.dayNum} ${cell.key === todayKey ? styles.dayToday : ''}`}
-                aria-label={formatDayLabel(language, cell.key)}
-                onClick={() => setLibrary({ dayFilter: cell.key, mode: 'list' })}
-              >
-                {formatNumber(language, cell.day)}
-              </button>
+              <div className={styles.cellHead}>
+                <button
+                  type="button"
+                  className={`${styles.dayNum} ${cell.key === todayKey ? styles.dayToday : ''}`}
+                  aria-label={formatDayLabel(language, cell.key)}
+                  onClick={() => setLibrary({ dayFilter: cell.key, mode: 'list' })}
+                >
+                  {formatNumber(language, cell.day)}
+                </button>
+                <button
+                  type="button"
+                  className={styles.addBtn}
+                  aria-label={`${s.newTaskOnDay}: ${formatDayLabel(language, cell.key)}`}
+                  onClick={() =>
+                    openEditor('new', {
+                      focusDate: cell.key,
+                      dueDate: cell.key,
+                      ...(projectName ? { project: projectName } : {}),
+                    })
+                  }
+                >
+                  <PlusIcon />
+                </button>
+              </div>
               <div className={styles.chips}>
                 {dayEntries.slice(0, 3).map(({ task: t, due, planned }) => (
                   <button
@@ -123,7 +148,9 @@ export function CalendarView({ tasks }: { tasks: Task[] }) {
                         className={styles.pdot}
                         aria-hidden
                         style={{
-                          background: t.project ? projectColor(t.project) : 'var(--ink3)',
+                          background: t.project
+                            ? projectColor(t.project, projectColors[t.project])
+                            : 'var(--ink3)',
                         }}
                       />
                     )}

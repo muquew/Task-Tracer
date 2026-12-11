@@ -2,7 +2,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Task } from '../../domain/types';
 import type { Draft } from '../editor-draft';
 import { parseTagsInput } from '../../domain/task-input';
-import { projectColor, type ProjectSummary } from '../../store/selectors';
+import type { ProjectSummary } from '../../store/selectors';
+import { useProjectColor } from '../../store/project-colors';
 import type { UiStrings } from '../../i18n/ui';
 import styles from '../Editor.module.css';
 
@@ -23,6 +24,7 @@ export function ProjectTagsField({
   tagIndex: number;
   setTagIndex: Dispatch<SetStateAction<number>>;
 }) {
+  const projectDot = useProjectColor(draft.project);
   const existingTags = [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) =>
     a.localeCompare(b),
   );
@@ -59,7 +61,7 @@ export function ProjectTagsField({
       <span>{s.project}</span>
       <span className={styles.projectField}>
         {draft.project && (
-          <i className={styles.pdot} style={{ background: projectColor(draft.project) }} />
+          <i className={styles.pdot} style={{ background: projectDot }} />
         )}
         <input
           value={draft.project}

@@ -46,7 +46,7 @@ npm run dev
 - `src/styles/tokens.css`：全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
 - `public/`：manifest、图标、字体、安装截图与 Service Worker 模板。便携 ZIP 只作 GitHub Release asset，绝不提交。
 
-信息架构固定为 Today / Library / 项目页 / 命令面板 / 设置。不要恢复 Projects 总览、独立 Review 或 Timeline。
+信息架构固定为 Today / Library（项目是库内筛选，无独立项目页）/ 命令面板 / 设置。不要恢复 Projects 总览、独立 Review 或 Timeline。
 
 PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capture=1` 快捷方式与 share target。`scripts/build-sw.mjs` 把 precache 清单与版本哈希写入 `dist/sw.js`；更新只在用户确认后激活，有未保存草稿时拒绝。提醒引擎在应用运行时调度并以条件写去重；应用完全关闭时不保证投递。自托管使用独立 HTTPS origin，保留 `vercel.json` 安全头；换 origin 或端口即是新工作区。
 

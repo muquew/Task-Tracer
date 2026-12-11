@@ -14,7 +14,6 @@ import { TodayView as TodayViewInner } from './views/TodayView';
 const Sidebar = memo(SidebarInner);
 const TodayView = memo(TodayViewInner);
 const loadLibrary = () => import('./views/LibraryView');
-const loadProject = () => import('./views/ProjectView');
 const loadSettings = () => import('./views/SettingsView');
 const loadEditor = () => import('./components/Editor');
 const loadPalette = () => import('./components/Palette');
@@ -22,9 +21,6 @@ const loadChooseTasks = () => import('./components/ChooseTasks');
 const loadFocusView = () => import('./components/FocusView');
 const LibraryView = lazyWithRetry(() =>
   loadLibrary().then((m) => ({ default: m.LibraryView })),
-);
-const ProjectView = lazyWithRetry(() =>
-  loadProject().then((m) => ({ default: m.ProjectView })),
 );
 const SettingsView = lazyWithRetry(() =>
   loadSettings().then((m) => ({ default: m.SettingsView })),
@@ -48,7 +44,6 @@ function prefetchLazyChunks(): void {
     loadLibrary,
     loadPalette,
     loadEditor,
-    loadProject,
     loadChooseTasks,
     loadSettings,
     loadFocusView,
@@ -80,6 +75,7 @@ import {
   summarizeProjects,
 } from './store/selectors';
 import { useUiStore } from './store/ui';
+import { useProjectColorStore } from './store/project-colors';
 import { showToast, useToastStore } from './store/toast';
 import {
   dueReminders,
@@ -153,6 +149,9 @@ export default function App() {
   const editorTarget = useUiStore((st) => st.editor);
   const paletteOpen = useUiStore((st) => st.paletteOpen);
   const chooseOpen = useUiStore((st) => st.chooseOpen);
+  const inProjectFilter = useUiStore(
+    (st) => st.route.kind === 'library' && st.library.projectFilter.kind === 'project',
+  );
   const focusTaskId = useUiStore((st) => st.focusTaskId);
   const [projectSheetOpen, setProjectSheetOpen] = useState(false);
   const [bootSkeleton, setBootSkeleton] = useState(false);
@@ -549,11 +548,10 @@ export default function App() {
               <ErrorBoundary
                 language={language}
                 variant="inline"
-                resetKey={route.kind === 'project' ? `project:${route.name}` : route.kind}
+                resetKey={route.kind}
               >
                 <Suspense fallback={null}>
                   {route.kind === 'library' && <LibraryView />}
-                  {route.kind === 'project' && <ProjectView key={route.name} name={route.name} />}
                   {route.kind === 'settings' && <SettingsView tab={route.tab} />}
                 </Suspense>
               </ErrorBoundary>
@@ -572,8 +570,8 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`${styles.bbItem} ${route.kind === 'library' ? styles.active : ''}`}
-            aria-current={route.kind === 'library' ? 'page' : undefined}
+            className={`${styles.bbItem} ${route.kind === 'library' && !inProjectFilter ? styles.active : ''}`}
+            aria-current={route.kind === 'library' && !inProjectFilter ? 'page' : undefined}
             onClick={() => navigate({ kind: 'library' })}
           >
             <InboxIcon />
@@ -600,8 +598,8 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`${styles.bbItem} ${route.kind === 'project' ? styles.active : ''}`}
-            aria-current={route.kind === 'project' ? 'page' : undefined}
+            className={`${styles.bbItem} ${inProjectFilter ? styles.active : ''}`}
+            aria-current={inProjectFilter ? 'page' : undefined}
             aria-haspopup="dialog"
             onClick={() => setProjectSheetOpen(true)}
           >
@@ -658,6 +656,7 @@ function ProjectSheet({
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
   const navigate = useUiStore((st) => st.navigate);
+  const projectColors = useProjectColorStore((st) => st.colors);
   const projects = summarizeProjects(tasks);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -692,7 +691,7 @@ function ProjectSheet({
                 >
                   <span
                     className={styles.projectDot}
-                    style={{ background: projectColor(p.name) }}
+                    style={{ background: projectColor(p.name, projectColors[p.name]) }}
                   />
                   <span className={styles.projectName}>{p.name}</span>
                   <span className={styles.projectCount}>

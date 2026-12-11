@@ -96,8 +96,6 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
     expect(en.todayOverdueLabel.toLowerCase()).toContain('today');
     expect(zh.needsAttention).toContain('全部');
     expect(en.needsAttention).toContain('All');
-    expect(zh.noNextDueToday).toContain('今天');
-    expect(en.noNextDueToday.toLowerCase()).toContain('today');
   });
 
   it('review brief + calendar legend exist in both languages', () => {
@@ -135,15 +133,24 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     }
   });
 
-  it('sound/vibration labels distinguish all-tasks vs this-task, default off', () => {
+  it('one ring label distinguishes all-tasks vs this-task, default off', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
-    expect(zh.sound).toContain('所有任务');
-    expect(zh.taskSound).toContain('此任务');
-    expect(zh.soundHint).toContain('单个任务');
-    expect(en.sound.toLowerCase()).toContain('all tasks');
-    expect(en.taskSound.toLowerCase()).toContain('this task');
-    expect(en.soundHint.toLowerCase()).toContain('single task');
+    expect(zh.ring).toContain('响铃');
+    expect(zh.ring).toContain('所有任务');
+    expect(zh.taskRing).toContain('此任务');
+    expect(zh.ringHint).toContain('单个任务');
+    expect(en.ring.toLowerCase()).toContain('ring');
+    expect(en.ring.toLowerCase()).toContain('all tasks');
+    expect(en.taskRing.toLowerCase()).toContain('this task');
+    expect(en.ringHint.toLowerCase()).toContain('single task');
+    // Editor disclosure + project color + subtask help exist in both.
+    expect(zh.moreOptions).toBe('更多');
+    expect(en.moreOptions).toBe('More');
+    expect(zh.projectColor).toContain('颜色');
+    expect(en.projectColor.toLowerCase()).toContain('color');
+    expect(zh.helpSubtasks).toContain('清单');
+    expect(en.helpSubtasks.toLowerCase()).toContain('checklist');
   });
 
   it('help covers the quiet-desk decisions in both languages', () => {
@@ -155,7 +162,7 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     expect(zh.helpModelDeskOnly).toContain('回顾简报');
     expect(zh.helpModelCalendar).toContain('计划日');
     expect(en.helpReminderDefault).toContain('15 minutes');
-    expect(en.helpReminderDefault.toLowerCase()).toContain('sound and vibration');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('sound & vibration');
     expect(en.helpReminderClick).toContain('Focus');
     expect(en.helpModelDeskOnly.toLowerCase()).toContain('review brief');
     expect(en.helpModelCalendar.toLowerCase()).toContain('planned day');

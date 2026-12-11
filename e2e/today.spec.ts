@@ -57,6 +57,31 @@ test.describe('today planning', () => {
   });
 });
 
+test.describe('palette core commands', () => {
+  test('choose-for-today and start-focus commands', async ({ page }) => {
+    await gotoApp(page);
+    await goLibrary(page);
+    await capture(page, '面板挑选E2E');
+    await goToday(page);
+    await capture(page, '今天 23:59 面板专注E2E');
+
+    await page.keyboard.press('Control+k');
+    const palette = page.getByPlaceholder(/搜索或输入命令/);
+    await palette.fill('为今天挑选');
+    await page.getByRole('option', { name: '为今天挑选', exact: true }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('heading', { name: '为今天挑选' })).toBeVisible();
+    await sheet.getByRole('button', { name: '关闭' }).click();
+    await expect(sheet).toBeHidden();
+
+    await page.keyboard.press('Control+k');
+    await page.getByPlaceholder(/搜索或输入命令/).fill('开始专注');
+    await page.getByRole('option', { name: '开始专注 面板专注E2E' }).click();
+    await expect(page.getByRole('dialog', { name: '开始专注' })).toBeVisible();
+    await expect(page.getByText('面板专注E2E').first()).toBeVisible();
+  });
+});
+
 test.describe('day rollover (decision 4)', () => {
   test('stale planned task returns to library with a one-time note', async ({ page }) => {
     await gotoApp(page);
@@ -138,11 +163,12 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await goToday(page);
 
     const rail = page.getByRole('complementary', { name: '今日简报' });
-    await expect(rail.getByText('今日下一个截止')).toBeVisible();
-    await expect(rail.getByText('今天没有待到来的截止')).toBeVisible();
+    // Rail is brief only: no next-up, no warehouse names.
+    await expect(rail.getByText('今日下一个截止')).toHaveCount(0);
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
     await expect(rail.getByText(/今日计划逾期/)).toContainText('0 件');
+    await expect(main(page).getByText('今日下一个截止')).toHaveCount(0);
 
     // Sidebar: today/library/projects/search/settings only — no
     // overdue presets, no saved-views section, today count only.
@@ -153,11 +179,15 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(page.getByText('保存视图', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^今天\s*0$/ })).toBeVisible();
 
-    // Desk tasks do surface: overdue planned today + next due today.
+    // Desk tasks surface in the main column: next-up strip there,
+    // rail still brief only (count, not a second list).
     await capture(page, '昨天 桌面逾期E2E');
     await capture(page, '今天 23:59 桌面截止E2E');
-    await expect(rail.getByText('桌面截止E2E')).toBeVisible();
-    await expect(rail.getByText('桌面逾期E2E')).toBeVisible();
+    const nextUp = main(page).getByRole('region', { name: '今日下一个截止' });
+    await expect(nextUp).toContainText('桌面截止E2E');
+    await expect(rail.getByText('桌面截止E2E')).toHaveCount(0);
+    await expect(rail.getByText('桌面逾期E2E')).toHaveCount(0);
+    await expect(rail.getByText(/今日计划逾期/)).toContainText('1 件');
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^今天\s*2$/ })).toBeVisible();
   });

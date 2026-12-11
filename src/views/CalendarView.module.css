@@ -213,3 +213,33 @@
   background: transparent;
   flex: none;
 }
+
+.cellHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.addBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+  opacity: 0.35;
+}
+.addBtn svg {
+  width: 13px;
+  height: 13px;
+}
+.cell:hover .addBtn,
+.addBtn:focus-visible {
+  opacity: 1;
+  background: var(--fill);
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .addBtn {
+    opacity: 0.65;
+  }
+}

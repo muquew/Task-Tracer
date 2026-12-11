@@ -16,6 +16,7 @@ import {
   session,
 } from './task-session';
 import { localDateKey } from './selectors';
+import { useProjectColorStore } from './project-colors';
 import { readLocal, usedTaskIds, writeLocal } from './task-io';
 import type { TaskState, TaskStoreHost } from './task-state';
 
@@ -346,6 +347,7 @@ export function createLifecycleActions({
         savedViews: receipt.views ?? beforeViews,
         canUndo: true,
       });
+      useProjectColorStore.getState().renameProjectColor(previous, next);
       showToast(s().savedToast, {
         actionLabel: s().undo,
         onAction: () => void get().undo(),

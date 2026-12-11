@@ -6,8 +6,14 @@ export type SettingsTab = 'appearance' | 'reminders' | 'data' | 'help';
 type Route =
   | { kind: 'today' }
   | { kind: 'library' }
-  | { kind: 'project'; name: string }
   | { kind: 'settings'; tab: SettingsTab };
+
+/**
+ * A project is not a page: opening one is the library filtered to
+ * it (rename + color live in that filter header). Callers keep
+ * navigating to { kind: 'project', name }; the store translates.
+ */
+export type NavigateTarget = Route | { kind: 'project'; name: string };
 
 interface CaptureRequest {
   value: string;
@@ -37,7 +43,7 @@ interface UiState {
   chooseOpen: boolean;
   returnRoute: Route;
   captureRequest: CaptureRequest | null;
-  navigate: (route: Route) => void;
+  navigate: (route: NavigateTarget) => void;
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
   requestCapture: (request: Omit<CaptureRequest, 'nonce'>) => void;
@@ -70,12 +76,35 @@ export const useUiStore = create<UiState>((set) => ({
   chooseOpen: false,
   returnRoute: { kind: 'today' },
   captureRequest: null,
-  navigate: (route) =>
-    set((st) => ({
-      route,
-      returnRoute:
-        route.kind === 'settings' && st.route.kind !== 'settings' ? st.route : st.returnRoute,
-    })),
+  navigate: (target) =>
+    set((st) => {
+      if (target.kind === 'project') {
+        return {
+          route: { kind: 'library' } as Route,
+          library: {
+            ...st.library,
+            searchQuery: '',
+            filter: 'active' as const,
+            projectFilter: { kind: 'project', name: target.name } as const,
+            mode: 'list' as const,
+            dayFilter: null,
+          },
+        };
+      }
+      return {
+        route: target,
+        // Going to the library plain means all tasks, not whichever
+        // project filter was last open.
+        library:
+          target.kind === 'library'
+            ? { ...st.library, projectFilter: { kind: 'all' } as const }
+            : st.library,
+        returnRoute:
+          target.kind === 'settings' && st.route.kind !== 'settings'
+            ? st.route
+            : st.returnRoute,
+      };
+    }),
   openSettings: (tab = 'data') =>
     set((st) => ({
       route: { kind: 'settings', tab },

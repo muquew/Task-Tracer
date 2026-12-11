@@ -8,8 +8,13 @@ import { dates } from '../domain/dates';
  * store (and its repository) — the dependency arrow points one way.
  */
 
-/** Deterministic project color from the muted palette in tokens.css. */
-export function projectColor(name: string): string {
+/**
+ * Project color from the muted palette in tokens.css: the user's
+ * chosen palette index when given, else a deterministic hash of
+ * the name (stable across devices for unchosen projects).
+ */
+export function projectColor(name: string, chosenIndex?: number): string {
+  if (chosenIndex !== undefined) return `var(--proj-${chosenIndex})`;
   let h = 0x811c9dc5;
   for (let i = 0; i < name.length; i++) {
     h ^= name.charCodeAt(i);

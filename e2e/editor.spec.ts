@@ -80,28 +80,82 @@ test.describe('editor', () => {
     await expect(taskRow(page, '载入后保存E2E')).toBeVisible();
   });
 
-  // Decision 5: per-task sound/vibration opt-in in the editor,
-  // off by default, persisted on the task.
-  test('per-task reminder sound opt-in persists, vibration stays off', async ({ page }) => {
+  // Progressive disclosure: name / planned / due by default,
+  // the rest behind 更多 (tags included).
+  test('editor defaults to name/plan/due, rest behind 更多', async ({ page }) => {
     await gotoApp(page);
-    await capture(page, '明天 10:00 声音任务E2E');
+    await capture(page, '折叠任务E2E');
+    const dialog = await openEditor(page, '折叠任务E2E');
+    await expect(dialog.getByLabel('任务名称')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /安排在哪天/ })).toBeVisible();
+    await expect(dialog.getByRole('switch', { name: '截止日期' })).toBeVisible();
+    await expect(dialog.getByPlaceholder(/标签，逗号分隔/)).toHaveCount(0);
+    await expect(dialog.getByPlaceholder('添加子任务')).toHaveCount(0);
+    await expect(dialog.getByPlaceholder(/备注/)).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: '更多', exact: true }).click();
+    await expect(dialog.getByPlaceholder(/标签，逗号分隔/)).toBeVisible();
+    await expect(dialog.getByPlaceholder('添加子任务')).toBeVisible();
+    await expect(dialog.getByPlaceholder(/备注/)).toBeVisible();
+  });
+
+  // One ring switch (sound + vibration), off by default, persisted.
+  test('per-task ring opt-in persists', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '明天 10:00 响铃任务E2E');
     await goLibrary(page);
-    const dialog = await openEditor(page, '声音任务E2E');
-    const sound = dialog.getByRole('switch', { name: '此任务的提醒声音' });
-    const vibration = dialog.getByRole('switch', { name: '此任务的提醒振动' });
-    await expect(sound).toHaveAttribute('aria-checked', 'false');
-    await expect(vibration).toHaveAttribute('aria-checked', 'false');
-    await sound.click();
-    await expect(sound).toHaveAttribute('aria-checked', 'true');
+    const dialog = await openEditor(page, '响铃任务E2E');
+    await dialog.getByRole('button', { name: '更多', exact: true }).click();
+    const ring = dialog.getByRole('switch', { name: /此任务响铃/ });
+    await expect(ring).toHaveAttribute('aria-checked', 'false');
+    // No repeat-interval knob anymore.
+    await expect(dialog.getByText('重复提醒', { exact: true })).toHaveCount(0);
+    await ring.click();
+    await expect(ring).toHaveAttribute('aria-checked', 'true');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toBeHidden();
 
-    const reopened = await openEditor(page, '声音任务E2E');
+    const reopened = await openEditor(page, '响铃任务E2E');
+    // Ring is set, so the editor opens expanded.
     await expect(
-      reopened.getByRole('switch', { name: '此任务的提醒声音' }),
+      reopened.getByRole('switch', { name: /此任务响铃/ }),
     ).toHaveAttribute('aria-checked', 'true');
-    await expect(
-      reopened.getByRole('switch', { name: '此任务的提醒振动' }),
-    ).toHaveAttribute('aria-checked', 'false');
+  });
+
+  // Repeat: four choices; weekly picks days, monthly has the
+  // last-day toggle; pause lives in the row menu.
+  test('repeat converges to four choices, pause in row menu', async ({ page }) => {
+    await gotoApp(page);
+    await capture(page, '明天 10:00 重复任务E2E');
+    await goLibrary(page);
+    const dialog = await openEditor(page, '重复任务E2E');
+    await dialog.getByRole('button', { name: '更多', exact: true }).click();
+    await dialog.getByRole('button', { name: /^重复 / }).click();
+    for (const label of ['不重复', '每天', '每周', '每月', '每 N 天']) {
+      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('option', { name: '每周几' })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: '每月最后一天' })).toHaveCount(0);
+
+    await page.getByRole('option', { name: '每周', exact: true }).click();
+    await expect(dialog.getByRole('group', { name: '每周' })).toBeVisible();
+
+    await dialog.getByRole('button', { name: /^重复 / }).click();
+    await page.getByRole('option', { name: '每月', exact: true }).click();
+    const lastDay = dialog.getByRole('switch', { name: '每月最后一天' });
+    await expect(lastDay).toHaveAttribute('aria-checked', 'false');
+    await lastDay.click();
+    await expect(lastDay).toHaveAttribute('aria-checked', 'true');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(taskRow(page, '重复任务E2E')).toContainText('每月最后一天');
+
+    const row = taskRow(page, '重复任务E2E');
+    await row.getByRole('button', { name: '更多操作' }).click();
+    await page.getByRole('menuitem', { name: '暂停重复' }).click();
+    await expect(row).toContainText('已暂停');
+    await row.getByRole('button', { name: '更多操作' }).click();
+    await page.getByRole('menuitem', { name: '恢复重复' }).click();
+    await expect(row).toContainText('每月最后一天');
   });
 });

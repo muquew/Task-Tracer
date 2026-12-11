@@ -120,12 +120,6 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-.alertHint {
-  margin-top: 8px;
-  font-size: var(--text-sm);
-  color: var(--ink2);
-  line-height: 1.5;
-}
 .weekdays {
   display: flex;
   gap: 8px;
@@ -479,4 +473,25 @@
     padding: 8px 13px;
     font-size: var(--text-md);
   }
+}
+
+.moreToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 22px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--ink2);
+  font-size: var(--text-md);
+  font-weight: 560;
+}
+.moreToggle svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.18s ease;
+}
+.moreChevronOpen {
+  transform: rotate(180deg);
 }

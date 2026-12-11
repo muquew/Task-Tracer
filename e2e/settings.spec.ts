@@ -38,32 +38,25 @@ test.describe('settings', () => {
     await expect(page.getByRole('button', { name: /^Library/ }).first()).toBeVisible();
   });
 
-  // Decision 5: sound/vibration are off by default (fresh profile),
-  // labelled as all-tasks; an explicit on persists across reload.
-  test('reminder sound/vibration default off, explicit on persists', async ({ page }) => {
+  // One ring switch (sound + vibration): off by default (fresh
+  // profile), labelled as all-tasks; explicit on persists.
+  test('reminder ring defaults off, explicit on persists', async ({ page }) => {
     await gotoApp(page);
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
-    const sound = page.getByRole('switch', { name: '提醒声音（所有任务）' });
-    const vibration = page.getByRole('switch', { name: '提醒振动（所有任务）' });
-    await expect(sound).toHaveAttribute('aria-checked', 'false');
-    await expect(vibration).toHaveAttribute('aria-checked', 'false');
+    const ring = page.getByRole('switch', { name: /响铃（声音与振动，所有任务）/ });
+    await expect(ring).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByText(/也可以只为单个任务开启/).first()).toBeVisible();
 
-    await sound.click();
-    await expect(sound).toHaveAttribute('aria-checked', 'true');
+    await ring.click();
+    await expect(ring).toHaveAttribute('aria-checked', 'true');
     await page.reload();
     await expect(captureInput(page)).toBeEnabled();
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
-    await expect(page.getByRole('switch', { name: '提醒声音（所有任务）' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await expect(page.getByRole('switch', { name: '提醒振动（所有任务）' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
+    await expect(
+      page.getByRole('switch', { name: /响铃（声音与振动，所有任务）/ }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   test('help explains the quiet desk and reminder defaults', async ({ page }) => {
@@ -73,6 +66,7 @@ test.describe('settings', () => {
     await expect(page.getByText(/提前 15 分钟提醒/)).toBeVisible();
     await expect(page.getByText(/推迟提醒同时推迟计划/)).toBeVisible();
     await expect(page.getByText(/回顾简报/)).toBeVisible();
+    await expect(page.getByText(/子任务只是这件任务的清单/)).toBeVisible();
   });
 
   // Settings is four pages: 外观 / 提醒 / 数据 / 帮助. Cleanup lives

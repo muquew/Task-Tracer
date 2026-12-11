@@ -5,7 +5,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Task } from '../domain/types';
 import { useTaskStore } from '../store/tasks';
-import { isOverdue, localDateKey, projectColor } from '../store/selectors';
+import { isOverdue, localDateKey } from '../store/selectors';
+import { useProjectColor } from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import {
@@ -69,6 +70,7 @@ function TaskRowInner({
   const deleteMany = useTaskStore((st) => st.deleteMany);
   const snooze = useTaskStore((st) => st.snooze);
   const skip = useTaskStore((st) => st.skip);
+  const updateTask = useTaskStore((st) => st.updateTask);
   const openEditor = useUiStore((st) => st.openEditor);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
   const status = useTaskStore((st) => st.status);
@@ -79,7 +81,7 @@ function TaskRowInner({
   const [dragging, setDragging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const color = task.project ? projectColor(task.project) : 'var(--ink3)';
+  const color = useProjectColor(task.project);
   const doneSubs = task.subtasks.filter((x) => x.completed).length;
   const planned = task.focusDate === localDateKey(new Date());
   const overdue = isOverdue(task, new Date());
@@ -92,7 +94,7 @@ function TaskRowInner({
       : task.repeatType === 'weekly'
         ? s.repeatWeekly
         : task.repeatType === 'weekly-days'
-          ? s.repeatWeeklyDays
+          ? s.repeatWeekly
           : task.repeatType === 'monthly'
             ? s.repeatMonthly
             : task.repeatType === 'monthly-last'
@@ -389,6 +391,21 @@ function TaskRowInner({
                     onSelect={() => void skip(task.id)}
                   >
                     <RepeatIcon /> {s.skipRepeat}
+                  </DropdownMenu.Item>
+                )}
+                {repeating && !task.completed && !task.archived && (
+                  <DropdownMenu.Item
+                    className={menuStyles.item}
+                    disabled={readOnly}
+                    onSelect={() =>
+                      void updateTask(
+                        task.id,
+                        { repeatPaused: !task.repeatPaused },
+                        task.repeatPaused ? s.resumeRepeat : s.repeatPaused,
+                      )
+                    }
+                  >
+                    <RepeatIcon /> {task.repeatPaused ? s.resumeRepeat : s.pauseRepeat}
                   </DropdownMenu.Item>
                 )}
                 {!task.completed && !task.archived && (

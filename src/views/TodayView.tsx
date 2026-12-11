@@ -14,7 +14,7 @@ import { useUiStore } from '../store/ui';
 import type { Task } from '../domain/types';
 import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
-import { Rail, CompletionRing, ReviewBrief } from '../components/Rail';
+import { Rail, ReviewBrief } from '../components/Rail';
 import { nextDeadlineToday } from '../domain/planning';
 import { CheckIcon, SunIcon } from '../components/icons';
 import styles from './TodayView.module.css';
@@ -50,6 +50,7 @@ export function TodayView() {
   const addExampleTasks = useTaskStore((st) => st.addExampleTasks);
   const setChooseOpen = useUiStore((st) => st.setChooseOpen);
   const setFocusTask = useUiStore((st) => st.setFocusTask);
+  const snooze = useTaskStore((st) => st.snooze);
   const requestCapture = useUiStore((st) => st.requestCapture);
 
   const now = new Date();
@@ -171,38 +172,37 @@ export function TodayView() {
           )}
         </div>
 
-        {planned.length > 0 && (
-          <div className={styles.mBrief}>
-            <CompletionRing
-              done={planned.filter((t) => t.completed).length}
-              total={planned.length}
-              size={54}
-            />
-            <div className={styles.mBriefText}>
-              <b>
-                {s.completed}{' '}
-                {formatTaskCount(language, planned.filter((t) => t.completed).length)} ·{' '}
-                {s.inProgress} {formatTaskCount(language, activePlanned.length)}
-              </b>
-              {nextUp && (
-                <span className={styles.mNext}>
-                  {s.nextUp}
-                  {nextUp.dueLocalTime ? ` ${nextUp.dueLocalTime}` : ''} · {nextUp.name}
-                </span>
-              )}
+        {nextUp && (
+          <section className={styles.nextUp} aria-label={s.nextUp}>
+            <div className={styles.nextUpText}>
+              <span className={styles.nextUpLabel}>
+                {s.nextUp}
+                {' · '}
+                {nextUp.dueLocalDate === todayKey
+                  ? (nextUp.dueLocalTime ?? '')
+                  : `${nextUp.dueLocalDate ? formatShortDate(language, nextUp.dueLocalDate) : ''}${nextUp.dueLocalTime ? ` · ${nextUp.dueLocalTime}` : ''}`}
+              </span>
+              <b>{nextUp.name}</b>
+              {nextUp.project && <span className={styles.nextUpMeta}>{nextUp.project}</span>}
             </div>
-            {nextUp && (
-              <button
-                type="button"
-                className={styles.mFocusBtn}
-                aria-label={`${s.startFocus}: ${nextUp.name}`}
-                disabled={status !== 'ready'}
-                onClick={() => setFocusTask(nextUp.id)}
-              >
-                {s.startFocus}
-              </button>
-            )}
-          </div>
+            <button
+              type="button"
+              className={styles.nextFocusBtn}
+              aria-label={`${s.startFocus}: ${nextUp.name}`}
+              disabled={status !== 'ready'}
+              onClick={() => setFocusTask(nextUp.id)}
+            >
+              {s.startFocus}
+            </button>
+            <button
+              type="button"
+              className={styles.nextPostponeBtn}
+              disabled={status !== 'ready'}
+              onClick={() => void snooze(nextUp.id, 60)}
+            >
+              {s.postpone1h}
+            </button>
+          </section>
         )}
 
         {status === 'loading' && <p className={styles.brief}>{s.loading}</p>}

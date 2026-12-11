@@ -3,6 +3,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
+import { useProjectColorStore } from '../store/project-colors';
+import { nextDeadlineToday } from '../domain/planning';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import {
   ArchiveIcon,
@@ -38,6 +40,9 @@ export function Palette() {
   const planMany = useTaskStore((st) => st.planMany);
   const exportBackup = useTaskStore((st) => st.exportBackup);
   const openSettings = useUiStore((st) => st.openSettings);
+  const setChooseOpen = useUiStore((st) => st.setChooseOpen);
+  const setFocusTask = useUiStore((st) => st.setFocusTask);
+  const projectColors = useProjectColorStore((st) => st.colors);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -77,7 +82,11 @@ export function Palette() {
         icon: (
           <span
             className={styles.ring}
-            style={{ borderColor: t.project ? projectColor(t.project) : 'var(--ink3)' }}
+            style={{
+              borderColor: t.project
+                ? projectColor(t.project, projectColors[t.project])
+                : 'var(--ink3)',
+            }}
           />
         ),
         run: () => {
@@ -94,13 +103,19 @@ export function Palette() {
         label: `${s.openProject}「${p.name}」`,
         hint: formatTaskCount(language, p.activeCount),
         icon: (
-          <span className={styles.dot} style={{ background: projectColor(p.name) }} />
+          <span className={styles.dot} style={{ background: projectColor(p.name, projectColors[p.name]) }} />
         ),
         run: () => {
           close();
           navigate({ kind: 'project', name: p.name });
         },
       }));
+    const todayKey = localDateKey(now);
+    const focusCandidate =
+      nextDeadlineToday(tasks, todayKey, now.getTime()) ??
+      tasks
+        .filter((t) => isActive(t) && t.focusDate === todayKey)
+        .sort((a, b) => a.order - b.order)[0];
     const commands: Item[] = [
       {
         key: 'cmd-new',
@@ -112,6 +127,32 @@ export function Palette() {
           openEditor('new', { focusDate: localDateKey(new Date()), ...(q ? { name: query.trim() } : {}) });
         },
       },
+      {
+        key: 'cmd-choose',
+        group: s.paletteCommands,
+        label: s.chooseTasks,
+        icon: <TargetIcon />,
+        run: () => {
+          close();
+          navigate({ kind: 'today' });
+          setChooseOpen(true);
+        },
+      },
+      ...(focusCandidate
+        ? [
+            {
+              key: 'cmd-focus',
+              group: s.paletteCommands,
+              label: s.startFocus,
+              hint: focusCandidate.name,
+              icon: <TargetIcon />,
+              run: () => {
+                close();
+                setFocusTask(focusCandidate.id);
+              },
+            } satisfies Item,
+          ]
+        : []),
       {
         key: 'cmd-plan',
         group: s.paletteCommands,
@@ -165,9 +206,23 @@ export function Palette() {
           navigate({ kind: 'library' });
         },
       },
-    ].filter((c) => match(c.label) || c.key === 'cmd-new');
+    ].filter((c) => match(c.label) || (c.hint ? match(c.hint) : false) || c.key === 'cmd-new');
     return [...taskItems, ...projectItems, ...commands];
-  }, [query, tasks, s, language, navigate, openEditor, planMany, exportBackup, openSettings, setOpen]);
+  }, [
+    query,
+    tasks,
+    s,
+    language,
+    navigate,
+    openEditor,
+    planMany,
+    exportBackup,
+    openSettings,
+    setOpen,
+    setChooseOpen,
+    setFocusTask,
+    projectColors,
+  ]);
 
   useEffect(() => {
     setIndex(0);

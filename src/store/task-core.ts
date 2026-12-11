@@ -251,7 +251,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
   > = {
     commit: queuedWrite(commitImpl),
 
-    addFromCapture: queuedWrite(async (raw, focusToday, description) => {
+    addFromCapture: queuedWrite(async (raw, focusToday, description, defaultProject) => {
       const now = new Date();
       const parsed = parseQuickAddInput(raw, {
         names: taskInputNames(get().tasks),
@@ -271,7 +271,7 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
         {
           name: parsed.name,
           ...(description ? { description } : {}),
-          project: parsed.project,
+          project: parsed.project || defaultProject || '',
           tags: parsed.tags,
           dueLocalDate: parsed.date || null,
           dueLocalTime: parsed.time || null,

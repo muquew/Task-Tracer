@@ -1,7 +1,7 @@
-import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
+import { formatNumber, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
 import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
-import { nextDeadlineToday, overduePlannedToday, plannedOn } from '../domain/planning';
+import { overduePlannedToday, plannedOn } from '../domain/planning';
 import { useUiStore } from '../store/ui';
 import styles from './Rail.module.css';
 
@@ -146,58 +146,19 @@ export function Rail() {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
-  const snooze = useTaskStore((st) => st.snooze);
-  const setFocusTask = useUiStore((st) => st.setFocusTask);
-  const status = useTaskStore((st) => st.status);
-  const readOnly = status !== 'ready';
   const now = new Date();
   const todayKey = localDateKey(now);
 
   const planned = tasks.filter((t) => !t.archived && t.focusDate === todayKey);
   const doneToday = planned.filter((t) => t.completed).length;
   const activePlanned = planned.filter(isActive);
-  // Decision 2: the rail speaks only about today's desk. Warehouse
-  // deadlines/overdues never surface here.
+  // The rail is brief only: next-up lives in Today's main column,
+  // and overdue desk tasks are already rows there — the brief
+  // carries their count, not a second list.
   const overdue = overduePlannedToday(tasks, todayKey, now.getTime());
-  const next = nextDeadlineToday(tasks, todayKey, now.getTime());
 
   return (
     <aside className={styles.rail} aria-label={s.todayBrief}>
-      <div className={`${styles.block} ${styles.nextBlock}`}>
-        <div className={styles.label}>{s.nextUp}</div>
-        {next ? (
-          <>
-            <div className={styles.nextTime}>
-              {next.dueLocalDate === todayKey
-                ? (next.dueLocalTime ?? '')
-                : `${next.dueLocalDate ? formatShortDate(language, next.dueLocalDate) : ''}${next.dueLocalTime ? ` · ${next.dueLocalTime}` : ''}`}
-            </div>
-            <div className={styles.nextTitle}>{next.name}</div>
-            {next.project && <p className={styles.nextMeta}>{next.project}</p>}
-            <div className={styles.nextActions}>
-              <button
-                type="button"
-                className={styles.focusBtn}
-                disabled={readOnly}
-                onClick={() => setFocusTask(next.id)}
-              >
-                {s.startFocus}
-              </button>
-              <button
-                type="button"
-                className={styles.postponeBtn}
-                disabled={readOnly}
-                onClick={() => void snooze(next.id, 60)}
-              >
-                {s.postpone1h}
-              </button>
-            </div>
-          </>
-        ) : (
-          <p className={styles.quiet}>{s.noNextDueToday}</p>
-        )}
-      </div>
-
       <div className={styles.block}>
         <div className={styles.label}>{s.todayBrief}</div>
         <div className={styles.briefFlex}>
@@ -214,27 +175,6 @@ export function Rail() {
           </div>
         </div>
       </div>
-
-      {overdue.length > 0 && (
-        <div className={styles.block}>
-          <div className={styles.label}>{s.todayOverdueLabel}</div>
-          <div className={styles.attn}>
-            {overdue.slice(0, 4).map((t) => (
-              <div key={t.id}>
-                <div className={styles.attnTitle}>{t.name}</div>
-                <div className={styles.attnSub}>
-                  <span className={styles.over}>
-                    {t.dueLocalDate === todayKey
-                      ? `${s.todayWord} ${t.dueLocalTime ?? ''}`.trim()
-                      : `${t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : ''} ${t.dueLocalTime ?? ''}`.trim()}
-                  </span>
-                  {t.project ? ` · ${t.project}` : ''}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className={styles.block}>
         <ReviewBrief />

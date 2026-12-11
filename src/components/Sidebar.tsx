@@ -3,6 +3,7 @@ import { formatLastBackup, formatNumber, useLanguageStore, useStrings } from '..
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
 import { currentBackupFreshness, isActive, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
+import { useProjectColorStore } from '../store/project-colors';
 import {
   LogoIcon,
   InboxIcon,
@@ -27,6 +28,8 @@ export function Sidebar() {
   const openSettings = useUiStore((st) => st.openSettings);
   const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
   const status = useTaskStore((st) => st.status);
+  const projectColors = useProjectColorStore((st) => st.colors);
+  const projectFilter = useUiStore((st) => st.library.projectFilter);
 
   const todayKey = localDateKey(new Date());
   // Decision 6: the desk shows its count; the warehouse stays quiet
@@ -62,8 +65,8 @@ export function Sidebar() {
         </button>
         <button
           type="button"
-          className={`${styles.navItem} ${route.kind === 'library' ? styles.active : ''}`}
-          aria-current={route.kind === 'library' ? 'page' : undefined}
+          className={`${styles.navItem} ${route.kind === 'library' && projectFilter.kind === 'all' ? styles.active : ''}`}
+          aria-current={route.kind === 'library' && projectFilter.kind === 'all' ? 'page' : undefined}
           onClick={() => navigate({ kind: 'library' })}
         >
           <InboxIcon />
@@ -79,16 +82,24 @@ export function Sidebar() {
               key={p.name}
               type="button"
               className={`${styles.proj} ${
-                route.kind === 'project' && route.name === p.name ? styles.active : ''
+                route.kind === 'library' &&
+                projectFilter.kind === 'project' &&
+                projectFilter.name === p.name
+                  ? styles.active
+                  : ''
               }`}
               aria-current={
-                route.kind === 'project' && route.name === p.name ? 'page' : undefined
+                route.kind === 'library' &&
+                projectFilter.kind === 'project' &&
+                projectFilter.name === p.name
+                  ? 'page'
+                  : undefined
               }
               onClick={() => navigate({ kind: 'project', name: p.name })}
             >
               <span
                 className={styles.dot}
-                style={{ '--c': projectColor(p.name) } as CSSProperties}
+                style={{ '--c': projectColor(p.name, projectColors[p.name]) } as CSSProperties}
               />
               <span className={styles.projName} title={p.name}>
                 {p.name}

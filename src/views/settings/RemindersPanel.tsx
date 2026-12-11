@@ -8,6 +8,10 @@ export function RemindersPanel({ ctx }: { ctx: SettingsState }) {
     s, notificationsEnabled, unavailable, toggleNotifications, reminderSound,
     store, reminderVibration, tasks,
   } = ctx;
+  // One ring switch for sound + vibration (stored as the two
+  // legacy flags; either flag on reads as ring on, toggling sets
+  // both). Quiet by default — both start off.
+  const ring = reminderSound || reminderVibration;
   return (
   <>
     <div className={styles.group}>
@@ -22,24 +26,16 @@ export function RemindersPanel({ ctx }: { ctx: SettingsState }) {
       </div>
       <div className={styles.row}>
         <span>
-          {s.sound}
-          <small>{s.soundHint}</small>
+          {s.ring}
+          <small>{s.ringHint}</small>
         </span>
         <Switch
-          checked={reminderSound}
-          label={s.sound}
-          onChange={(next) => store.getState().setReminderSound(next)}
-        />
-      </div>
-      <div className={styles.row}>
-        <span>
-          {s.vibration}
-          <small>{s.vibrationHint}</small>
-        </span>
-        <Switch
-          checked={reminderVibration}
-          label={s.vibration}
-          onChange={(next) => store.getState().setReminderVibration(next)}
+          checked={ring}
+          label={s.ring}
+          onChange={(next) => {
+            store.getState().setReminderSound(next);
+            store.getState().setReminderVibration(next);
+          }}
         />
       </div>
     </div>
