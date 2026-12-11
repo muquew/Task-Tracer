@@ -850,9 +850,9 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                 <span>{s.diagnosticsVersion}</span>
                 <span className={styles.value}>{diagnostics?.appVersion ?? '—'}</span>
               </div>
-              <div className={styles.row}>
+              <div className={`${styles.row} ${styles.uaRow}`}>
                 <span>{s.diagnosticsBrowser}</span>
-                <span className={`${styles.value} ${styles.truncate}`}>
+                <span className={styles.uaValue} data-testid="diagnostics-user-agent">
                   {diagnostics?.browser.userAgent ?? '—'}
                 </span>
               </div>
