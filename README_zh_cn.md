@@ -24,16 +24,13 @@
 | --- | --- |
 | <img src="docs/assets/editor.webp" alt="任务编辑器"> | <img src="docs/assets/mobile-today.webp" alt="今天视图，移动端" width="240"> |
 
-## 快速开始
+## 使用
 
-打开 [todo.muquew.com](https://todo.muquew.com/)，记录第一条任务：
-`明天 10:00 开会 #工作 /实验室`。可安装为 PWA。
+**[todo.muquew.com](https://todo.muquew.com/)** —— 打开即可用，
+记录 `明天 10:00 开会 #工作 /实验室`，也可以安装为 PWA。
 语法、快捷键与规则在应用内「设置 → 帮助」；数据存在哪里见
 [docs/data-format.md](docs/data-format.md)。
 
-本地运行（Node.js 22+）：
-
-```bash
-git clone https://github.com/muquew/Task-Tracer.git
-cd Task-Tracer && npm ci && npm run dev
-```
+想自己部署？从 [Releases](https://github.com/muquew/Task-Tracer/releases)
+下载便携 zip，或从源码构建——见 [CONTRIBUTING](.github/CONTRIBUTING.md)。
+个人非商业使用，见 [LICENSE](LICENSE)。

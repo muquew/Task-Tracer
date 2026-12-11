@@ -24,16 +24,14 @@
 | --- | --- |
 | <img src="docs/assets/editor.webp" alt="Task editor"> | <img src="docs/assets/mobile-today.webp" alt="Today view on mobile" width="240"> |
 
-## Quick start
+## Use it
 
-Open [todo.muquew.com](https://todo.muquew.com/) and capture your first task:
-`tomorrow 10:00 meeting #work /Lab`. Install it as a PWA if you like.
+**[todo.muquew.com](https://todo.muquew.com/)** — open it, capture
+`tomorrow 10:00 meeting #work /Lab`, install it as a PWA if you like.
 Syntax, shortcuts, and rules live in the app under Settings → Help;
-where your data lives is documented in [docs/data-format.md](docs/data-format.md).
+where your data lives is in [docs/data-format.md](docs/data-format.md).
 
-Run it yourself (Node.js 22+):
-
-```bash
-git clone https://github.com/muquew/Task-Tracer.git
-cd Task-Tracer && npm ci && npm run dev
-```
+Prefer your own copy? Grab the portable zip from
+[Releases](https://github.com/muquew/Task-Tracer/releases), or build from
+source — see [CONTRIBUTING](.github/CONTRIBUTING.md).
+Personal, non-commercial use; see [LICENSE](LICENSE).
