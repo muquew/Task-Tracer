@@ -46,6 +46,10 @@ export function CaptureBar({
   const submitting = useRef(false);
   const [submitBusy, setSubmitBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const valueRef = useRef('');
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
   const handledNonce = useRef(0);
 
   // URL capture / share target prefill.
@@ -156,14 +160,24 @@ export function CaptureBar({
     // first capture is in flight must not create duplicates (the
     // input only clears after the write lands).
     if (!value.trim() || status !== 'ready' || submitting.current) return;
+    const submitted = value;
     submitting.current = true;
     setSubmitBusy(true);
     try {
-      const result = await addFromCapture(value, focusToday, sharedDescription, defaultProject);
+      const result = await addFromCapture(submitted, focusToday, sharedDescription, defaultProject);
       if (result) {
-        setValue('');
-        setShared(null);
-        if (onSubmitted) {
+        // Clear only the submitted text: anything typed while the
+        // write was in flight is the next capture, not this one.
+        const current = valueRef.current;
+        const remainder =
+          current === submitted
+            ? ''
+            : current.startsWith(submitted)
+              ? current.slice(submitted.length)
+              : current;
+        setValue(remainder);
+        if (!remainder) setShared(null);
+        if (onSubmitted && !remainder) {
           onSubmitted();
           return;
         }

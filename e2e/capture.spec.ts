@@ -59,6 +59,30 @@ test.describe('quick capture', () => {
     await expect(taskRow(page, '语法任务E2E')).toContainText('明天 14:00');
   });
 
+  test('mobile + capture destination follows the current route', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoApp(page);
+    // On Today the sheet plans for today.
+    await page.getByRole('button', { name: '快速捕获', exact: true }).last().click();
+    let sheet = page.getByRole('dialog');
+    await expect(sheet.getByPlaceholder('添加任务到今天…')).toBeVisible();
+    await sheet.getByRole('button', { name: '关闭' }).click();
+
+    // On Library the same + waits in the library, off today's desk.
+    await page.getByRole('button', { name: '任务库', exact: true }).click();
+    await page.getByRole('button', { name: '快速捕获', exact: true }).last().click();
+    sheet = page.getByRole('dialog');
+    const input = sheet.getByPlaceholder('添加任务…', { exact: true });
+    await input.fill('库里等待E2E');
+    await expect(sheet.getByText('任务库', { exact: true })).toBeVisible();
+    await input.press('Enter');
+    await expect(sheet).toBeHidden();
+    await expect(taskRow(page, '库里等待E2E')).toBeVisible();
+
+    await page.getByRole('button', { name: '今天', exact: true }).click();
+    await expect(main(page).getByRole('article', { name: '库里等待E2E' })).toHaveCount(0);
+  });
+
   test('plain capture lands in today and survives reload', async ({ page }) => {
     await gotoApp(page);
     await capture(page, '普通任务E2E');

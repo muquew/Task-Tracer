@@ -152,6 +152,9 @@ export function Editor() {
   };
 
   const requestClose = () => {
+    // A save in flight owns the dialog until it lands; closing now
+    // would race its close(true) and could wipe in-flight edits.
+    if (savingRef.current) return;
     if (dirty) setConfirmDiscard(true);
     else close();
   };
@@ -312,11 +315,11 @@ export function Editor() {
             <Dialog.Title asChild>
               <h2>{draft.target === 'new' ? s.newTask : s.editTask}</h2>
             </Dialog.Title>
-            <button type="button" className={sheet.closeBtn} aria-label={s.close} onClick={requestClose}>
+            <button type="button" className={sheet.closeBtn} aria-label={s.close} disabled={saving} onClick={requestClose}>
               <XIcon />
             </button>
           </div>
-          <div className={`${sheet.body} ${styles.editorBody}`}>
+          <div className={`${sheet.body} ${styles.editorBody}`} inert={saving}>
             {!conflict &&
               draft.target !== 'new' &&
               draft.baselineRevision !== null &&
@@ -419,7 +422,7 @@ export function Editor() {
               </>
             )}
           </div>
-          <div className={`${sheet.foot} ${styles.editorFoot}`}>
+          <div className={`${sheet.foot} ${styles.editorFoot}`} inert={saving}>
             {draft.target !== 'new' && task && (
               <div className={styles.dangerZone}>
                 <button
