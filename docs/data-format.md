@@ -8,7 +8,24 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 
 - 数据库 `TaskTrackerDB` v2；打开时只 create-if-missing，不升版本、不迁移。按 origin 隔离，清除站点数据会删除任务、恢复点与偏好。
 - Store：`tasks`（keyPath `id`，`dueDate` 索引）、`config`（keyPath `key`）。
-- `config` 键：`taskRevision`、`recoveryHistory`、`savedViews`、`language`、`notifications_enabled`、`lastBackupAt`、`lastTaskBackup`。主题在 localStorage `theme` 键。
+- `config` 键：`taskRevision`、`recoveryHistory`、`savedViews`、`language`、`notifications_enabled`、`lastBackupAt`、`lastTaskBackup`。
+
+## localStorage 键（设备本地偏好，不进备份）
+
+| 键 | 值 |
+| --- | --- |
+| `theme` | `system`（缺席默认）/ `light` / `dark` / `paper` / `night` / `contrast`；`system` 按系统偏好解析为 light/dark，paper/contrast 属浅色、night 属深色。非法值按 `system` 处理。 |
+| `accent` | `pine`（默认）/ `amber` / `indigo` / `rose` / `slate`；旧值（如 5.x 的 iris/ocean/berry）归一为 `pine`。 |
+| `language` | `zh-CN` / `en`，是 IndexedDB `language` config 的镜像（防重载竞态）；以 config 为准。 |
+| `reminderSound` / `reminderVibration` | 字符串 `'true'`/`'false'`；仅显式 `'true'` 为开，缺席为关。 |
+| `projectColors` | JSON 对象：项目名 → 调色板下标 0–7；缺席项目用哈希色。非法条目丢弃。 |
+| `returnedNote` | JSON `{date, count, seen}`：当日未完成计划回库提示。 |
+| `onboarding-done` | `'1'` 表示首跑引导已看过/跳过。 |
+| `task-tracer-editor-draft` | 编辑器未保存草稿 JSON；保存/放弃后删除。 |
+| `task-tracer-install-prompt` | JSON `{until, kind}`：安装横幅冷却记录。 |
+| `task-tracer-data-ping` | `revision:timestamp`，跨标签页变更通知（BroadcastChannel 的兜底）。 |
+
+清除站点数据会一并删除以上全部键与 IndexedDB；换 origin/端口即新工作区，偏好不迁移。
 
 ## Task 记录
 
@@ -30,9 +47,9 @@ Settings → Data 导出 JSON 信封（`src/data/backup.ts`）：`version`/`sche
 - 当前版本与 5.3.0 可互导；更旧文件经兼容规则仍可导入，裸 `tasks` 数组信封亦可。
 - 导入先预览、零写入，展示数量、来源版本、重复 ID、文件内重名与校验和状态。校验和不通过不直接拒绝，替换模式须显式确认风险。合并时同名任务两者都保留；替换前先下载当前数据快照。预览后 revision 已变化必须重新预览。导入整体可撤销。
 
-## 保存视图（格式 1.1，仅数据兼容）
+## 保存视图（格式 1.0 / 1.1，仅数据兼容，无界面）
 
-保存视图已无界面入口（侧栏、任务库、设置与导入/导出均已移除），但数据字段保留 round-trip 兼容：`savedViews` config 键照常读写（载入、撤销、项目重命名、清除全部数据），旧数据不丢失。独立 JSON 格式（上限 1 MiB、最多 12 个）仍可解析与再导出：信封恰含 `app` / `type` / `version` / `date` / `savedViews` / `checksum`，校验和必须通过（同为 FNV-1a 完整性校验，非真实性保证），每视图恰 7 字段且类型合法，否则整文件拒绝；旧 `viewMode` 值 `timeline` / `stats` 读取时归一化为 `list`。
+保存视图已无界面入口（侧栏、任务库、设置与导入/导出均已移除），但数据字段保留 round-trip 兼容：`savedViews` config 键照常读写（载入、撤销、项目重命名、清除全部数据），旧数据不丢失。独立 JSON 文件格式的代码级解析/序列化保留（无任何用户界面入口，任务备份也不包含它）：上限 1 MiB、最多 12 个，信封恰含 `app` / `type` / `version` / `date` / `savedViews` / `checksum`，校验和必须通过（同为 FNV-1a 完整性校验，非真实性保证），每视图恰 7 字段且类型合法，否则整文件拒绝。`1.0` 的 `projectFilter` 是字符串，`1.1` 是对象（`{kind: 'all'|'unassigned'|'project', name?}`）；解析接受两者并归一为对象形，序列化只写 `1.1`。旧 `viewMode` 值 `timeline` / `stats` 读取时归一化为 `list`。
 
 ## 写入、恢复点与备份新鲜度
 

@@ -55,9 +55,10 @@ The arc of the day, one point at a time.
 
 ## 21:00 · Review
 
-The month at a glance: what landed, what repeats, what moves to tomorrow.
+The calendar marks planned and due days; the review brief shows tomorrow and
+the week's rhythm.
 
-Unfinished plans return to the library overnight. Tomorrow starts clean.
+Unfinished plans return to the library when a new day starts. Tomorrow starts clean.
 
 <br clear="all">
 <br>

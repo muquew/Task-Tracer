@@ -6,8 +6,11 @@
  * text side (float layout gap; hspace is stripped by GitHub) plus a
  * bottom pad for section spacing.
  * Usage: node scripts/frame-screenshots.mjs [--pad] [file.webp ...]
- * Defaults to the README set in docs/assets/. Run once per
- * regeneration; --pad applies padding only (already-framed assets).
+ * Defaults to the README section set in docs/assets/ — hero is
+ * excluded: build-hero.mjs bakes its own frame, and re-framing it
+ * here would double the border. Pass hero.webp explicitly only to
+ * override that. Run once per regeneration; --pad applies padding
+ * only (already-framed assets).
  */
 /* global document, Image -- used inside page.evaluate (browser context) */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const defaults = ['hero', 'palette', 'library', 'focus', 'calendar'].map(
+const defaults = ['palette', 'library', 'focus', 'calendar'].map(
   (n) => join(root, 'docs/assets', `${n}.webp`),
 );
 const padOnly = process.argv.includes('--pad');

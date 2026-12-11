@@ -27,9 +27,14 @@ Chinese text uses the device's system fonts.
 
 ## Tabler Icons
 
-Interface SVG icon definitions in `src/components/icons.tsx` use the Tabler Icons
-outline collection. These interface icons are separate from the original Task Tracer
-brand mark above.
+Only part of the interface icon set in `src/components/icons.tsx` derives from
+the Tabler Icons outline collection: some generic glyphs (inbox, bell, archive,
+trash, pencil, download, info, alert, and similar) are adapted from Tabler
+outline paths. The day-arc family (Today / add-to-today / Focus /
+return-to-library), the logo mark above, and the remaining hand-drawn glyphs in
+the same stroke style are original Task Tracer artwork under
+[LICENSE](../LICENSE), not Tabler. The MIT license below applies to the
+Tabler-derived paths.
 
 - Project: <https://github.com/tabler/tabler-icons>
 - Official SVG sources: <https://github.com/tabler/tabler-icons/tree/main/icons/outline>

@@ -18,16 +18,18 @@ npm run dev
 | `npm run dev` | Vite 开发服务器 |
 | `npm run build` | 类型检查 + Vite 构建 + Service Worker 生成到 `dist/` |
 | `npm run preview` | 本地预览生产构建 |
-| `npm run check` | 类型（src/e2e/scripts）、lint（含 scripts/ 与 type-checked 规则）、单元测试、5.3.0 备份往返证明 |
+| `npm run check` | 类型（src/e2e/scripts）、lint（含 scripts/ 与 type-checked 规则）、单元测试、5.3.0 备份往返证明、脚本探针（`test:scripts`） |
 | `npm run test:coverage` | 单元测试 + 覆盖率门禁（阈值在 vite.config.ts，略低于实测） |
 | `npm run test:e2e` | Playwright 行为套件：Chromium / Firefox / WebKit / mobile |
 | `npm run test:a11y` | axe 无障碍审计，serious/critical 为门禁 |
 | `npm run build:icons` | 由单一 SVG 源生成 favicon 与 PWA 图标 |
 | `npm run build:social` | 生成 GitHub social preview（logo + 名称 + 一句话） |
-| `npm run frame:screenshots` | 给 README 截图烘焙圆角/描边与浮动留白（docs/assets/） |
+| `npm run build:hero` | 生成 README hero（明/暗对角分割）；先 `npm run build` 并起 preview（`npx vite preview --port 4179`），或传 baseUrl |
+| `npm run build:screenshots` | 重新生成 PWA 安装截图 `public/screenshots/`（5 张，中英 + 移动端；`task-list-en.jpg` 同时是 OG/Twitter 图）；先 `npm run build`，脚本自起 preview |
+| `npm run frame:screenshots` | 给 README 截图烘焙圆角/描边与浮动留白（docs/assets/；默认不含 hero，hero 由 `build:hero` 自带画框） |
 | `npm run build:release` | 生产构建 + 便携 ZIP 与 SHA-256 到 `release/` |
 | `npm run version:sync` | 以 `package.json` 为准同步全部版本引用并校验 |
-| `npm run release:prepare -- x.y.z` | 升版、同步版本、生成 changelog 段并跑 `check` |
+| `npm run release:prepare -- x.y.z` | 升版、同步版本、把 changelog 的 Unreleased 段转成该版本段（条目原样保留，上方留新的空 Unreleased）并跑 `check` |
 
 首次跑 E2E 前执行 `npx playwright install chromium firefox webkit`。交付前至少 `npm run check` 与 `npm run build` 全绿；界面变更还要走查中英双语、键盘与窄屏。
 
@@ -39,18 +41,19 @@ npm run dev
 
 - `src/domain/`：纯逻辑（记录/搜索语法、日期、重复、提醒、任务库模型）与共享记录类型 `types.ts`（Task/SavedView 等；data 与 domain 共用同一定义，依赖单向 data → domain，domain 不导入 data）。无 DOM、存储和全局状态；当前时间、已知名称与时区显式传入。新规则放这里并配单元测试。
 - `src/data/`：IndexedDB repository、备份 2.4 编解码、normalize、保存视图。不依赖 React，是数据兼容面。
-- `src/store/`：Zustand 状态与动作编排；只有 `store/tasks.ts` 同时连接 repository 与 UI。不依赖 React、views/components 与 pwa（eslint 分层规则强制，pwa 同理不依赖 views/components 与 data 值导入）。
-- `src/local-storage.ts`：唯一可直接访问 localStorage 的模块（eslint `no-restricted-globals` 强制，测试除外）；主题、偏好、编辑器草稿、跨标签 ping 都走 `readLocal/writeLocal/removeLocal`。
+- `src/store/`：Zustand 状态与动作编排。任务 store 由 `store/tasks.ts` 组装切片：`task-core`（变更）、`task-lifecycle`（载入/偏好/撤销/清理）、`task-transfer`（备份/导入/恢复点/诊断），`task-state`/`task-types` 定形状，`task-session`/`task-io` 管会话与 repository 连接，`selectors` 为纯派生。另有独立小 store：`theme`（主题变体）、`ui`（路由/浮层/帮助锚点）、`toast`、`project-colors`。不依赖 React、views/components 与 pwa（eslint 分层规则强制，pwa 同理不依赖 views/components 与 data 值导入）。
+- `src/shortcuts.ts`：快捷键单一注册表——绑定（App/TaskRow）、帮助表、菜单与 tooltip 提示都读它，改键只改这里；`Mod` 在 Apple 平台显示 ⌘、其余显示 Ctrl。
+- `src/local-storage.ts`：唯一可直接访问 localStorage 的模块（eslint `no-restricted-globals` 强制，测试除外，`public/theme-init.js` 为首帧例外）；主题/accent、偏好、编辑器草稿、跨标签 ping 都走 `readLocal/writeLocal/removeLocal`。键清单见 data-format。
 - `src/views/`、`src/components/`：只读 store 快照并调用动作；不直接访问 IndexedDB，不接收整个应用 state。
 - `src/i18n/ui.ts`：中英字符串单一来源，`en` 以 `zh` 类型为准；组件不写死界面文案，新文案同批补齐 aria、placeholder、toast 与备份文案。
 - `src/styles/tokens.css`：全部设计 token；组件 CSS Modules 只引用 token，不写死颜色。
 - `public/`：manifest、图标、字体、安装截图与 Service Worker 模板。便携 ZIP 只作 GitHub Release asset，绝不提交。
 
-信息架构固定为 Today / Library（项目是库内筛选，无独立项目页）/ 命令面板 / 设置。不要恢复 Projects 总览、独立 Review 或 Timeline。
+信息架构固定为 Today / Library（项目是库内筛选，无独立项目页）/ 命令面板 / 设置（通用 / 提醒 / 数据 / 帮助与关于四页）。不要恢复 Projects 总览、独立 Review、Timeline 或保存视图界面（数据兼容保留，见 data-format）。
 
 PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capture=1` 快捷方式与 share target。`scripts/build-sw.mjs` 把 precache 清单与版本哈希写入 `dist/sw.js`；更新只在用户确认后激活，有未保存草稿时拒绝。提醒引擎在应用运行时调度并以条件写去重；应用完全关闭时不保证投递。自托管使用独立 HTTPS origin，保留 `vercel.json` 安全头；换 origin 或端口即是新工作区。
 
-设计基准：Apple 方向、暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。`docs/assets/` 截图是视觉对照；可见变更后按生产构建、合成数据重新生成受影响截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素；交互元素使用真实按钮/输入框或 Radix primitive，不手写焦点陷阱。
+设计基准：Apple 方向、暖纸底、墨色文字、玻璃材质、细颗粒；accent 五色（pine/amber/indigo/rose/slate，明暗双 scheme，旧值归一为 pine），主题 system/light/dark 加 paper（暖纸）/night（夜蓝）/contrast（高对比）变体，对比度由 `tokens.test` 钉住。图标为 day-arc 家族（Today/加入今日/Focus/回库四态）加同风格通用图标，带微动画并尊重 reduced-motion。截图是视觉对照；可见变更后按生产构建、合成数据重新生成受影响的全部表面：`docs/assets/`（hero 走 `build:hero`，其余走 `frame:screenshots`）、`public/screenshots/` 安装截图（`build:screenshots`，含 OG 图 `task-list-en.jpg`），logo/名称/tagline 变更时再跑 `build:social` 并在仓库 Settings 上传 social preview。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素；交互元素使用真实按钮/输入框或 Radix primitive，不手写焦点陷阱。
 
 Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run build:icons`，同步 `src/components/icons.tsx` 的 `LogoIcon`，生成文件与 SVG 一并提交。Social preview 只含 logo、名称与一句话，由 `npm run build:social` 生成，不随图标脚本覆盖。
 
@@ -59,14 +62,14 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 - 单元测试覆盖 domain 与 data：编解码往返、normalize、repository 事务/revision/恢复点。
 - E2E 使用生产构建与语义定位器，固定 zh-CN / Asia/Tokyo，每例新上下文。
 - a11y 双门禁：`eslint-plugin-jsx-a11y` recommended 静态检查随 lint 跑（覆盖 axe 看不到的未渲染分支；combobox activedescendant、roving tabindex、用户触发对话框的 autoFocus 等既定模式逐行 disable 并注明理由）；axe 套件拦截 serious/critical 实测问题，覆盖主要界面、中英、明暗与移动端。
-- 覆盖率门禁：`npm run test:coverage`，阈值（lines/statements 80、branches 85、functions 84）设在 vite.config.ts，略低于 2026-12-11 实测（80.68/85.96/84.64），只升不降。
-- CI 在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；Dependabot 每周提 npm 与 GitHub Actions 更新 PR（不自动合并）。
+- 覆盖率门禁：`npm run test:coverage`；阈值与实测基线只记在 `vite.config.ts` 的 coverage 配置注释里（本文不复述数字，避免漂移），只升不降。
+- CI（`checks.yml`）在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；`release.yml` 以 `workflow_call` 复用同一套 checks 作为发版门禁（外加标签/版本/main 祖先校验）。Dependabot 每周提 npm 与 GitHub Actions 更新 PR（不自动合并）。
 - `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不得改夹具来迁就失败。只用一次性 profile 与合成数据，真实个人备份不得进仓库。
 
 ## 工作方式
 
 - 本地按完成的能力块提交（Conventional Commits），批量推送；未经维护者批准，绝不推送或合并 `main`。Vercel 自动部署 `main` 到 https://todo.muquew.com/，推 main 即网站更新。
-- 正式发版先运行 `npm run release:prepare -- x.y.z`，补完 `docs/changelog.md` 该版本说明并提交；维护者批准推送后打 `v<x.y.z>` 标签。推标签即发版：release workflow 校验标签与 `package.json` 一致、跑检查、构建便携 ZIP 与 SHA-256，并以 changelog 对应段创建 GitHub Release。ZIP 只作 Release asset，不提交、不覆盖已发布附件。
+- 正式发版先运行 `npm run release:prepare -- x.y.z`，补完 `docs/changelog.md` 该版本说明并提交；维护者批准推送后打 `v<x.y.z>` 标签。推标签即发版：release workflow 校验标签与 `package.json` 一致且在 main 上、复用 checks.yml 全套门禁（含覆盖率/E2E/a11y）、构建便携 ZIP 与 SHA-256，以 changelog 对应段为 notes，先以 draft 换好 notes 与附件再发布 GitHub Release。ZIP 只作 Release asset，不提交、不覆盖已发布附件。
 - 版本以 `package.json` 为唯一来源。`npm run version:sync` 同步 `package-lock.json`、诊断常量与本文版本头，并要求 changelog 已有当前版本段；CI 以 `--check` 拦截漂移。
 - 发布后确认 Vercel 部署成功，在线验证新版本、既有本地数据、快速记录与备份导出。
 - 设计决策先出候选再定案：重要或难逆转的界面、品牌与方案选择，至少给出三个真正不同的候选，写明可核查的验收标准，挑刺迭代后再应用；主观门面（LOGO、README、social preview）须经维护者选定。琐碎可逆改动直接做。
@@ -100,7 +103,7 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 
 数据边界见 [docs/data-format.md](../docs/data-format.md)。
 
-关注范围：任务文本、导入备份、`?add=` 与 share target 带来的 XSS/HTML 注入；伪造备份或保存视图在导入时破坏既有数据；Service Worker/缓存投毒；点击劫持；随包依赖漏洞；任何本地数据外泄。现有防线包括严格 CSP 与安全头、导入前预览与校验和、事务写入与乐观并发、破坏性操作前恢复点、导入/恢复/删除可撤销。
+关注范围：任务文本、导入备份、`?add=` 与 share target 带来的 XSS/HTML 注入；伪造备份在导入时破坏既有数据；保存视图虽已无界面入口，其存量数据与 1.0/1.1 文件解析代码仍在，伪造的保存视图数据/文件不得破坏既有数据或绕过校验；Service Worker/缓存投毒；点击劫持；随包依赖漏洞；任何本地数据外泄。现有防线包括严格 CSP 与安全头、导入前预览与校验和、事务写入与乐观并发、破坏性操作前恢复点、导入/恢复/删除可撤销。
 
 不在范围：已解锁设备或浏览器 profile 的攻击者、浏览器/操作系统漏洞、清除站点数据导致的数据丢失。备份校验和只是完整性检查，不是签名；备份是明文 JSON，持有文件即可读取。
 

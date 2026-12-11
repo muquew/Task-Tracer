@@ -11,6 +11,10 @@
  * integrity.json with per-file SHA-256 — mirroring the v5.3.0 story.
  * The ZIP is a GitHub Release asset only; it is never committed.
  *
+ * The ZIP README copies also gain a serve-over-HTTP banner at the top
+ * (injected here, not in the repo README facade): opening index.html
+ * via file:// breaks the service worker, manifest and module loading.
+ *
  * ZIP copies are made self-contained: README image/link targets that
  * point into the repo (docs/, public/) are rewritten to absolute
  * raw.githubusercontent.com URLs, third-party-notices links are
@@ -103,8 +107,24 @@ const RAW_BASE = 'https://raw.githubusercontent.com/muquew/Task-Tracer/main/';
  * that ship in the ZIP (LICENSE, the other README) stay relative.
  * A referenced repo file that does not exist is a build error.
  */
+const ZIP_README_BANNER = {
+  'README.md':
+    '> **Portable ZIP:** extract, then serve this folder over HTTP — ' +
+    'for example `python3 -m http.server 8000`, then open ' +
+    '`http://localhost:8000/`. Do not open `index.html` via `file://`: ' +
+    'the service worker, install manifest and module scripts need an ' +
+    'HTTP(S) origin, and each origin is its own workspace (data does ' +
+    'not carry over from todo.muquew.com).\n\n',
+  'README_zh_cn.md':
+    '> **便携 ZIP：** 解压后用 HTTP 方式打开本文件夹——例如运行 ' +
+    '`python3 -m http.server 8000`，再访问 `http://localhost:8000/`。' +
+    '不要用 `file://` 直接打开 `index.html`：Service Worker、安装清单与' +
+    '模块脚本都需要 HTTP(S) origin，且每个 origin 是独立工作区' +
+    '（数据不会从 todo.muquew.com 自动带过来）。\n\n',
+};
+
 function zipReadme(rel) {
-  return required(rel).replace(
+  return (ZIP_README_BANNER[rel] ?? '') + required(rel).replace(
     /((?:src|href)="|\]\()((?:docs|public)\/[^")\s]+)/g,
     (match, prefix, target) => {
       if (!existsSync(join(root, target))) {
