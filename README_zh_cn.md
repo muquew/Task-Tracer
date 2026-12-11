@@ -11,8 +11,6 @@
 
 <p align="center"><sub><a href="README.md">English</a></sub></p>
 
-<p align="center"><sub>便携 ZIP：解压后须通过 HTTP 服务打开——直接以文件方式打开 <code>index.html</code> 无法运行。</sub></p>
-
 <img src="docs/assets/hero.webp" alt="Task Tracer 今日视图，明暗双版" width="100%">
 
 <img align="left" src="docs/assets/palette.webp" alt="快速记录与命令面板" width="56%">
@@ -47,7 +45,6 @@
 <h3>21:00 · 回顾</h3>
 
 一个月一眼看清：什么落地了，什么在重复，什么挪到明天。
-语法与规则在应用内「设置 → 帮助」。
 
 <br clear="all">
 

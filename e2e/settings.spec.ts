@@ -48,7 +48,7 @@ test.describe('settings', () => {
     const vibration = page.getByRole('switch', { name: '提醒振动（所有任务）' });
     await expect(sound).toHaveAttribute('aria-checked', 'false');
     await expect(vibration).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText(/默认关闭/).first()).toBeVisible();
+    await expect(page.getByText(/也可以只为单个任务开启/).first()).toBeVisible();
 
     await sound.click();
     await expect(sound).toHaveAttribute('aria-checked', 'true');
@@ -71,7 +71,7 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: '帮助' }).click();
     await expect(page.getByText(/提前 15 分钟提醒/)).toBeVisible();
-    await expect(page.getByText(/推迟提醒也会把计划推迟/)).toBeVisible();
+    await expect(page.getByText(/推迟提醒同时推迟计划/)).toBeVisible();
     await expect(page.getByText(/回顾简报/)).toBeVisible();
   });
 

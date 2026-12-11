@@ -4,15 +4,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please use synthetic tasks and redact screenshots, console messages and diagnostic files before posting. Do not attach personal task exports or backups. For a suspected security vulnerability, follow [the security policy](https://github.com/muquew/Task-Tracer/blob/main/.github/CONTRIBUTING.md#security) instead of posting details here.
+        Use synthetic tasks; keep personal exports and backups out of issues. Security vulnerabilities go through [private reporting](https://github.com/muquew/Task-Tracer/blob/main/.github/CONTRIBUTING.md#security).
 
-        请使用示例任务，并在发布前检查截图、控制台信息和诊断文件；不要上传个人任务导出或备份。疑似安全漏洞请先阅读上述安全报告说明，勿公开漏洞详情。
+        请使用示例任务；个人导出与备份不要发到 issue。安全漏洞走[私密报告](https://github.com/muquew/Task-Tracer/blob/main/.github/CONTRIBUTING.md#security)。
   - type: input
     id: app_version
     attributes:
       label: App version / 应用版本
-      description: "Settings → Help → Diagnostics shows the app version; or give the source commit. Write unknown if unavailable."
-      placeholder: "Example: 6.1.0, commit abc1234, or unknown"
+      description: "Settings → Help → Diagnostics, or the source commit."
+      placeholder: "Example: 6.2.0"
     validations:
       required: true
   - type: input
@@ -44,4 +44,4 @@ body:
     id: evidence
     attributes:
       label: Optional evidence / 补充信息
-      description: Add redacted screenshots, error messages or a minimal synthetic example. Do not upload your real task backup. If storage is failing, preserve an export before trying resets or clearing site data.
+      description: Screenshots, error messages, or a minimal synthetic example.

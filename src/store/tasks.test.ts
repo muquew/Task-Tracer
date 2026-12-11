@@ -278,7 +278,7 @@ describe('recurrence chain repair (blocker 4)', () => {
     expect(tasks.find((t) => t.id === 1)?.dueLocalDate).toBe('2026-12-11');
     expect(useTaskStore.getState().revision).toBe(revisionBefore);
     const { useToastStore } = await import('./toast');
-    expect(useToastStore.getState().toast?.message).toMatch(/already has a later|已有后续/);
+    expect(useToastStore.getState().toast?.message).toMatch(/later task already exists|已有后续/);
   });
 });
 
@@ -407,7 +407,7 @@ describe('example tasks (decision 7)', () => {
     expect(tasks[2]?.focusDate).toBeNull();
     // Copy teaches the pick flow in whichever language seeded them.
     expect(tasks[1]?.name).toMatch(/任务库|library/);
-    expect(tasks[2]?.name).toMatch(/挑选|picked/);
+    expect(tasks[2]?.name).toMatch(/挑选|[Pp]icked/);
     // Second call is a no-op (non-empty store).
     expect(await useTaskStore.getState().addExampleTasks()).toBe(false);
     expect(useTaskStore.getState().tasks).toHaveLength(3);

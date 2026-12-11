@@ -11,8 +11,6 @@
 
 <p align="center"><sub><a href="README_zh_cn.md">简体中文</a></sub></p>
 
-<p align="center"><sub>Portable ZIP: extract and serve over HTTP — opening <code>index.html</code> as a file does not work.</sub></p>
-
 <img src="docs/assets/hero.webp" alt="Task Tracer — today view, light and dark" width="100%">
 
 <img align="left" src="docs/assets/palette.webp" alt="Quick capture and command palette" width="56%">
@@ -47,7 +45,6 @@ The arc of the day, one point at a time.
 <h3>21:00 · Review</h3>
 
 The month at a glance: what landed, what repeats, what moves to tomorrow.
-Syntax and rules live in the app under Settings → Help.
 
 <br clear="all">
 

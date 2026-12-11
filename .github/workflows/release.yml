@@ -97,7 +97,7 @@ jobs:
             echo ""
             echo "---"
             echo ""
-            echo "Extract the ZIP and serve it over HTTP; opening \`index.html\` as a file does not work. Live app: https://todo.muquew.com/"
+            echo "Extract the ZIP and serve it over HTTP. Live app: https://todo.muquew.com/"
           } >> release-notes.md
       # Idempotent: re-running the workflow for the same tag updates
       # the existing release (notes/title) and replaces the assets

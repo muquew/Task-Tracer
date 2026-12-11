@@ -4,12 +4,12 @@ Describe the user-visible problem and the resulting behavior. Link the relevant 
 
 ## Validation
 
-List the checks actually run and their results; explain checks not run. Use synthetic task data — do not attach personal exports or browser profiles.
+List the checks run and their results. Synthetic task data only.
 
 - `npm run check` — typecheck + lint + unit tests + 5.3.0 round-trip proof
 - `npm run build` — production build
 - `npm run test:e2e` / `npm run test:a11y` — behavior suite (Chromium/Firefox/WebKit/mobile) / axe audit (Today/Library/Settings/Editor/Palette, zh+en, light+dark, mobile; serious/critical gate), when UI behavior changes
-- Manual walkthrough in zh + en, keyboard, and a narrow viewport, when the UI changes (a green test run does not replace looking at the UI)
+- Manual walkthrough in zh + en, keyboard, and a narrow viewport, when the UI changes
 
 ## Compatibility and remaining risks
 

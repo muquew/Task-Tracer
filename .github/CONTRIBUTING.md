@@ -29,7 +29,7 @@ npm run dev
 | `npm run version:sync` | 以 `package.json` 为准同步全部版本引用并校验 |
 | `npm run release:prepare -- x.y.z` | 升版、同步版本、生成 changelog 段并跑 `check` |
 
-首次跑 E2E 前执行 `npx playwright install chromium firefox webkit`。交付前至少 `npm run check` 与 `npm run build` 全绿；界面变更还要走查中英双语、键盘与窄屏，自动化通过不能代替实际查看。
+首次跑 E2E 前执行 `npx playwright install chromium firefox webkit`。交付前至少 `npm run check` 与 `npm run build` 全绿；界面变更还要走查中英双语、键盘与窄屏。
 
 ## 架构与分层
 
@@ -48,7 +48,7 @@ npm run dev
 
 信息架构固定为 Today / Library / 项目页 / 命令面板 / 设置。不要恢复 Projects 总览、独立 Review 或 Timeline。
 
-PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capture=1` 快捷方式与 share target。`scripts/build-sw.mjs` 把 precache 清单与版本哈希写入 `dist/sw.js`；更新只在用户确认后激活，有未保存草稿时拒绝。提醒引擎在应用运行时调度并以条件写去重；应用完全关闭时不保证投递。自托管须使用独立 HTTPS origin 并保留 `vercel.json` 安全头；换 origin 或端口即是新工作区。
+PWA：`public/manifest.json` 提供 standalone 安装、图标、截图、`?capture=1` 快捷方式与 share target。`scripts/build-sw.mjs` 把 precache 清单与版本哈希写入 `dist/sw.js`；更新只在用户确认后激活，有未保存草稿时拒绝。提醒引擎在应用运行时调度并以条件写去重；应用完全关闭时不保证投递。自托管使用独立 HTTPS origin，保留 `vercel.json` 安全头；换 origin 或端口即是新工作区。
 
 设计基准：Apple 方向、暖纸底、墨色文字、单一松绿 accent、玻璃材质、细颗粒。`docs/assets/` 截图是视觉对照；可见变更后按生产构建、合成数据重新生成受影响截图。尊重 `prefers-reduced-motion` 与 forced-colors；焦点必须可见，弹窗关闭后焦点回触发元素；交互元素使用真实按钮/输入框或 Radix primitive，不手写焦点陷阱。
 

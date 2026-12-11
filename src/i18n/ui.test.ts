@@ -116,10 +116,10 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
     const en = stringsFor('en');
     expect(zh.exampleTask1).toContain('今天');
     expect(zh.exampleTask2).toContain('任务库');
-    expect(zh.exampleTask2).toContain('挑选');
+    expect(zh.exampleTask3).toContain('挑选');
     expect(en.exampleTask1.toLowerCase()).toContain('today');
     expect(en.exampleTask2.toLowerCase()).toContain('library');
-    expect(en.exampleTask2.toLowerCase()).toContain('pick');
+    expect(en.exampleTask3.toLowerCase()).toContain('pick');
   });
 });
 
@@ -140,22 +140,22 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     const en = stringsFor('en');
     expect(zh.sound).toContain('所有任务');
     expect(zh.taskSound).toContain('此任务');
-    expect(zh.soundHint).toContain('默认关闭');
+    expect(zh.soundHint).toContain('单个任务');
     expect(en.sound.toLowerCase()).toContain('all tasks');
     expect(en.taskSound.toLowerCase()).toContain('this task');
-    expect(en.soundHint.toLowerCase()).toContain('off by default');
+    expect(en.soundHint.toLowerCase()).toContain('single task');
   });
 
   it('help covers the quiet-desk decisions in both languages', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
     expect(zh.helpReminderDefault).toContain('15 分钟');
-    expect(zh.helpReminderDefault).toContain('默认关闭');
+    expect(zh.helpReminderDefault).toContain('声音与振动');
     expect(zh.helpReminderClick).toContain('专注');
     expect(zh.helpModelDeskOnly).toContain('回顾简报');
     expect(zh.helpModelCalendar).toContain('计划日');
     expect(en.helpReminderDefault).toContain('15 minutes');
-    expect(en.helpReminderDefault.toLowerCase()).toContain('off by default');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('sound and vibration');
     expect(en.helpReminderClick).toContain('Focus');
     expect(en.helpModelDeskOnly.toLowerCase()).toContain('review brief');
     expect(en.helpModelCalendar.toLowerCase()).toContain('planned day');

@@ -4,9 +4,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Describe your workflow with synthetic examples; do not include personal task data. A suggestion does not imply an implementation date.
+        Describe your workflow with synthetic examples.
 
-        请用示例说明实际需求，勿包含个人任务数据。功能建议不代表已确定开发时间。
+        请用示例说明实际需求。
   - type: textarea
     id: problem
     attributes:

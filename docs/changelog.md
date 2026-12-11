@@ -4,21 +4,18 @@ All notable changes to Task Tracer are documented here. The format follows [Keep
 
 ## Unreleased
 
-Today is the desk, the library is the warehouse — and the warehouse does not disturb you. Eleven planning-semantics decisions, no version bump yet:
+Today is the desk, the library is the warehouse.
 
-- Future-dated capture on Today (including `?add=` / share) is planned for that date in the library with an undo toast, instead of landing on today's desk; no-date, today and past-dated captures stay on the desk.
-- The rail's next deadline and overdue list cover only today-planned tasks, with honest labels and a quiet empty state; warehouse deadlines stay in the library.
-- Tomorrow preview and week stats moved out of Today's main flow into a review brief that is collapsed by default.
-- Unfinished tasks from an earlier plan return to the library on a new day (one-time note; due dates and history kept).
-- Deadline reminders still default to 15 minutes before due, but sound and vibration are now off by default — an explicitly stored on-setting is respected, and each task can opt in individually in its editor.
-- The sidebar keeps only the today count; other counts no longer nag from the chrome.
-- Example tasks seed one on today's desk and the rest in the library, teaching the pick flow.
-- Clicking a reminder notification opens Focus for that task (Today when several notifications are pending), and snoozing postpones the plan too — `focusDate` moves to the snoozed day, and every snooze label says “Snooze reminder & plan”.
-- A recurring task's next occurrence (including skips) is auto-planned on its due date.
-- Batch-adding to today beyond 8 planned tasks adds a gentle “today is getting full” hint; it never blocks.
-- The library calendar shows planned days with a hollow-ring marker distinct from the due dot, with a bilingual legend; the day filter matches due-or-planned.
-
-Same database and backup format; the per-task sound/vibration opt-ins are optional fields, absent when off, ignored by older builds.
+- Future-dated capture on Today goes to the library, planned for that date.
+- The rail speaks only about today; tomorrow and this week live in the review brief.
+- Unfinished planned tasks return to the library on a new day.
+- Reminder sound and vibration are off until you turn them on, globally or per task.
+- The sidebar keeps only the today count.
+- Example tasks seed one on the desk, the rest in the library.
+- Tapping a reminder opens Focus; snoozing postpones the plan too.
+- A recurring task's next occurrence is planned for its date.
+- Adding more than 8 tasks to today earns a "today is getting full" hint.
+- The library calendar marks planned days alongside due days.
 
 ## 6.2.0 — 2026-12-11
 
