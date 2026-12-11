@@ -185,6 +185,16 @@ describe('prepareImport analysis', () => {
     expect(preview.reviewedRevision).toBe(store.getState().revision);
   });
 
+  it('caps the duplicate-name display list', async () => {
+    const store = await freshStore();
+    const incoming = Array.from({ length: 60 }, (_, i) =>
+      makeTask(1000 + i, { name: `dup-${Math.floor(i / 2)}-${'x'.repeat(120)}` }),
+    );
+    const preview = store.getState().prepareImport('b.json', backupText(incoming));
+    expect(preview.duplicateNames).toHaveLength(20);
+    expect(preview.duplicateNames.every((name) => name.length <= 81)).toBe(true);
+  });
+
   it('refuses an oversized import file', async () => {
     const store = await freshStore();
     const huge = `{"tasks":[],"pad":"${'x'.repeat(33 * 1024 * 1024)}"}`;

@@ -114,7 +114,12 @@ export function createTransferActions({ get, set }: TransferHost) {
         currentCount: get().tasks.length,
         conflictIndexes,
         duplicateIds: [...idCounts].filter(([, n]) => n > 1).map(([id]) => id),
-        duplicateNames: [...nameCounts].filter(([, n]) => n > 1).map(([name]) => name),
+        // Display cap: the dialog joins these names; an uncapped list
+        // of long duplicate names would blow up the preview layout.
+        duplicateNames: [...nameCounts]
+          .filter(([, n]) => n > 1)
+          .slice(0, 20)
+          .map(([name]) => (name.length > 80 ? `${name.slice(0, 80)}…` : name)),
       };
     },
 

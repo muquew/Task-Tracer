@@ -310,3 +310,56 @@ describe('import size cap', () => {
     expect(parsed.checksumStatus).toBe('valid');
   });
 });
+
+describe('import structural caps', () => {
+  it('rejects too many tasks with a clear error', () => {
+    const raw = Array.from({ length: 30_001 }, (_, i) => ({ id: i + 1, name: `T${i}` }));
+    expect(() => parseTaskBackup(raw, opts)).toThrowError(BackupFormatError);
+    expect(() => parseTaskBackup(raw, opts)).toThrowError(/import limit for tasks \(max 30000\)/);
+  });
+
+  it('rejects subtask floods and overlong fields', () => {
+    const manySubtasks = [{
+      id: 1, name: 'x',
+      subtasks: Array.from({ length: 1001 }, (_, i) => ({ id: i + 2, text: 's' })),
+    }];
+    expect(() => parseTaskBackup(manySubtasks, opts)).toThrowError(/subtasks per task/);
+    expect(() => parseTaskBackup([{ id: 1, name: 'x'.repeat(5001) }], opts))
+      .toThrowError(/task name length/);
+    expect(() => parseTaskBackup([{ id: 1, name: 'x', description: 'y'.repeat(50_001) }], opts))
+      .toThrowError(/description length/);
+    expect(() => parseTaskBackup([{ id: 1, name: 'x', tags: Array.from({ length: 201 }, () => 't') }], opts))
+      .toThrowError(/tags per task/);
+    expect(() => parseTaskBackup(
+      [{ id: 1, name: 'x', subtasks: [{ id: 2, text: 'z'.repeat(5001) }] }],
+      opts,
+    )).toThrowError(/subtask text length/);
+  });
+
+  it('accepts data at the caps', () => {
+    const parsed = parseTaskBackup(
+      [{ id: 1, name: 'x'.repeat(5000), subtasks: [{ id: 2, text: 's' }] }],
+      opts,
+    );
+    expect(parsed.tasks).toHaveLength(1);
+  });
+});
+
+describe('merge order robustness', () => {
+  it('handles a huge existing set without spread overflow and clamps orders', () => {
+    const base = normalizeImportedTasks([{ id: 1, name: 'base', order: 1e308 }], opts)[0] as Task;
+    const existing: Task[] = Array.from({ length: 150_000 }, (_, i) => ({
+      ...base, id: i + 1, name: `E${i}`, order: i === 0 ? 1e308 : i * 10000,
+    }));
+    const imported = normalizeImportedTasks(
+      [{ id: 900_001, name: 'new-a' }, { id: 900_002, name: 'new-b' }],
+      opts,
+    );
+    const prepared = prepareImportedTasksForMerge(existing, imported, opts);
+    expect(prepared.tasks).toHaveLength(2);
+    const orders = prepared.tasks.map((task) => task.order);
+    expect(orders.every((order) => Number.isFinite(order))).toBe(true);
+    expect(orders[1] as number).toBeGreaterThan(orders[0] as number);
+    expect(orders[1] as number).toBeLessThanOrEqual(4_000_000_000_000_000);
+  });
+});
