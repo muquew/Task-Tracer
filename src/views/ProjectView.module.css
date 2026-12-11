@@ -157,3 +157,9 @@
 .empty span {
   color: var(--ink2);
 }
+
+@media (pointer: coarse) {
+  .dialogInput {
+    font-size: 16px;
+  }
+}

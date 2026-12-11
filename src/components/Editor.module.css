@@ -348,3 +348,13 @@
   margin-top: 10px;
   flex-wrap: wrap;
 }
+
+@media (pointer: coarse) {
+  .descInput,
+  .field input,
+  .field select,
+  .subItem input,
+  .subAdd input {
+    font-size: 16px;
+  }
+}

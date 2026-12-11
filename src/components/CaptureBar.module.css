@@ -117,3 +117,9 @@
 .detailsBtn:hover {
   background: var(--accent-soft);
 }
+
+@media (pointer: coarse) {
+  .capture input {
+    font-size: 16px;
+  }
+}

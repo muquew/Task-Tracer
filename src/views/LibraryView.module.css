@@ -379,3 +379,11 @@
   width: 27px;
   height: 27px;
 }
+
+@media (pointer: coarse) {
+  .search input,
+  .sortWrap select,
+  .dialogInput {
+    font-size: 16px;
+  }
+}

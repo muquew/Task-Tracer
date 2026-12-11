@@ -94,3 +94,15 @@ kbd {
     appearance: auto;
   }
 }
+
+/* iOS Safari zooms the page when a focused input's font-size is < 16px.
+   On coarse pointers every text-entry control gets at least 16px;
+   component modules re-assert their own selectors (higher specificity)
+   and keep larger sizes (editor title, palette) untouched. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

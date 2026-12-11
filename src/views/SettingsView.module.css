@@ -455,3 +455,12 @@ kbd {
     max-width: 46%;
   }
 }
+
+@media (pointer: coarse) {
+  .row select,
+  .selectRow select,
+  .renameForm input,
+  .clearField input {
+    font-size: 16px;
+  }
+}

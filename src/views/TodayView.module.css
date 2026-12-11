@@ -248,3 +248,9 @@ h1.title {
   height: 13px;
   stroke-width: 3;
 }
+
+@media (pointer: coarse) {
+  .capture input {
+    font-size: 16px;
+  }
+}
