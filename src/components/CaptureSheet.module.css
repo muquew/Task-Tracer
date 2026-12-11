@@ -1,0 +1,5 @@
+/* Room for the live destination/tag preview under the bar. */
+.body {
+  padding-bottom: 72px;
+  overflow: visible;
+}

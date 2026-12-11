@@ -148,3 +148,13 @@
 .captureDisabled button {
   cursor: not-allowed;
 }
+
+@media (max-width: 760px) {
+  .previewAbove {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+}
+.destination {
+  font-weight: 640;
+}

@@ -267,19 +267,6 @@
 .captureWrap {
   margin-top: 40px;
 }
-.newBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 18px;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 14.5px;
-}
-.newBtn svg {
-  width: 15px;
-  height: 15px;
-}
 .dragWrap {
   display: flex;
   align-items: flex-start;
@@ -392,8 +379,7 @@
   width: 15px;
   height: 15px;
 }
-.clearBtn:disabled,
-.newBtn:disabled {
+.clearBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -511,4 +497,21 @@
   font-size: 13px;
   font-weight: 540;
   margin-top: 10px;
+}
+
+/* Mobile: capture docks above the bottom bar, always reachable
+   without scrolling to the end of the list. The scroll padding
+   keeps the last rows clear of it. */
+@media (max-width: 760px) {
+  .scroll {
+    padding-bottom: 178px;
+  }
+  .captureWrap {
+    position: fixed;
+    left: 18px;
+    right: 18px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    margin-top: 0;
+  }
 }

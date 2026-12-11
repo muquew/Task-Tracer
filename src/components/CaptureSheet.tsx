@@ -1,0 +1,46 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import { useStrings } from '../i18n/ui';
+import { useUiStore } from '../store/ui';
+import { CaptureBar } from './CaptureBar';
+import { XIcon } from './icons';
+import sheet from './Sheet.module.css';
+import styles from './CaptureSheet.module.css';
+
+/**
+ * Mobile "+" capture: the same grammar bar as Today (dates, #tags,
+ * /projects parse live and route the task), in a sheet — not the
+ * full editor. Detailed fill is one tap from the bar and opens the
+ * editor above this sheet; cancelling returns here with the raw
+ * text intact, saving clears and closes it.
+ */
+export function CaptureSheet() {
+  const s = useStrings();
+  const open = useUiStore((st) => st.captureSheetOpen);
+  const setOpen = useUiStore((st) => st.setCaptureSheetOpen);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={sheet.overlay} />
+        <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+          <div className={sheet.grabber} aria-hidden />
+          <div className={sheet.head}>
+            <Dialog.Title asChild>
+              <h2>{s.quickCapture}</h2>
+            </Dialog.Title>
+            <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
+              <XIcon />
+            </Dialog.Close>
+          </div>
+          <div className={`${sheet.body} ${styles.body}`}>
+            <CaptureBar
+              focusToday
+              autoFocus
+              onSubmitted={() => setOpen(false)}
+              onCleared={() => setOpen(false)}
+            />
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

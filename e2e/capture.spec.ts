@@ -30,7 +30,7 @@ test.describe('quick capture', () => {
     await input.fill('明天 14:00 语法任务E2E #e2e标签 /E2E项目');
 
     // Parse preview chips appear before submitting.
-    await expect(page.getByText('明天 14:00', { exact: true })).toBeVisible();
+    await expect(page.getByText('明天 14:00 · 任务库', { exact: true })).toBeVisible();
     await expect(page.getByText('#e2e标签', { exact: true })).toBeVisible();
     await expect(page.getByText('E2E项目', { exact: true })).toBeVisible();
 

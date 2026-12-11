@@ -301,21 +301,22 @@
   height: 17px;
 }
 @media (hover: none) {
-  /* Touch: … only, plus ◎ when already planned (audit P1-12). */
+  /* Touch has no hover to reveal with: add-to-today is always
+     visible (planned or not), with its own reserved slot so it
+     never overlays the title or the time. */
+  .actions {
+    width: 64px;
+  }
   .actions .actBtn {
     opacity: 0.55;
   }
   .actions .planBtn {
-    opacity: 0;
-    pointer-events: none;
+    opacity: 1;
+    pointer-events: auto;
+    right: 34px;
   }
   .actions .planBtn.actOn {
     opacity: 1;
-    pointer-events: auto;
-  }
-  .actionsVisible .planBtn {
-    opacity: 1;
-    pointer-events: auto;
   }
 }
 .swipeWrap {

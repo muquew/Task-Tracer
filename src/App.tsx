@@ -65,6 +65,7 @@ function prefetchLazyChunks(): void {
   schedule(next);
 }
 import { NotificationStack } from './components/NotificationStack';
+import { CaptureSheet } from './components/CaptureSheet';
 import { formatLastBackup, formatTaskCount, stringsFor, useLanguageStore, useStrings } from './i18n/ui';
 import { readLocal, writeLocal } from './local-storage';
 import { useTaskStore } from './store/tasks';
@@ -155,7 +156,9 @@ export default function App() {
     (st) => st.route.kind === 'library' && st.library.projectFilter.kind === 'project',
   );
   const focusTaskId = useUiStore((st) => st.focusTaskId);
-  const [projectSheetOpen, setProjectSheetOpen] = useState(false);
+  const projectSheetOpen = useUiStore((st) => st.projectSheetOpen);
+  const setProjectSheetOpen = useUiStore((st) => st.setProjectSheetOpen);
+  const setCaptureSheetOpen = useUiStore((st) => st.setCaptureSheetOpen);
   const [bootSkeleton, setBootSkeleton] = useState(false);
   const backupToastShown = useRef(false);
   const urlHandled = useRef(false);
@@ -623,7 +626,7 @@ export default function App() {
             className={styles.bbPlus}
             aria-label={s.quickCapture}
             disabled={status !== 'ready'}
-            onClick={() => openEditor('new', { focusDate: localDateKey(new Date()) })}
+            onClick={() => setCaptureSheetOpen(true)}
           >
             <PlusIcon />
           </button>
@@ -647,6 +650,7 @@ export default function App() {
             {s.settingsShort}
           </button>
         </nav>
+        <CaptureSheet />
         <ErrorBoundary
           language={language}
           variant="inline"

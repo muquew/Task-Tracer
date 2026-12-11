@@ -33,3 +33,20 @@
     align-items: center;
   }
 }
+
+/* Sheet open: dock above it (top), never over its footer. */
+.stackTop {
+  bottom: auto;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  z-index: 140;
+}
+@media (max-width: 760px) {
+  .stackTop {
+    bottom: auto;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  /* Library capture docks above the bottom bar; toast above that. */
+  .stackAboveCapture {
+    bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+  }
+}

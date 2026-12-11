@@ -460,14 +460,14 @@
   .editorFoot {
     flex-wrap: wrap;
   }
-  .editorFoot .deleteBtn {
-    order: -1;
+  .dangerZone {
     flex: 1 1 100%;
-    text-align: left;
+    padding-bottom: 10px;
     border-bottom: 0.5px solid var(--hair2);
-    border-radius: 0;
-    background: transparent;
-    padding-inline: 2px;
+  }
+  .footMain {
+    flex: 1 1 100%;
+    justify-content: flex-end;
   }
   .editorFoot button {
     padding: 8px 13px;
@@ -494,4 +494,27 @@
 }
 .moreChevronOpen {
   transform: rotate(180deg);
+}
+
+/* Archive/delete sit apart from Cancel/Save, with a divider
+   between archive (recoverable) and delete (confirmed). */
+.editorFoot {
+  justify-content: space-between;
+}
+.dangerZone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dangerZone .deleteBtn {
+  border-left: 0.5px solid var(--hair2);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  margin-left: 2px;
+  padding-left: 16px;
+}
+.footMain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }

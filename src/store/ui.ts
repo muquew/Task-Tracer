@@ -45,6 +45,8 @@ interface UiState {
   focusTaskId: number | null;
   chooseOpen: boolean;
   onboardingOpen: boolean;
+  captureSheetOpen: boolean;
+  projectSheetOpen: boolean;
   returnRoute: Route;
   captureRequest: CaptureRequest | null;
   navigate: (route: NavigateTarget) => void;
@@ -65,6 +67,8 @@ interface UiState {
   setFocusTask: (id: number | null) => void;
   setChooseOpen: (open: boolean) => void;
   setOnboardingOpen: (open: boolean) => void;
+  setCaptureSheetOpen: (open: boolean) => void;
+  setProjectSheetOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -83,6 +87,8 @@ export const useUiStore = create<UiState>((set) => ({
   focusTaskId: null,
   chooseOpen: false,
   onboardingOpen: false,
+  captureSheetOpen: false,
+  projectSheetOpen: false,
   returnRoute: { kind: 'today' },
   helpAnchor: null,
   captureRequest: null,
@@ -141,4 +147,6 @@ export const useUiStore = create<UiState>((set) => ({
   setFocusTask: (focusTaskId) => set({ focusTaskId }),
   setChooseOpen: (chooseOpen) => set({ chooseOpen }),
   setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
+  setCaptureSheetOpen: (captureSheetOpen) => set({ captureSheetOpen }),
+  setProjectSheetOpen: (projectSheetOpen) => set({ projectSheetOpen }),
 }));

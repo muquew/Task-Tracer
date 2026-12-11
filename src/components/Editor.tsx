@@ -69,6 +69,7 @@ export function Editor() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [initial, setInitial] = useState<string>('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [weekdayError, setWeekdayError] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
@@ -104,6 +105,7 @@ export function Editor() {
     }
     setInitial(JSON.stringify(base));
     setConfirmDiscard(false);
+    setConfirmDelete(false);
     setConflict(false);
     setWeekdayError(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -390,21 +392,8 @@ export function Editor() {
             )}
           </div>
           <div className={`${sheet.foot} ${styles.editorFoot}`}>
-            {draft.target !== 'new' && task && !task.completed && !task.archived && (
-              <button
-                type="button"
-                className={`${sheet.btn} ${styles.focusBtn}`}
-                disabled={readOnly}
-                onClick={() => {
-                  close();
-                  setFocusTask(task.id);
-                }}
-              >
-                <FocusIcon size={16} /> {s.startFocus}
-              </button>
-            )}
             {draft.target !== 'new' && task && (
-              <>
+              <div className={styles.dangerZone}>
                 <button
                   type="button"
                   className={`${sheet.btn} ${styles.footLeft}`}
@@ -420,26 +409,38 @@ export function Editor() {
                   type="button"
                   className={`${sheet.btn} ${styles.deleteBtn}`}
                   disabled={readOnly}
-                  onClick={() => {
-                    void deleteMany([task.id]);
-                    close();
-                  }}
+                  onClick={() => setConfirmDelete(true)}
                 >
                   {s.delete}
                 </button>
-              </>
+              </div>
             )}
-            <button type="button" className={sheet.btn} onClick={requestClose}>
-              {s.cancel}
-            </button>
-            <button
-              type="button"
-              className={`${sheet.btn} ${sheet.btnPrimary}`}
-              disabled={readOnly}
-              onClick={() => void save()}
-            >
-              {s.save}
-            </button>
+            <div className={styles.footMain}>
+              {draft.target !== 'new' && task && !task.completed && !task.archived && (
+                <button
+                  type="button"
+                  className={`${sheet.btn} ${styles.focusBtn}`}
+                  disabled={readOnly}
+                  onClick={() => {
+                    close();
+                    setFocusTask(task.id);
+                  }}
+                >
+                  <FocusIcon size={16} /> {s.startFocus}
+                </button>
+              )}
+              <button type="button" className={sheet.btn} onClick={requestClose}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnPrimary}`}
+                disabled={readOnly}
+                onClick={() => void save()}
+              >
+                {s.save}
+              </button>
+            </div>
           </div>
 
           <Dialog.Root open={confirmDiscard} onOpenChange={setConfirmDiscard}>
@@ -474,6 +475,50 @@ export function Editor() {
                     }}
                   >
                     {s.discard}
+                  </button>
+                </div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+
+          <Dialog.Root open={confirmDelete} onOpenChange={setConfirmDelete}>
+            <Dialog.Portal>
+              <Dialog.Overlay className={sheet.overlay} />
+              <Dialog.Content
+                className={`${sheet.sheet} ${sheet.confirmSheet}`}
+                aria-describedby={undefined}
+              >
+                <div className={sheet.grabber} aria-hidden />
+                <div className={sheet.head}>
+                  <Dialog.Title asChild>
+                    <h2>{s.deleteConfirmTitle}</h2>
+                  </Dialog.Title>
+                </div>
+                <div className={sheet.body}>
+                  <p className={styles.discardBody}>
+                    {task?.name} · {s.deleteConfirmBody}
+                  </p>
+                </div>
+                <div className={sheet.foot}>
+                  <button
+                    type="button"
+                    className={sheet.btn}
+                    // eslint-disable-next-line jsx-a11y/no-autofocus -- cancel is the safe default in this confirm dialog
+                    autoFocus
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    {s.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${sheet.btn} ${sheet.btnDanger}`}
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      if (task) void deleteMany([task.id]);
+                      close();
+                    }}
+                  >
+                    {s.delete}
                   </button>
                 </div>
               </Dialog.Content>

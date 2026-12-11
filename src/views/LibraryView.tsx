@@ -117,7 +117,6 @@ export function LibraryView() {
   const renameProject = useTaskStore((st) => st.renameProject);
   const projectColors = useProjectColorStore((st) => st.colors);
   const setProjectColor = useProjectColorStore((st) => st.setProjectColor);
-  const status = useTaskStore((st) => st.status);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [shown, setShown] = useState(PAGE);
@@ -618,24 +617,8 @@ export function LibraryView() {
       )}
 
       <div className={styles.captureWrap}>
-        <CaptureBar focusToday={false} defaultProject={projectName ?? undefined} />
+        <CaptureBar focusToday={false} defaultProject={projectName ?? undefined} previewAbove />
       </div>
-      {dayResults.length > 0 && (
-          <button
-            type="button"
-            className={styles.newBtn}
-            disabled={status !== 'ready'}
-        onClick={() =>
-          openEditor('new', {
-            project:
-              library.projectFilter.kind === 'project' ? library.projectFilter.name : '',
-          })
-        }
-      >
-            <PlusIcon /> {s.newTask}
-          </button>
-      )}
-
       <Dialog.Root open={renameOpen} onOpenChange={setRenameOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className={sheet.overlay} />

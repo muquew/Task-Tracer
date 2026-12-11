@@ -18,9 +18,21 @@ interface Props {
   autoFocus?: boolean;
   /** Library project filter: captures land in it unless /project says otherwise. */
   defaultProject?: string | undefined;
+  /** Preview opens upward when the bar is docked at the bottom. */
+  previewAbove?: boolean;
+  /** Capture sheet: close after a successful submit / editor save. */
+  onSubmitted?: () => void;
+  onCleared?: () => void;
 }
 
-export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Props) {
+export function CaptureBar({
+  focusToday,
+  autoFocus = false,
+  defaultProject,
+  previewAbove = false,
+  onSubmitted,
+  onCleared,
+}: Props) {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
   const tasks = useTaskStore((st) => st.tasks);
@@ -29,7 +41,6 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
   const captureRequest = useUiStore((st) => st.captureRequest);
   const openEditor = useUiStore((st) => st.openEditor);
   const [value, setValue] = useState('');
-  const [shelfOpen, setShelfOpen] = useState(false);
   const [shared, setShared] = useState<{ title: string; description: string } | null>(null);
   const composing = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +56,6 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
         ? { title: captureRequest.value, description: captureRequest.description }
         : null,
     );
-    setShelfOpen(Boolean(captureRequest.description || captureRequest.value));
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [captureRequest]);
 
@@ -54,8 +64,8 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
     const onClear = () => {
       setValue('');
       setShared(null);
-      setShelfOpen(false);
-      inputRef.current?.focus();
+      if (onCleared) onCleared();
+      else inputRef.current?.focus();
     };
     const onFocus = () => inputRef.current?.focus();
     window.addEventListener('task-tracer:capture-clear', onClear);
@@ -64,7 +74,7 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
       window.removeEventListener('task-tracer:capture-clear', onClear);
       window.removeEventListener('task-tracer:capture-focus', onFocus);
     };
-  }, []);
+  }, [onCleared]);
 
   // Pending quick-add text guards unload; whitespace does not.
   useEffect(() => {
@@ -94,6 +104,23 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
           : formatShortDate(language, parsed.date);
     return parsed.time ? `${base} ${parsed.time}` : base;
   })();
+
+  // Destination chip: where Enter will actually put this task.
+  // A future date on Today reroutes to the library planned for
+  // that day, so the chip reads e.g. 明天 · 任务库, never just 明天.
+  const todayKey = localDateKey(new Date());
+  const plan = capturePlan(focusToday, parsed?.date || null, todayKey);
+  const plannedToday = plan.focusDate === todayKey;
+  const destination = !value.trim()
+    ? ''
+    : plannedToday && (!parsed?.date || parsed.date === todayKey)
+      ? dateLabel || s.todayWord
+      : dateLabel
+        ? `${dateLabel} · ${plannedToday ? s.todayWord : s.library}`
+        : plannedToday
+          ? s.todayWord
+          : s.library;
+  const projectLabel = parsed?.project || defaultProject;
 
   // #tag completion: typing a trailing #partial offers existing tags.
   const tagPartial = /(?:^|\s)#([^\s#]*)$/.exec(value);
@@ -125,7 +152,10 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
     if (result) {
       setValue('');
       setShared(null);
-      setShelfOpen(false);
+      if (onSubmitted) {
+        onSubmitted();
+        return;
+      }
     }
     inputRef.current?.focus();
   };
@@ -161,7 +191,6 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
     <div className={styles.wrap}>
       <form
         className={`${styles.capture} ${status !== 'ready' ? styles.captureDisabled : ''}`}
-        role="search"
         aria-label={s.quickCapture}
         onSubmit={(e) => {
           e.preventDefault();
@@ -205,33 +234,31 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
           type="button"
           className={styles.shelfToggle}
           aria-label={s.captureDetails}
-          aria-expanded={shelfOpen}
-          aria-controls="capture-shelf"
+          title={s.captureDetails}
           disabled={status !== 'ready'}
-          onClick={() => setShelfOpen((open) => !open)}
+          onClick={openDetails}
         >
           <SlidersIcon />
         </button>
         <HelpLink anchor="capture" label={s.helpCapture} />
       </form>
       <AnimatePresence>
-        {(shelfOpen || hasMeta || tagSuggestions.length > 0) && (
+        {(destination || hasMeta || tagSuggestions.length > 0) && (
           <motion.div
-            id="capture-shelf"
-            className={styles.preview}
+            className={`${styles.preview} ${previewAbove ? styles.previewAbove : ''}`}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.12 }}
           >
-            {parsed?.date && (
-              <span className={styles.chip}>
-                <CalendarIcon /> {dateLabel}
+            {destination && (
+              <span className={`${styles.chip} ${styles.destination}`} data-capture-destination>
+                <CalendarIcon /> {destination}
               </span>
             )}
-            {parsed?.project && (
+            {projectLabel && value.trim() && (
               <span className={styles.chip}>
-                <FolderIcon /> {parsed.project}
+                <FolderIcon /> {projectLabel}
               </span>
             )}
             {parsed?.tags.map((tag) => (
@@ -253,11 +280,6 @@ export function CaptureBar({ focusToday, autoFocus = false, defaultProject }: Pr
                 #{tag}
               </button>
             ))}
-            {shelfOpen && (
-              <button type="button" className={styles.detailsBtn} onClick={openDetails}>
-                {s.captureDetails}
-              </button>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
