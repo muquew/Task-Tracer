@@ -27,9 +27,9 @@ describe('ui strings', () => {
 
   it('canonical tagline is unified in both languages (audit P6)', () => {
     expect(stringsFor('en').appTagline).toBe(
-      'Plan today. Nothing leaves your device.',
+      'Plan today. Let the rest wait.',
     );
-    expect(stringsFor('zh-CN').appTagline).toBe('计划今天，数据不出设备');
+    expect(stringsFor('zh-CN').appTagline).toBe('计划今天，其余放下。');
   });
 
   it('english pluralization: 1 task / 1 thing today, not 1 tasks', () => {

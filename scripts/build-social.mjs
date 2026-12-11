@@ -37,7 +37,7 @@ const html = `<!doctype html>
 </style>
 <img class="logo" src="${logoUri}" alt="">
 <h1>Task Tracer</h1>
-<p class="tagline">Plan today. Nothing leaves your device.</p>`;
+<p class="tagline">Plan today. Let the rest wait.</p>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 640 } });

@@ -2,7 +2,7 @@
 
 <h1 align="center">Task Tracer</h1>
 
-<p align="center">计划今天，数据不出设备</p>
+<p align="center">计划今天，其余放下。</p>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-zh.svg" alt="打开应用" height="44"></a>

@@ -2,7 +2,7 @@
 
 <h1 align="center">Task Tracer</h1>
 
-<p align="center">Plan today. Nothing leaves your device.</p>
+<p align="center">Plan today. Let the rest wait.</p>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-en.svg" alt="Open the app" height="44"></a>

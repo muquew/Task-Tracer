@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Task Tracer",
   "short_name": "Task Tracer",
-  "description": "Plan today. Nothing leaves your device.",
+  "description": "Plan today. Let the rest wait.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

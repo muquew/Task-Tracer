@@ -9,7 +9,7 @@ import { create } from 'zustand';
 export type Language = 'zh-CN' | 'en';
 
 const zh = {
-  appTagline: '计划今天，数据不出设备',
+  appTagline: '计划今天，其余放下。',
   today: '今天',
   library: '任务库',
   projects: '项目',
@@ -380,7 +380,7 @@ export type UiStrings = {
 };
 
 const en: UiStrings = {
-  appTagline: 'Plan today. Nothing leaves your device.',
+  appTagline: 'Plan today. Let the rest wait.',
   today: 'Today',
   library: 'Library',
   projects: 'Projects',
