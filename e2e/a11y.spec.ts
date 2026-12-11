@@ -140,7 +140,9 @@ test.describe('axe en', () => {
     await expect(page.getByPlaceholder(/Search tasks/)).toBeVisible();
     await scan(page, 'en dark Library');
 
-    await page.getByRole('button', { name: 'Settings & data' }).click();
+    // Desktop sidebar says "Settings & data"; the mobile bottom bar
+    // shortens it to "Settings" (same split goSettings handles in zh).
+    await page.getByRole('button', { name: /Settings & data|^Settings$/ }).click();
     await expect(page.getByRole('tablist', { name: 'Settings & data' })).toBeVisible();
     await scan(page, 'en dark Settings');
   });
