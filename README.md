@@ -119,8 +119,8 @@ completed:week   completed:2026-12-11
 
 ## Recurrence and reminders
 
-- **Repeat:** daily, weekly (chosen weekdays), monthly, yearly, or a custom every-N-days interval (1–365), with pause. Completing a repeating task advances it from its previous saved local date/time, keeping its time zone.
-- **Reminders:** offset before (or after) the due time, optional repeat until done, snooze. Delivery is an in-app toast plus, with permission, a system notification, chime, and vibration — each toggleable in Settings.
+- **Repeat:** daily, weekly (chosen weekdays), monthly, month-end, or a custom every-N-days interval (1–365), with pause. Completing a repeating task advances it from its previous saved local date/time, keeping its time zone. Monthly repeats keep their anchor day across short months: Jan 31 → Feb 28 → Mar 31.
+- **Reminders:** offset before (or after) the due time, optional repeat (capped at 10 repeats and never past 24 hours after the due time — the task stays, the nagging stops), snooze (resets the repeat budget). Delivery is an in-app toast plus, with permission, a system notification, chime, and vibration — each toggleable in Settings.
 - **Honest limit:** reminders are not guaranteed when the app is fully closed. Browsers do not give a local-only web app a reliable background alarm; keep the app open or installed-and-recently-used for time-critical reminders.
 
 ## Keyboard

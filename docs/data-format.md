@@ -12,14 +12,14 @@ Task Tracer 6.0.0 与 5.3.0 共用同一数据库与同一备份格式：重写�
 
 ## Task 记录
 
-字段集定义在 `src/data/types.ts`（29 个任务字段），是兼容契约本身。要点：
+字段集定义在 `src/data/types.ts`（29 个任务字段 + 2 个 6.0.0 可选字段），是兼容契约本身。要点：
 
 - 项目是纯名称字符串（`project`，空串 = 未分配），没有项目实体；标签是字符串数组。
 - 截止语义是本地墙钟：`dueLocalDate` / `dueLocalTime` / `dueTimeZone`（IANA 时区）为源，`dueAt` / `dueDate` 是其精确时刻镜像。DST 跳变（不存在／重复的墙钟时间）有确定性处理。
-- 重复：`repeatType` / `repeatInterval`（1–365）/ `repeatWeekdays` / `repeatPaused` 及链字段；完成时从上次保存的本地日期时间推进，保持时区。
-- 提醒：`reminderOffset`（截止前分钟数，-1 = 关）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`。
+- 重复：`repeatType` / `repeatInterval`（1–365 天）/ `repeatWeekdays` / `repeatPaused` 及链字段；完成时从上次保存的本地日期时间推进，保持时区。每月重复的锚点日存可选字段 `repeatAnchorDay`（1–31，缺席 = 由截止日推导），短月份钳制后回到锚点日（1月31日 → 2月28日 → 3月31日）；手动改截止日或重复类型时重新锚定。
+- 提醒：`reminderOffset`（截止前分钟数，-1 = 关）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`，及可选字段 `reminderRepeatCount`（已投递的重复次数，缺席 = 0）。重复提醒上限 10 次且不晚于截止后 24 小时；稍后（snooze）投递重置计数。
 - 今日计划是 `focusDate`（设备本地日期）；完成／归档各有布尔 + 时间戳。
-- **未知字段原样 round-trip**：存储或导入记录中不认识的字段不得丢弃，导出时原样带出。
+- **未知字段原样 round-trip**：存储记录中不认识的字段不得丢弃，导出时原样带出。两个 6.0.0 可选字段缺席时不写出，5.3.0 备份往返零差异；5.3.0 读 6.0.0 记录时忽略它们（导入白名单会丢弃，锚点/计数随之重置，不影响任务本身）。
 
 ## 任务备份文件（格式 2.4）
 
