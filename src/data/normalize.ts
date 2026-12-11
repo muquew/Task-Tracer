@@ -12,6 +12,7 @@
  */
 import type { RepeatType, Subtask, Task } from '../domain/types';
 import {
+  TASK_FIELD_LIMITS,
   normalizeSearchQuery as domainNormalizeSearchQuery,
   normalizeTaskProject,
   normalizeTaskTags,
@@ -55,6 +56,9 @@ export interface NormalizeOptions {
    * this set before writing.
    */
   externalReferenceIds?: ReadonlySet<number>;
+  /** Called once per imported task whose fields were truncated to
+   * TASK_FIELD_LIMITS, so the import preview can warn. */
+  onTruncated?: (index: number) => void;
 }
 
 const DEFAULT_TIME = '23:59';
@@ -463,20 +467,28 @@ function normalizeImportedSubtasks(
   rawSubtasks: unknown,
   options: NormalizeOptions,
   usedIds: Set<number>,
-): Subtask[] {
-  if (!Array.isArray(rawSubtasks)) return [];
-  return rawSubtasks
+): { subtasks: Subtask[]; truncated: boolean } {
+  if (!Array.isArray(rawSubtasks)) return { subtasks: [], truncated: false };
+  let truncated = false;
+  const kept = rawSubtasks
     .map((rawSubtask) => {
       const subtask: Record<string, unknown> =
         rawSubtask && typeof rawSubtask === 'object' ? (rawSubtask as Record<string, unknown>) : {};
+      const text = String(subtask.text || '').trim();
+      if (text.length > TASK_FIELD_LIMITS.subtaskText) truncated = true;
       return {
         id: normalizeUniqueNumericId(subtask.id, usedIds, options),
         // The text field is `text`, not `name` — empty-text subtasks drop out.
-        text: String(subtask.text || '').trim(),
+        text: text.slice(0, TASK_FIELD_LIMITS.subtaskText),
         completed: normalizeBoolean(subtask.completed),
       };
     })
     .filter((subtask) => subtask.text);
+  if (kept.length > TASK_FIELD_LIMITS.subtasksPerTask) truncated = true;
+  return {
+    subtasks: kept.slice(0, TASK_FIELD_LIMITS.subtasksPerTask),
+    truncated,
+  };
 }
 
 function normalizeImportedTask(
@@ -493,20 +505,45 @@ function normalizeImportedTask(
   const now = options.now ?? Date.now;
   const fallbackName = options.importedTaskName ?? ((i: number) => `Imported task ${i + 1}`);
   const weekdays = normalizeRepeatWeekdays(task.repeatWeekdays);
+  // Per-task field caps truncate instead of rejecting the whole
+  // file: a backup this app exported (or a legacy record with an
+  // overlong field) must always re-import. The preview warns via
+  // onTruncated; aggregate caps still reject in data/backup.
+  const rawName =
+    typeof task.name === 'string' || typeof task.name === 'number'
+      ? String(task.name).trim()
+      : '';
+  const rawDescription =
+    typeof task.description === 'string' || typeof task.description === 'number'
+      ? String(task.description)
+      : '';
+  const rawProject = normalizeProject(task.project);
+  const rawTags = normalizeTags(task.tags);
+  const tags = normalizeTags(
+    rawTags.map((tag) => tag.slice(0, TASK_FIELD_LIMITS.tag)),
+  ).slice(0, TASK_FIELD_LIMITS.tagsPerTask);
+  // Task id first: subtask ids share the namespace and must not win
+  // a collision against the task's own id (lineage points at it).
+  const id = normalizeId(task.id);
+  const subtaskResult = normalizeImportedSubtasks(task.subtasks, options, usedIds);
+  if (
+    rawName.length > TASK_FIELD_LIMITS.name ||
+    rawDescription.length > TASK_FIELD_LIMITS.description ||
+    rawProject.length > TASK_FIELD_LIMITS.project ||
+    rawTags.length > TASK_FIELD_LIMITS.tagsPerTask ||
+    rawTags.some((tag) => tag.length > TASK_FIELD_LIMITS.tag) ||
+    subtaskResult.truncated
+  ) {
+    options.onTruncated?.(index);
+  }
   return {
-    id: normalizeId(task.id),
+    id,
     // Only scalar names/descriptions survive; objects/arrays would
     // stringify to "[object Object]" / "1,2" in the UI.
-    name:
-      (typeof task.name === 'string' || typeof task.name === 'number'
-        ? String(task.name).trim()
-        : '') || fallbackName(index),
-    description:
-      typeof task.description === 'string' || typeof task.description === 'number'
-        ? String(task.description)
-        : '',
-    project: normalizeProject(task.project),
-    tags: normalizeTags(task.tags),
+    name: rawName.slice(0, TASK_FIELD_LIMITS.name) || fallbackName(index),
+    description: rawDescription.slice(0, TASK_FIELD_LIMITS.description),
+    project: rawProject.slice(0, TASK_FIELD_LIMITS.project),
+    tags,
     ...dueFields,
     // Missing → 15, null → 0 (Number(null) === 0 is finite, preserved
     // quirk), but ''/blank → off (-1): an empty field is "no reminder",
@@ -550,7 +587,7 @@ function normalizeImportedTask(
     nextRepeatTaskId: normalizeReferenceId(task.nextRepeatTaskId),
     snoozedUntil: normalizeStoredDate(task.snoozedUntil),
     lastReminderAt: normalizeStoredDate(task.lastReminderAt),
-    subtasks: normalizeImportedSubtasks(task.subtasks, options, usedIds),
+    subtasks: subtaskResult.subtasks,
     completed: normalizeBoolean(task.completed),
     completedAt: normalizeStoredDate(task.completedAt),
     archived: normalizeBoolean(task.archived),

@@ -117,6 +117,14 @@ export function SettingsDialogs({
                   >
                     {integrityLabel}
                   </p>
+                  {importState.preview.parsed.truncatedTaskCount > 0 && (
+                    <p className={styles.warning} role="status">
+                      {s.importTruncated.replace(
+                        '{count}',
+                        formatNumber(language, importState.preview.parsed.truncatedTaskCount),
+                      )}
+                    </p>
+                  )}
                   {importState.preview.duplicateNames.length > 0 && (
                     <p className={styles.muted}>
                       {s.duplicateNames}: {importState.preview.duplicateNames.join(', ')}

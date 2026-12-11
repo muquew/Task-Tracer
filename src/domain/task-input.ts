@@ -58,6 +58,42 @@ interface TaskInputValue {
   exact: boolean;
 }
 
+/**
+ * Per-task field limits, shared by the editor (save validation) and
+ * backup import (per-task truncation) so a task the app creates can
+ * always round-trip through export → import. Aggregate import caps
+ * (task/subtask totals, file bytes) stay in data/backup as a
+ * hostile-file guard.
+ */
+export const TASK_FIELD_LIMITS = {
+  name: 5_000,
+  description: 50_000,
+  project: 1_000,
+  tag: 1_000,
+  subtaskText: 5_000,
+  tagsPerTask: 200,
+  subtasksPerTask: 1_000,
+} as const;
+
+export function taskFieldsExceedLimits(fields: {
+  name: string;
+  description: string;
+  project: string;
+  tags: readonly string[];
+  subtasks: readonly { text: string }[];
+}): boolean {
+  const limits = TASK_FIELD_LIMITS;
+  return (
+    fields.name.length > limits.name ||
+    fields.description.length > limits.description ||
+    fields.project.length > limits.project ||
+    fields.tags.length > limits.tagsPerTask ||
+    fields.tags.some((tag) => tag.length > limits.tag) ||
+    fields.subtasks.length > limits.subtasksPerTask ||
+    fields.subtasks.some((subtask) => subtask.text.length > limits.subtaskText)
+  );
+}
+
 export function normalizeTaskProject(value: unknown): string {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 }

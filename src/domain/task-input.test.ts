@@ -10,6 +10,7 @@ import {
   parseTagsInput,
   readTaskInputValue,
   renameProjectQuery,
+  taskFieldsExceedLimits,
   tokenizeTaskInput,
   type TaskInputNames,
 } from './task-input';
@@ -401,5 +402,20 @@ describe('renameProjectQuery', () => {
     expect(renameProjectQuery('focus status:active', 'Home', 'Away', projects)).toBe(
       'focus status:active',
     );
+  });
+});
+
+describe('taskFieldsExceedLimits (editor/import shared caps)', () => {
+  const base = { name: 'x', description: '', project: '', tags: [], subtasks: [] };
+  it('accepts at-cap fields, rejects over-cap in any field', () => {
+    expect(taskFieldsExceedLimits({ ...base, name: 'x'.repeat(5000) })).toBe(false);
+    expect(taskFieldsExceedLimits({ ...base, name: 'x'.repeat(5001) })).toBe(true);
+    expect(taskFieldsExceedLimits({ ...base, description: 'y'.repeat(50_001) })).toBe(true);
+    expect(taskFieldsExceedLimits({ ...base, project: 'p'.repeat(1001) })).toBe(true);
+    expect(taskFieldsExceedLimits({ ...base, tags: Array.from({ length: 201 }, () => 't') })).toBe(true);
+    expect(taskFieldsExceedLimits({
+      ...base,
+      subtasks: Array.from({ length: 1001 }, () => ({ text: 's' })),
+    })).toBe(true);
   });
 });

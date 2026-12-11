@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { Draft } from './editor-draft';
-import { normalizeTaskProject, parseTagsInput } from '../domain/task-input';
+import { normalizeTaskProject, parseTagsInput, taskFieldsExceedLimits } from '../domain/task-input';
 import { dates } from '../domain/dates';
 import { removeLocal, writeLocal } from '../local-storage';
 import { useTaskStore } from '../store/tasks';
@@ -183,6 +183,13 @@ export function Editor() {
       subtasks,
       focusDate: draft.focusDate || null,
     };
+    // Same per-task limits import truncates to: refuse the save
+    // (draft stays open) instead of creating a task whose own
+    // backup would come back truncated.
+    if (taskFieldsExceedLimits(common)) {
+      showToast(s.fieldTooLong, { tone: 'error' });
+      return;
+    }
     if (draft.target === 'new') {
       const created = await createTask({
         ...common,

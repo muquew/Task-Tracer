@@ -253,22 +253,55 @@ describe('import structural caps', () => {
     expect(() => parseTaskBackup(raw, opts)).toThrowError(/import limit for tasks \(max 30000\)/);
   });
 
-  it('rejects subtask floods and overlong fields', () => {
-    const manySubtasks = [{
-      id: 1, name: 'x',
-      subtasks: Array.from({ length: 1001 }, (_, i) => ({ id: i + 2, text: 's' })),
-    }];
-    expect(() => parseTaskBackup(manySubtasks, opts)).toThrowError(/subtasks per task/);
-    expect(() => parseTaskBackup([{ id: 1, name: 'x'.repeat(5001) }], opts))
-      .toThrowError(/task name length/);
-    expect(() => parseTaskBackup([{ id: 1, name: 'x', description: 'y'.repeat(50_001) }], opts))
-      .toThrowError(/description length/);
-    expect(() => parseTaskBackup([{ id: 1, name: 'x', tags: Array.from({ length: 201 }, () => 't') }], opts))
-      .toThrowError(/tags per task/);
-    expect(() => parseTaskBackup(
-      [{ id: 1, name: 'x', subtasks: [{ id: 2, text: 'z'.repeat(5001) }] }],
+  it('truncates overlong fields/counts per task instead of rejecting the file', () => {
+    const parsed = parseTaskBackup(
+      [
+        {
+          id: 1,
+          name: 'x'.repeat(5001),
+          description: 'y'.repeat(50_001),
+          project: 'p'.repeat(1001),
+          tags: Array.from({ length: 201 }, (_, i) => `t${i}`),
+          subtasks: Array.from({ length: 1001 }, (_, i) => ({
+            id: i + 2,
+            text: i === 0 ? 'z'.repeat(5001) : 's',
+          })),
+        },
+        { id: 9999, name: 'fine' },
+      ],
       opts,
-    )).toThrowError(/subtask text length/);
+    );
+    expect(parsed.truncatedTaskCount).toBe(1);
+    const [task] = parsed.tasks;
+    expect(task?.name).toHaveLength(5000);
+    expect(task?.description).toHaveLength(50_000);
+    expect(task?.project).toHaveLength(1000);
+    expect(task?.tags).toHaveLength(200);
+    expect(task?.subtasks).toHaveLength(1000);
+    expect(task?.subtasks[0]?.text).toHaveLength(5000);
+  });
+
+  it('still rejects aggregate subtask floods', () => {
+    const flood = Array.from({ length: 101 }, (_, i) => ({
+      id: i + 1,
+      name: `T${i}`,
+      subtasks: Array.from({ length: 1000 }, (_, j) => ({ id: j + 2, text: 's' })),
+    }));
+    expect(() => parseTaskBackup(flood, opts)).toThrowError(/import limit for subtasks/);
+  });
+
+  it('self round-trip: an over-cap backup re-imports, then is stable', () => {
+    const [overCap] = normalizeImportedTasks([{ id: 1, name: 'seed' }], opts);
+    const original = {
+      ...(overCap as Task),
+      name: 'x'.repeat(6000),
+      description: 'y'.repeat(60_000),
+    };
+    const first = parseTaskBackup(createTaskBackup([original]), opts);
+    expect(first.truncatedTaskCount).toBe(1);
+    const second = parseTaskBackup(createTaskBackup(first.tasks), opts);
+    expect(second.truncatedTaskCount).toBe(0);
+    expect(second.tasks).toEqual(first.tasks);
   });
 
   it('accepts data at the caps', () => {

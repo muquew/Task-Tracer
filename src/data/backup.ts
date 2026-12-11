@@ -41,16 +41,7 @@ export const TASK_BACKUP_MAX_BYTES = 32 * 1024 * 1024;
  * roughly MAX_IMPORT_TASKS tasks.
  */
 export const MAX_IMPORT_TASKS = 30_000;
-export const MAX_IMPORT_SUBTASKS_PER_TASK = 1_000;
 export const MAX_IMPORT_SUBTASKS_TOTAL = 100_000;
-export const MAX_IMPORT_TAGS_PER_TASK = 200;
-export const IMPORT_FIELD_LIMITS = {
-  name: 5_000,
-  description: 50_000,
-  project: 1_000,
-  tag: 1_000,
-  subtaskText: 5_000,
-} as const;
 
 function assertImportCaps(rawTasks: readonly unknown[]): void {
   const tooBig = (what: string, max: number): never => {
@@ -59,43 +50,17 @@ function assertImportCaps(rawTasks: readonly unknown[]): void {
     );
   };
   if (rawTasks.length > MAX_IMPORT_TASKS) tooBig('tasks', MAX_IMPORT_TASKS);
+  // Only aggregate caps reject the file. Per-task field/count caps
+  // truncate during normalization (TASK_FIELD_LIMITS) with a preview
+  // warning, so an overlong legacy task never blocks its own backup.
   let subtaskTotal = 0;
-  const checkField = (value: unknown, what: string, max: number) => {
-    if (
-      (typeof value === 'string' || typeof value === 'number') &&
-      String(value).length > max
-    ) {
-      tooBig(what, max);
-    }
-  };
   for (const raw of rawTasks) {
     if (!raw || typeof raw !== 'object') continue;
     const task = raw as Record<string, unknown>;
-    checkField(task.name, 'task name length', IMPORT_FIELD_LIMITS.name);
-    checkField(task.description, 'description length', IMPORT_FIELD_LIMITS.description);
-    checkField(task.project, 'project name length', IMPORT_FIELD_LIMITS.project);
-    if (Array.isArray(task.tags)) {
-      if (task.tags.length > MAX_IMPORT_TAGS_PER_TASK) {
-        tooBig('tags per task', MAX_IMPORT_TAGS_PER_TASK);
-      }
-      for (const tag of task.tags) checkField(tag, 'tag length', IMPORT_FIELD_LIMITS.tag);
-    }
     if (Array.isArray(task.subtasks)) {
-      if (task.subtasks.length > MAX_IMPORT_SUBTASKS_PER_TASK) {
-        tooBig('subtasks per task', MAX_IMPORT_SUBTASKS_PER_TASK);
-      }
       subtaskTotal += task.subtasks.length;
       if (subtaskTotal > MAX_IMPORT_SUBTASKS_TOTAL) {
         tooBig('subtasks', MAX_IMPORT_SUBTASKS_TOTAL);
-      }
-      for (const rawSubtask of task.subtasks) {
-        if (rawSubtask && typeof rawSubtask === 'object') {
-          checkField(
-            (rawSubtask as Record<string, unknown>).text,
-            'subtask text length',
-            IMPORT_FIELD_LIMITS.subtaskText,
-          );
-        }
       }
     }
   }
@@ -200,6 +165,9 @@ export interface ParsedTaskBackup {
   checksumStatus: ChecksumStatus;
   type: string;
   app: string;
+  /** Tasks whose overlong fields/counts were truncated to the
+   * per-task limits during normalization; preview warns when > 0. */
+  truncatedTaskCount: number;
 }
 
 function getImportTaskArray(data: unknown): unknown[] | null {
@@ -214,7 +182,14 @@ export function parseTaskBackup(data: unknown, options: NormalizeOptions = {}): 
   const rawTasks = getImportTaskArray(data);
   if (!rawTasks) throw new BackupFormatError();
   assertImportCaps(rawTasks);
-  const tasks = normalizeImportedTasks(rawTasks, options);
+  let truncatedTaskCount = 0;
+  const tasks = normalizeImportedTasks(rawTasks, {
+    ...options,
+    onTruncated: (index) => {
+      truncatedTaskCount++;
+      options.onTruncated?.(index);
+    },
+  });
   if (Array.isArray(data)) {
     return {
       tasks,
@@ -225,6 +200,7 @@ export function parseTaskBackup(data: unknown, options: NormalizeOptions = {}): 
       checksumStatus: 'unavailable',
       type: 'legacy-array',
       app: '',
+      truncatedTaskCount,
     };
   }
   const source = data as Record<string, unknown>;
@@ -255,6 +231,7 @@ export function parseTaskBackup(data: unknown, options: NormalizeOptions = {}): 
     checksumStatus,
     type: source.type !== undefined ? String(source.type) : '',
     app: source.app !== undefined && source.app !== null ? String(source.app) : '',
+    truncatedTaskCount,
   };
 }
 
