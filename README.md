@@ -1,34 +1,93 @@
+<div align="center">
+
 # Task Tracer
 
-A local-first task planner that runs entirely in your browser. No account, no server, no sync — your tasks live in IndexedDB on your device and work offline.
+**A local-first task planner that lives entirely in your browser — no account, no server, no sync. Your tasks never leave your device.**
 
-[Open app](https://todo.muquew.com/) · [Releases](https://github.com/muquew/Task-Tracer/releases) · [简体中文](README_zh_cn.md)
+[![Release checks](https://github.com/muquew/Task-Tracer/actions/workflows/checks.yml/badge.svg)](https://github.com/muquew/Task-Tracer/actions/workflows/checks.yml)
+[![Version](https://img.shields.io/badge/version-6.0.0-1f5c4d)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-personal%20non--commercial-1f5c4d)](LICENSE)
+[![PWA](https://img.shields.io/badge/PWA-installable%20%C2%B7%20offline-1f5c4d)](#offline-and-installation)
+[![Local-first](https://img.shields.io/badge/data-IndexedDB%20on--device-1f5c4d)](#your-data)
 
-![Today view](docs/assets/today-light.png)
+[Open the app](https://todo.muquew.com/) · [Download portable ZIP](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) · [Changelog](CHANGELOG.md) · [简体中文](README_zh_cn.md)
 
-| Library | Command palette |
+<img src="docs/assets/hero.webp" alt="Task Tracer Today view, light and dark themes" width="100%">
+
+</div>
+
+## Why local-first
+
+Most task apps rent you back your own list: an account, a subscription, a server that can shut down or change its terms. Task Tracer is a static web app. Once loaded it works fully offline, stores everything in IndexedDB on your device, and makes no network requests with your data — there is no analytics, no account, and no server copy to leak, sell, or lose. The trade-off is stated plainly: there is no cross-device sync, and backups are files you export yourself. In exchange, the app you open in five years still reads the data you write today.
+
+Version 6.0.0 is a total rewrite (React 19 + Vite + TypeScript) of the 5.x app, with a new design — warm paper, ink, a single pine-green accent, glass materials — over the exact same database and backup format. Upgrading keeps your data; see [Your data](#your-data).
+
+## Quick start
+
+**Use it now:** open [todo.muquew.com](https://todo.muquew.com/) and start typing. Install it as a PWA from your browser menu for an app window, offline use, and share-sheet capture.
+
+**Run it yourself** (Node.js 22+):
+
+```bash
+git clone https://github.com/muquew/Task-Tracer.git
+cd Task-Tracer
+npm ci
+npm run dev
+```
+
+**Portable ZIP:** download [task-tracer-6.0.0.zip](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) ([SHA-256](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip.sha256)), extract it, and serve the folder over HTTP — opening `index.html` as a file does not work:
+
+```bash
+python3 -m http.server 8080 --bind 127.0.0.1   # then open http://127.0.0.1:8080/
+```
+
+Note that each origin (domain + port) is its own workspace with its own data; move tasks between them with a JSON backup export/import.
+
+## Tour
+
+### Today — plan the day, see the brief
+
+Today is plan + execution + brief rail: today's plan grouped by time of day, one-click candidates (due today, overdue, unfinished from earlier plans), a "next up" card, and a brief showing progress, overdue count, tomorrow's load, and the last seven days of completions. Removing a task from today's plan never deletes or reschedules it.
+
+<img src="docs/assets/today-light.webp" alt="Today view with plan, next-up card, and brief rail" width="100%">
+
+### Library — every task, as a list or a calendar
+
+Search, filters, batch actions, archive, and saved views (up to 12, pinned in the sidebar). The month calendar shows the same tasks by due date.
+
+| Library list | Month calendar |
 | --- | --- |
-| ![Task library](docs/assets/library.png) | ![Command palette](docs/assets/palette.png) |
+| <img src="docs/assets/library.webp" alt="Task library grouped by project"> | <img src="docs/assets/calendar.webp" alt="Library month calendar"> |
 
-| Editor | Dark theme | Mobile |
-| --- | --- | --- |
-| ![Task editor](docs/assets/editor.png) | ![Today, dark](docs/assets/today-dark.png) | ![Today on mobile](docs/assets/mobile-today.png) |
+Projects are one page each, reached from the sidebar — no separate overview screen to maintain.
 
-## What it is
+### Editor and command palette
 
-Version 6.0.0 is a total rewrite (React 19 + Vite + TypeScript) of the 5.x app. The interface is organized around three places:
+The editor covers description, subtasks (drag or keyboard reorder), project, tags with suggestions, due date/time with time zone, recurrence, and reminders. The command palette (`Ctrl/Cmd+P` or `Cmd+K`) jumps to views, projects, saved views, and actions.
 
-- **Today** — today's plan, candidates carried over from earlier plans, and a brief rail (overdue, due tomorrow, last-7-days completions). The old standalone Review screen is folded into this brief.
-- **Library** — every task as a list or a month calendar, with search, filters, batch actions, archive, and saved views. The old Timeline view is gone.
-- **Projects** — one page per project, reached from the sidebar. The old Projects overview screen is gone; project rename/delete lives in the sidebar and project page.
+| Task editor | Command palette |
+| --- | --- |
+| <img src="docs/assets/editor.webp" alt="Task editor"> | <img src="docs/assets/palette.webp" alt="Command palette"> |
 
-A command palette (`Ctrl/Cmd+P`, or `Cmd+K`) jumps to views, projects, saved views, and actions. Settings is a dedicated view (`Ctrl+M`) with Appearance, Data, Experience, Cleanup, and Help tabs.
+### Focus and settings
 
-## Features
+Focus is a calm single-task screen — complete, postpone, or leave; no timer. Settings (`Ctrl+M`) groups Appearance, Data, Experience, Cleanup, and Help; the Data tab is where backups, import, recovery points, and storage status live.
 
-### Quick capture
+| Focus | Settings → Data |
+| --- | --- |
+| <img src="docs/assets/focus.webp" alt="Focus view"> | <img src="docs/assets/settings.webp" alt="Settings data tab with backup and recovery"> |
 
-Type one line; date, time, `#tag`, and `/project` tokens are parsed out of the title:
+### Dark theme and mobile
+
+Light / dark / system theme, Chinese and English interface (switching language never rewrites your task text), a mobile bottom bar with editor sheet and swipe actions (right to complete, left for snooze/delete), and respect for `prefers-reduced-motion` and forced-colors.
+
+| Dark theme | Mobile |
+| --- | --- |
+| <img src="docs/assets/today-dark.webp" alt="Today view in dark theme"> | <img src="docs/assets/mobile-today.webp" alt="Today view on mobile" width="260"> |
+
+## Quick capture
+
+Type one line; date, time, `#tag`, and `/project` tokens are parsed out of the title, in English or Chinese:
 
 ```text
 tomorrow 20:00 Read chapter 4 #study /Personal
@@ -37,22 +96,14 @@ tomorrow 20:00 Read chapter 4 #study /Personal
 12/25 09:00 Book flights
 ```
 
-- Day words: `today` / `tomorrow` / `yesterday`, 今天 / 明天 / 昨天 / 前天， weekday words （周三 / 星期三 / 礼拜三 = nearest such day including today; 本周三 = this Monday-based week, may be past; 下周三 = next week). Relative words resolve at submission time, not typing time.
-- Yearless dates (`12/25`, `12-25`, `12月25日`) resolve to the nearest occurrence today or later; Feb 29 skips non-leap years. Explicit `YYYY/M/D` may be in the past. Impossible dates (2/30) stay in the title as literal text. A time token alone means today at that time.
+- Day words (`today` / `tomorrow`, 今天 / 明天 / 昨天）, weekday words （周三 = nearest such day including today; 本周三 / 下周三 for this/next week), and yearless dates (`12/25`, `12月25日` → nearest occurrence today or later) all resolve at submission time. Impossible dates (2/30) stay in the title as literal text; a time token alone means today at that time.
 - `#tag` and `/project` match the longest existing name, so multi-word names you already use work unquoted. Quote a new multi-word name: `/"Personal learning"`.
-- The capture shelf shows parsed chips before you commit; **Details** (or `Ctrl+I`) hands the parsed fields into the full editor. Cancelling returns your raw text untouched.
-- URL capture: `?capture=1` focuses capture, `?add=TEXT` prefills, `?add=TEXT&save=1` creates immediately. Installed as a PWA, the system share sheet prefills title/text/URL.
+- Parsed chips preview the result before you commit; **Details** (or `Ctrl+I`) hands the fields into the full editor, and cancelling returns your raw text untouched.
+- URL capture for launchers and shortcuts: `?capture=1` focuses capture, `?add=TEXT` prefills, `?add=TEXT&save=1` creates immediately. Installed as a PWA, the system share sheet prefills title/text/URL.
 
 Tasks created on Today join today's plan; tasks created in Library or a project page do not.
 
-### Today planning
-
-- Plan candidates: due today, overdue, and unfinished tasks planned on earlier days （此前未完成）. One click adds a candidate to today's plan; removing it from the plan does not delete or reschedule the task.
-- **Choose tasks** opens the library in planning mode to add/remove plan entries in bulk, with search and filters still available.
-- Completing, editing, snoozing, and deleting work the same as in the library; every action has Undo (`Ctrl/Cmd+Z` or the toast).
-- The brief rail shows today's progress, overdue count, tomorrow's load, and completions over the last seven days. Clicking a day opens the library filtered to that day's completions.
-
-### Library search
+## Search
 
 Plain words match title, description, subtasks, tags, and project (multiple words are ANDed). Qualifiers narrow further and combine freely:
 
@@ -64,21 +115,15 @@ status:urgent    status:warning
 completed:week   completed:2026-12-11
 ```
 
-`completed:week` covers the last seven local calendar days including today, and includes archived completions. `p:` is a short alias for `project:`. Unquoted multi-word project/tag names resolve by longest known match.
+`completed:week` covers the last seven local calendar days including today, archived completions included. `p:` is a short alias for `project:`. Saved views store a search + filter combination in the sidebar and export/import as their own JSON file, separate from the task backup.
 
-Saved views store a search + filter combination in the sidebar (max 12). They export/import as their own JSON file, separate from the task backup.
+## Recurrence and reminders
 
-### Recurrence and reminders
-
-- Repeat: daily, weekly (chosen weekdays), monthly, yearly, or a custom every-N-days interval (1–365), with pause. Completing a repeating task advances it from its previous saved local date/time, keeping its time zone.
-- Reminders: offset before (or after) the due time, optional repeat until done, snooze (10 minutes from menu/swipe). Delivery is an in-app toast plus, with permission, a system notification, chime, and vibration — each toggleable in Settings.
+- **Repeat:** daily, weekly (chosen weekdays), monthly, yearly, or a custom every-N-days interval (1–365), with pause. Completing a repeating task advances it from its previous saved local date/time, keeping its time zone.
+- **Reminders:** offset before (or after) the due time, optional repeat until done, snooze. Delivery is an in-app toast plus, with permission, a system notification, chime, and vibration — each toggleable in Settings.
 - **Honest limit:** reminders are not guaranteed when the app is fully closed. Browsers do not give a local-only web app a reliable background alarm; keep the app open or installed-and-recently-used for time-critical reminders.
 
-### Editor
-
-Description, subtasks (drag or keyboard reorder), project, tags with suggestions from existing tags, due date/time with time zone, repeat, reminder. On desktop the editor floats beside the list; on narrow screens it becomes a sheet. Swipe right on a row to complete, left for snooze/delete (touch/pen).
-
-### Keyboard
+## Keyboard
 
 | Keys | Action |
 | --- | --- |
@@ -91,64 +136,80 @@ Description, subtasks (drag or keyboard reorder), project, tags with suggestions
 | `Enter` / `Space` on a row | Edit / complete |
 | `Esc` | Close dialog, palette, or settings |
 
-### Appearance and language
+Every action — complete, edit, snooze, delete, import, restore — is undoable from the toast or `Ctrl/Cmd+Z`.
 
-Light / dark / system theme, Chinese and English interface (switching language never rewrites your task text). Layout adapts from desktop sidebar + brief rail down to a mobile bottom bar. Reduced-motion and forced-colors preferences are respected.
+## Your data
 
-## Data and privacy
-
-- Everything is stored locally in IndexedDB (`TaskTrackerDB`, schema v2) in the current browser profile and origin. Nothing is sent anywhere; there is no analytics, account, or server copy. A different browser, profile, domain, or port is a separate, empty workspace.
-- **Upgrading from 5.x:** 6.0.0 reads and writes the same database and the same backup format (2.4) as 5.3.0. Open the new version on the same origin and your tasks, saved views, language, and theme are already there. No migration step, and a 6.0.0 backup can be imported back into 5.3.0.
-- **Backup (Settings → Data):** task backup JSON (format 2.4, with integrity checksum), saved-views JSON, and CSV report. The task JSON excludes saved views, appearance preferences, and recovery history; CSV cannot restore tasks. A freshness indicator tracks whether your latest changes are covered by an exported backup (7-day rule).
-- **Import:** preview first (counts, source version, duplicate IDs, checksum status), then merge (per-conflict keep/skip/replace) or replace. Replace downloads a snapshot of current data first, and import itself is undoable.
-- **Recovery points:** the app keeps up to 10 local checkpoints of the task set (taken before writes, at most every 5 minutes, forced before destructive operations). Restoring one is itself reversible. They share browser storage with your tasks, so they do not replace an exported backup file.
-- **Honest limits:** clearing site data, ending a private-browsing session, or browser storage cleanup deletes tasks, recovery points, and preferences together. There is no cross-device sync — moving devices means exporting JSON on one and importing on the other. Export a backup before clearing browser data, switching devices, or downgrading.
+- **Storage:** everything lives in IndexedDB (`TaskTrackerDB`, schema v2) in the current browser profile and origin. Nothing is sent anywhere. A different browser, profile, domain, or port is a separate, empty workspace.
+- **Backup (Settings → Data):** task backup JSON (format 2.4, FNV-1a integrity checksum), saved-views JSON, and a CSV report. The task JSON excludes saved views, appearance preferences, and recovery history; CSV cannot restore tasks. A freshness indicator tracks whether your latest changes are covered by an exported backup (7-day rule).
+- **Import:** preview first (counts, source version, duplicate IDs, checksum status), then merge with per-conflict keep/skip/replace, or replace — which downloads a snapshot of current data first. Import itself is undoable.
+- **Recovery points:** up to 10 local checkpoints of the task set, taken before writes (at most every 5 minutes, forced before destructive operations). Restoring one is itself reversible. They share browser storage with your tasks, so they do not replace an exported backup file.
+- **Upgrading from 5.x:** 6.0.0 reads and writes the same database and the same backup format (2.4) as 5.3.0. Open the new version on the same origin and your tasks, saved views, language, and theme are already there — no migration step, and a 6.0.0 backup imports back into 5.3.0.
+- **Honest limits:** clearing site data, ending a private-browsing session, or browser storage cleanup deletes tasks, recovery points, and preferences together. Export a backup before clearing browser data, switching devices, or downgrading. Format details: [docs/data-format.md](docs/data-format.md).
 
 ## Offline and installation
 
-Visit once online; after that the app shell is cached and the app works fully offline. It installs as a PWA where the browser/OS supports it (standalone window, share target, quick-capture shortcut). Updates are offered in-app and never reload over an unsaved editor draft or pending capture text.
+Visit once online; after that the app shell is cached by a service worker and the app works fully offline. It installs as a PWA where the browser/OS supports it (standalone window, share target, quick-capture shortcut). Updates are offered in-app and never reload over an unsaved editor draft or pending capture text.
 
-## Run it yourself
+## Architecture
 
-### Portable ZIP
+Static PWA, no backend. Runtime dependencies are React, Zustand, Motion, and Radix primitives; fonts are self-hosted, so the app makes no third-party requests.
 
-Download [task-tracer-6.0.0.zip](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip) ([SHA-256](https://todo.muquew.com/downloads/task-tracer-6.0.0.zip.sha256)).
-
-Download and extract the complete archive, then serve the extracted directory over HTTP (opening `index.html` as a file does not work):
-
-```bash
-python3 -m http.server 8080 --bind 127.0.0.1
+```mermaid
+flowchart LR
+    subgraph UI["Views & components"]
+        Today[Today] --- Library[Library / Calendar] --- Project[Project pages]
+        Palette[Command palette] --- Editor[Editor] --- Settings[Settings]
+    end
+    UI --> Store["Zustand stores<br/>tasks · ui · theme · toast"]
+    Store --> Domain["domain/<br/>capture & search grammar · dates · recurrence · reminders"]
+    Store --> Data["data/<br/>IndexedDB repository · backup 2.4 · saved views"]
+    Data --> IDB[("IndexedDB<br/>TaskTrackerDB v2")]
+    SW["Service worker<br/>precache · offline shell · update prompt"] -.-> UI
 ```
 
-Open http://127.0.0.1:8080/. On Windows without `python3`, use `py -3 -m http.server 8080 --bind 127.0.0.1`. Verify the ZIP against its accompanying SHA-256 file before use. Note that `127.0.0.1:8080` is its own origin with its own empty workspace — import a JSON backup to bring tasks over.
+`domain/` is pure logic with no DOM or storage; `data/` is the compatibility surface shared with 5.3.0; views render store snapshots and never touch IndexedDB directly. Full map and contracts: [docs/architecture.md](docs/architecture.md).
 
-### From source
+## Development
 
-Requires Node.js 22+.
+Requires Node.js 22+. See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for setup, rules, and the data-compatibility red lines.
 
-```bash
-npm ci
-npm run dev        # Vite dev server
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the production build locally
-npm test           # Vitest unit tests
-npm run typecheck
-npm run lint
-```
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | Typecheck + production build into `dist/` (incl. service worker) |
+| `npm run preview` | Serve the production build locally |
+| `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Playwright behavior suite (Chromium; `npx playwright install chromium` first) |
+| `npm run test:a11y` | axe-core accessibility audit, serious/critical gate |
+| `npm run test:roundtrip` | 5.3.0 fixtures import → store → export, zero field differences |
+| `npm run check` | Typecheck + lint + unit tests + round-trip proof |
+| `npm run build:release` | Production build + portable ZIP with SHA-256 |
 
-`npm run test:e2e` runs the Playwright behavior suite (Chromium; `npx playwright install chromium` first). `npm run check` runs typecheck + lint + unit tests + the 5.3.0 round-trip proof (`npm run test:roundtrip`).
+Production ([todo.muquew.com](https://todo.muquew.com/)) is hosted on Vercel; merging to `main` deploys automatically, so a merge is a release. Self-hosting: serve the production build from a dedicated HTTPS origin and keep `vercel.json` (or equivalent security headers) in place; the service worker, manifest, icons, and fonts must stay together.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development rules and [docs/architecture.md](docs/architecture.md) for module layout.
+## FAQ
 
-### Deployment
+**Is there sync between my phone and computer?**
+No — that is the point, and the cost. There is no account and no server, so nothing syncs. To move devices, export a JSON backup on one and import it on the other. Each device then has its own independent workspace.
 
-Production (https://todo.muquew.com/) is hosted on Vercel. Merging to `main` deploys automatically — treat a merge to `main` as a release. Keep `vercel.json` so its security headers (CSP and friends) are applied. `vercel.json` builds with `npm run build && node scripts/build-sw.mjs` and serves `dist/`.
+**Will reminders fire when the app is closed?**
+Not reliably. A local-only web app has no dependable background alarm in the browser. Reminders deliver while the app is open (toast, and with permission a system notification, chime, vibration); an installed, recently used PWA may also deliver, but do not rely on it for anything critical.
 
-Self-hosting: serve the production build from a dedicated HTTPS origin. The service worker, manifest, icons, and fonts must stay together; changing domain or port starts a separate workspace.
+**How safe is my data?**
+It never leaves your device, and the app guards it locally: transactional writes with optimistic-concurrency checks, up to 10 recovery checkpoints, import previews with checksum verification, and undo for destructive actions. What it cannot survive is you (or the browser) clearing site data — recovery points live in the same storage. Export a JSON backup regularly; the app shows a freshness indicator when your latest changes are not covered by one.
+
+**Which browsers are supported?**
+Any modern evergreen browser with IndexedDB and service workers. The automated behavior and accessibility suites run in Chromium; PWA installation depends on the browser/OS (on iOS, use Share → Add to Home Screen).
+
+**I used 5.x. Do I lose anything upgrading?**
+No. 6.0.0 uses the same database and backup format as 5.3.0 on the same origin — tasks, saved views, language, and theme carry over with no migration, and backups round-trip in both directions. Removed screens (Projects overview, standalone Review, Timeline) are interface changes only; Review's content is Today's brief rail.
+
+**Can I use it commercially or self-host it for my team?**
+Personal non-commercial use is free, including self-hosting for yourself. Commercial use — selling it, bundling it, or running it as part of a paid service — requires prior written permission from muquew. See [LICENSE](LICENSE).
 
 ## Feedback and license
 
-- [Report a bug or suggest a feature](https://github.com/muquew/Task-Tracer/issues/new/choose): include app version, browser/OS, and steps to reproduce. Settings → Help can export a diagnostic report (versions and storage status only, no task content) — review it before sharing, and never post personal backups.
+- [Report a bug or suggest a feature](https://github.com/muquew/Task-Tracer/issues/new/choose): include app version, browser/OS, and steps to reproduce, using synthetic tasks. Settings → Help can export a diagnostic report (versions and storage status only, no task content) — review it before sharing, and never post personal backups.
 - Security issues: see [SECURITY.md](SECURITY.md).
 - [LICENSE](LICENSE): personal non-commercial use. Commercial use requires prior written permission from **muquew**. Preserve [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when redistributing permitted copies.
-- Changes: [CHANGELOG.md](CHANGELOG.md).
