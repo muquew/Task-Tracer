@@ -7,6 +7,7 @@ import {
   openEditor,
   taskRow,
   toast,
+  tokyoDateKey,
 } from './helpers';
 
 /**
@@ -21,23 +22,30 @@ test.describe('custom pickers', () => {
     const dialog = await openEditor(page, '选择器任务E2E');
 
     // No native mm/dd/yyyy or AM/PM anywhere in the zh editor.
-    await expect(dialog.getByRole('button', { name: /明天.*月.*日/ })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /10:00 上午/ })).toBeVisible();
+    const dateField = dialog.getByRole('button', { name: '截止日期', exact: true });
+    await expect(dateField).toContainText(/明天 · \d+月\d+日/);
+    await expect(dialog.getByRole('button', { name: '时间', exact: true })).toContainText(
+      '10:00上午',
+    );
     await expect(dialog.locator('input[type="date"], input[type="time"], select')).toHaveCount(0);
 
     // Open the calendar, Esc closes the panel but not the editor.
-    await dialog.getByRole('button', { name: /明天.*月.*日/ }).click();
-    await expect(page.getByRole('grid')).toBeVisible();
+    await dateField.click();
+    const panel = page.getByRole('dialog', { name: '截止日期' });
+    await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('grid')).toBeHidden();
+    await expect(panel).toBeHidden();
     await expect(dialog).toBeVisible();
 
     // Keyboard: arrows move the day, Enter picks it.
-    await dialog.getByRole('button', { name: /明天.*月.*日/ }).click();
+    await dateField.click();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('button', { name: tokyoDateKey(1) })).toBeFocused();
     await page.keyboard.press('ArrowRight');
+    await expect(panel.getByRole('button', { name: tokyoDateKey(2) })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('grid')).toBeHidden();
-    await expect(dialog.getByRole('button', { name: /后天.*月.*日/ })).toBeVisible();
+    await expect(panel).toBeHidden();
+    await expect(dateField).toContainText(/^\d+月\d+日/);
   });
 });
 
@@ -63,19 +71,20 @@ test.describe('library sentinel projects', () => {
     await capture(page, '丙任务E2E');
     await goLibrary(page);
 
-    const pill = page.getByRole('button', { name: /全部项目/ });
+    const pill = page.getByRole('main').getByRole('button', { name: '项目', exact: true });
+    await expect(pill).toContainText('全部项目');
     await pill.click();
     await page.getByRole('option', { name: 'all', exact: true }).click();
     await expect(taskRow(page, '甲任务E2E')).toBeVisible();
     await expect(taskRow(page, '乙任务E2E')).toBeHidden();
     await expect(taskRow(page, '丙任务E2E')).toBeHidden();
 
-    await page.getByRole('button', { name: /^all/ }).click();
+    await pill.click();
     await page.getByRole('option', { name: '__none__', exact: true }).click();
     await expect(taskRow(page, '乙任务E2E')).toBeVisible();
     await expect(taskRow(page, '甲任务E2E')).toBeHidden();
 
-    await page.getByRole('button', { name: /__none__/ }).click();
+    await pill.click();
     await page.getByRole('option', { name: '未分组', exact: true }).click();
     await expect(taskRow(page, '丙任务E2E')).toBeVisible();
     await expect(taskRow(page, '甲任务E2E')).toBeHidden();
@@ -156,8 +165,11 @@ test.describe('5.3.0 same-origin database', () => {
       };
       request.onsuccess = () => {
         const db = request.result;
-        const tx = db.transaction(['tasks', 'config'], 'readwrite');
-        tx.objectStore('tasks').put({
+        const check = db.transaction('tasks', 'readonly').objectStore('tasks').get(1796967505733);
+        check.onsuccess = () => {
+          if (check.result) { db.close(); return; }
+          const tx = db.transaction(['tasks', 'config'], 'readwrite');
+          tx.objectStore('tasks').put({
           id: 1796967505733,
           createdAt: '2026-12-11T05:36:44.054Z',
           completed: false,
@@ -187,10 +199,11 @@ test.describe('5.3.0 same-origin database', () => {
           repeatType: 'none',
           repeatInterval: 1,
           order: 10000,
-          legacyUnknownField: { keep: 'me' },
-        });
-        tx.objectStore('config').put({ key: 'taskRevision', value: 7 });
-        tx.oncomplete = () => db.close();
+            legacyUnknownField: { keep: 'me' },
+          });
+          tx.objectStore('config').put({ key: 'taskRevision', value: 7 });
+          tx.oncomplete = () => db.close();
+        };
       };
     });
     await gotoApp(page);
@@ -237,6 +250,6 @@ test.describe('storage failure', () => {
       });
     });
     await page.goto('/');
-    await expect(page.getByText('存储不可用')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('alert')).toContainText('存储不可用', { timeout: 10_000 });
   });
 });
