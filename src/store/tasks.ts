@@ -1,79 +1,39 @@
 import { create } from 'zustand';
 import type { SavedView, SavedViewInput, Task } from '../data/types';
-import {
-  openTaskRepository,
-  TaskConflictError,
-  type TaskRepository,
-} from '../data/repository';
+import { TaskConflictError } from '../data/repository';
 import { getRepeatDeletionUpdates, normalizeLoadedTasks, ORDER_STEP } from '../data/normalize';
-import {
-  createSavedViewsBackup,
-  createTaskBackup,
-  exportTasksCsv,
-  normalizeTaskNameForCompare,
-  parseSavedViewsBackup,
-  parseSavedViewsBackupJson,
-  parseTaskBackup,
-  parseTaskBackupJson,
-  savedViewsBackupFilename,
-  taskBackupFilename,
-  tasksCsvFilename,
-  type ImportConflictAction,
-  type ParsedTaskBackup,
-} from '../data/backup';
+import type { ImportConflictAction } from '../data/backup';
 import {
   isSameSavedView,
   MAX_SAVED_VIEWS,
-  planSavedViewsMerge,
   type SavedViewsMergePlan,
 } from '../data/saved-views';
-import { backupFreshness, buildDiagnostics, type BackupCoverage } from '../domain/settings';
+import { buildDiagnostics, type BackupCoverage } from '../domain/settings';
 import { reminderKey, type ReminderCandidate } from '../domain/reminders';
 import { parseQuickAddInput, type QuickAddResult } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { findExistingRepeatSuccessor, hasRepeat, setCompleted, skipRepeat } from '../domain/recurrence';
 import { createUniqueNumericId } from '../domain/ids';
 import { dates } from '../domain/dates';
-import { stringsFor, useLanguageStore, type Language } from '../i18n/ui';
+import { useLanguageStore, type Language } from '../i18n/ui';
 import { showToast } from './toast';
+import { createTransferActions } from './task-transfer';
+import { currentStrings as s, ensureRepository, session } from './task-session';
+import { localDateKey } from './selectors';
+import {
+  diffTasks,
+  readLocal,
+  usedTaskIds,
+  writeLocal,
+} from './task-io';
+import type {
+  ImportApplyResult,
+  ImportPreview,
+  LoadStatus,
+  NewTaskFields,
+} from './task-types';
 
-export type LoadStatus = 'loading' | 'ready' | 'unavailable';
-
-interface UndoEntry {
-  beforeTasks: Task[];
-  beforeViews: SavedView[] | null;
-  /** Revision right after the action; undo refuses if data moved on. */
-  afterRevision: number;
-}
-
-export interface NewTaskFields {
-  name: string;
-  description?: string;
-  project?: string;
-  tags?: string[];
-  dueLocalDate?: string | null;
-  dueLocalTime?: string | null;
-  reminderOffset?: number;
-  reminderRepeat?: number;
-  repeatType?: Task['repeatType'];
-  repeatInterval?: number;
-  repeatWeekdays?: number[];
-  repeatPaused?: boolean;
-  subtasks?: Task['subtasks'];
-  focusDate?: string | null;
-}
-
-export interface ImportPreview {
-  parsed: ParsedTaskBackup;
-  fileName: string;
-  reviewedRevision: number;
-  currentCount: number;
-  conflictIndexes: number[];
-  duplicateIds: number[];
-  duplicateNames: string[];
-}
-
-export type ImportApplyResult = 'ok' | 'stale' | 'failed';
+export type { ImportApplyResult, ImportPreview, LoadStatus, NewTaskFields } from './task-types';
 
 interface TaskState {
   status: LoadStatus;
@@ -173,94 +133,6 @@ interface TaskState {
   seedDevFixture: () => Promise<void>;
 }
 
-let repository: TaskRepository | null = null;
-let observedRevision = 0;
-let undoEntry: UndoEntry | null = null;
-
-async function ensureRepository(): Promise<TaskRepository> {
-  if (!repository) {
-    repository = await openTaskRepository({
-      onVersionChange: () => {
-        repository = null;
-        useTaskStore.setState({ status: 'unavailable' });
-      },
-    });
-  }
-  return repository;
-}
-
-function s() {
-  return stringsFor(useLanguageStore.getState().language);
-}
-
-function downloadText(fileName: string, text: string, type = 'application/json') {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function backupNotes(mode: 'backup' | 'emergency-backup' | 'pre-import-backup'): string[] {
-  const zh = useLanguageStore.getState().language === 'zh-CN';
-  const notes = zh
-    ? [
-        '备份 2.4 包含完整性校验和、导出 ID、本地截止日期、精确提醒时刻、任务、子任务、项目、标签、高级重复规则、完成日期、归档状态与今日计划。',
-        '导入器读取 tasks 数组；旧导出文件仍可通过兼容规则导入。',
-      ]
-    : [
-        'Backup 2.4 includes an integrity checksum, export ID, local due dates, exact reminder instants, tasks, subtasks, projects, tags, advanced repeat rules, completion dates, archive state, and today’s plan.',
-        'The importer reads the tasks array; older export files remain importable through compatibility rules.',
-      ];
-  if (mode === 'emergency-backup') {
-    notes.push(
-      zh
-        ? '此文件由存储不可用模式下的内存快照创建。请尽快恢复浏览器存储并导入。'
-        : 'This file was created from an in-memory snapshot in protected storage-unavailable mode. Restore browser storage and import it as soon as practical.',
-    );
-  }
-  return notes;
-}
-
-function readLocal(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeLocal(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* session-only preference */
-  }
-}
-
-function diffTasks(before: readonly Task[], after: readonly Task[]) {
-  const beforeById = new Map(before.map((t) => [t.id, t]));
-  const afterIds = new Set(after.map((t) => t.id));
-  const put = after.filter((t) => {
-    const prev = beforeById.get(t.id);
-    return !prev || JSON.stringify(prev) !== JSON.stringify(t);
-  });
-  const deleteIds = before.filter((t) => !afterIds.has(t.id)).map((t) => t.id);
-  return { put, deleteIds };
-}
-
-/** All task + subtask ids currently in use (id minting must avoid both). */
-function usedTaskIds(tasks: readonly Task[]): Set<number> {
-  const used = new Set<number>();
-  for (const task of tasks) {
-    used.add(task.id);
-    for (const subtask of task.subtasks) used.add(subtask.id);
-  }
-  return used;
-}
-
 export const useTaskStore = create<TaskState>((set, get) => ({
   status: 'loading',
   tasks: [],
@@ -281,11 +153,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const repo = await ensureRepository();
       await repo.probeWrite();
       const snapshot = await repo.readTaskSnapshot();
-      observedRevision = snapshot.taskRevision;
+      session.observedRevision = snapshot.taskRevision;
       const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
       if (changed) {
-        const receipt = await repo.updateTasks(tasks, observedRevision);
-        observedRevision = receipt.taskRevision;
+        const receipt = await repo.updateTasks(tasks, session.observedRevision);
+        session.observedRevision = receipt.taskRevision;
       }
       const [savedViews, backupStatus, storedLanguage, storedNotifications] =
         await Promise.all([
@@ -314,7 +186,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         status: 'ready',
         tasks,
         savedViews,
-        revision: observedRevision,
+        revision: session.observedRevision,
         lastBackupAt: backupStatus.lastBackupAt
           ? new Date(backupStatus.lastBackupAt).getTime()
           : null,
@@ -327,7 +199,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   retryStorage: async () => {
-    repository = null;
+    session.repository = null;
     await get().load();
     if (get().status !== 'ready') {
       showToast(s().storageUnavailable, { tone: 'error' });
@@ -344,16 +216,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         repo.getTaskBackupStatus(),
       ]);
       if (
-        snapshot.taskRevision === observedRevision &&
+        snapshot.taskRevision === session.observedRevision &&
         JSON.stringify(savedViews) === JSON.stringify(get().savedViews)
       ) {
         return;
       }
-      observedRevision = snapshot.taskRevision;
+      session.observedRevision = snapshot.taskRevision;
       set({
         tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
         savedViews,
-        revision: observedRevision,
+        revision: session.observedRevision,
         lastBackupAt: backupStatus.lastBackupAt
           ? new Date(backupStatus.lastBackupAt).getTime()
           : null,
@@ -442,14 +314,14 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     set({ tasks: nextTasks });
     try {
       const repo = await ensureRepository();
-      const receipt = await repo.applyTaskChanges({ put, deleteIds }, observedRevision);
-      observedRevision = receipt.taskRevision;
-      set({ revision: observedRevision, status: 'ready' });
+      const receipt = await repo.applyTaskChanges({ put, deleteIds }, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision, status: 'ready' });
       if (options?.undoable !== false) {
-        undoEntry = {
+        session.undoEntry = {
           beforeTasks: before,
           beforeViews: null,
-          afterRevision: observedRevision,
+          afterRevision: session.observedRevision,
         };
         set({ canUndo: true });
       }
@@ -482,22 +354,22 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   undo: async () => {
-    const entry = undoEntry;
+    const entry = session.undoEntry;
     if (!entry) return;
-    if (observedRevision !== entry.afterRevision) {
-      undoEntry = null;
+    if (session.observedRevision !== entry.afterRevision) {
+      session.undoEntry = null;
       set({ canUndo: false });
       showToast(s().undoConflict, { tone: 'error' });
       await get().load();
       return;
     }
-    undoEntry = null;
+    session.undoEntry = null;
     set({ canUndo: false, tasks: entry.beforeTasks });
     try {
       const repo = await ensureRepository();
-      const receipt = await repo.replaceAll(entry.beforeTasks, observedRevision);
-      observedRevision = receipt.taskRevision;
-      set({ revision: observedRevision });
+      const receipt = await repo.replaceAll(entry.beforeTasks, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision });
       if (entry.beforeViews) {
         const views = await repo.updateSavedViews(() => entry.beforeViews as SavedView[]);
         set({ savedViews: views });
@@ -589,7 +461,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   saveEditorTask: async (id, patch, baselineRevision, toast) => {
-    if (baselineRevision === null || baselineRevision !== observedRevision) return 'stale';
+    if (baselineRevision === null || baselineRevision !== session.observedRevision) return 'stale';
     const tasks = get().tasks;
     if (!tasks.some((t) => t.id === id)) return 'stale';
     const ok = await get().commit(
@@ -599,7 +471,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     if (ok) return 'ok';
     // A write race lost to another tab reloads latest in commit(); that is
     // a stale edit too, not a storage failure.
-    return observedRevision !== baselineRevision ? 'stale' : 'failed';
+    return session.observedRevision !== baselineRevision ? 'stale' : 'failed';
   },
 
   toggleComplete: async (id) => {
@@ -724,10 +596,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const beforeViews = get().savedViews;
     try {
       const repo = await ensureRepository();
-      const receipt = await repo.renameProject(previous, next, observedRevision);
-      observedRevision = receipt.taskRevision;
-      set({ revision: observedRevision });
-      undoEntry = { beforeTasks, beforeViews, afterRevision: observedRevision };
+      const receipt = await repo.renameProject(previous, next, session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      set({ revision: session.observedRevision });
+      session.undoEntry = { beforeTasks, beforeViews, afterRevision: session.observedRevision };
       set({
         // Receipt carries the full post-rename set; never narrow the
         // in-memory set to just the renamed project's tasks.
@@ -806,267 +678,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     set({ savedViews: views });
   },
 
-  exportBackup: async () => {
-    try {
-      const repo = await ensureRepository();
-      // Always snapshot the latest stored tasks/revision, not this tab's
-      // possibly stale in-memory copy.
-      const snapshot = await repo.readTaskSnapshot();
-      const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
-      const payload = createTaskBackup(tasks, 'backup', {
-        versionNotes: backupNotes('backup'),
-      });
-      downloadText(taskBackupFilename('backup', payload.date), JSON.stringify(payload, null, 2));
-      observedRevision = snapshot.taskRevision;
-      set({ tasks, revision: observedRevision });
-      try {
-        await repo.recordTaskBackup(payload.date, snapshot.taskRevision);
-        set({
-          lastBackupAt: Date.parse(payload.date),
-          backupCoverage: { date: payload.date, taskRevision: snapshot.taskRevision },
-        });
-        showToast(s().backupExported);
-      } catch {
-        showToast(s().storageUnavailable, { tone: 'error' });
-      }
-    } catch {
-      showToast(s().storageUnavailable, { tone: 'error' });
-    }
-  },
-
-  exportEmergencyBackup: () => {
-    const payload = createTaskBackup(get().tasks, 'emergency-backup', {
-      versionNotes: backupNotes('emergency-backup'),
-    });
-    downloadText(
-      taskBackupFilename('emergency-backup', payload.date),
-      JSON.stringify(payload, null, 2),
-    );
-    showToast(s().backupExported);
-  },
-
-  exportCsv: async () => {
-    try {
-      const repo = await ensureRepository();
-      const snapshot = await repo.readTaskSnapshot();
-      const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
-      const date = new Date().toISOString();
-      downloadText(tasksCsvFilename(date), exportTasksCsv(tasks), 'text/csv;charset=utf-8');
-      showToast(s().csvExported);
-    } catch {
-      showToast(s().storageUnavailable, { tone: 'error' });
-    }
-  },
-
-  exportSavedViews: async () => {
-    try {
-      const repo = await ensureRepository();
-      const views = await repo.getSavedViews();
-      const payload = createSavedViewsBackup(views);
-      downloadText(savedViewsBackupFilename(payload.date), JSON.stringify(payload, null, 2));
-      set({ savedViews: views });
-      showToast(s().viewsExported);
-    } catch {
-      showToast(s().importFailed, { tone: 'error' });
-    }
-  },
-
-  prepareImport: (fileName, text) => {
-    const zh = useLanguageStore.getState().language === 'zh-CN';
-    const parsed = parseTaskBackupJson(text, {
-      importedTaskName: (i) => (zh ? `导入的任务 ${i + 1}` : `Imported task ${i + 1}`),
-    });
-    const currentNames = new Set(get().tasks.map((task) => normalizeTaskNameForCompare(task.name)));
-    const conflictIndexes = parsed.tasks
-      .map((task, index) => ({ task, index }))
-      .filter(({ task }) => {
-        const key = normalizeTaskNameForCompare(task.name);
-        return key !== '' && currentNames.has(key);
-      })
-      .map(({ index }) => index);
-    const idCounts = new Map<number, number>();
-    const nameCounts = new Map<string, number>();
-    for (const task of parsed.tasks) {
-      idCounts.set(task.id, (idCounts.get(task.id) ?? 0) + 1);
-      const key = normalizeTaskNameForCompare(task.name);
-      if (key) nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
-    }
-    return {
-      parsed,
-      fileName,
-      reviewedRevision: observedRevision,
-      currentCount: get().tasks.length,
-      conflictIndexes,
-      duplicateIds: [...idCounts].filter(([, n]) => n > 1).map(([id]) => id),
-      duplicateNames: [...nameCounts].filter(([, n]) => n > 1).map(([name]) => name),
-    };
-  },
-
-  downloadPreImportSnapshot: async () => {
-    const repo = await ensureRepository();
-    const snapshot = await repo.readTaskSnapshot();
-    const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
-    const payload = createTaskBackup(tasks, 'pre-import-backup', {
-      versionNotes: backupNotes('pre-import-backup'),
-    });
-    downloadText(
-      taskBackupFilename('pre-import-backup', payload.date),
-      JSON.stringify(payload, null, 2),
-    );
-    observedRevision = snapshot.taskRevision;
-    set({ tasks, revision: observedRevision });
-  },
-
-  applyImport: async (preview, mode, conflictDefault, conflictActions) => {
-    if (observedRevision !== preview.reviewedRevision) {
-      await get().load();
-      showToast(s().staleImport, { tone: 'error' });
-      return 'stale';
-    }
-    const beforeTasks = get().tasks;
-    const beforeViews = get().savedViews;
-    try {
-      const repo = await ensureRepository();
-      const receipt =
-        mode === 'replace'
-          ? await repo.replaceAll(preview.parsed.tasks, preview.reviewedRevision)
-          : await repo.mergeImport(preview.parsed.tasks, preview.reviewedRevision, {
-              conflictDefault,
-              ...(conflictActions ? { conflictActions } : {}),
-            });
-      observedRevision = receipt.taskRevision;
-      undoEntry = { beforeTasks, beforeViews, afterRevision: observedRevision };
-      const snapshot = await repo.readTaskSnapshot();
-      set({
-        tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
-        revision: observedRevision,
-        canUndo: true,
-        status: 'ready',
-      });
-      showToast(s().importedToast, {
-        actionLabel: s().undo,
-        onAction: () => void get().undo(),
-      });
-      return 'ok';
-    } catch (error) {
-      if (error instanceof TaskConflictError) {
-        await get().load();
-        showToast(s().staleImport, { tone: 'error' });
-        return 'stale';
-      }
-      showToast(s().importFailed, { tone: 'error' });
-      return 'failed';
-    }
-  },
-
-  prepareSavedViewsImport: (text) => {
-    const incoming = parseSavedViewsBackupJson(text);
-    return {
-      incoming,
-      plan: planSavedViewsMerge(get().savedViews, incoming),
-      reviewedViewsJson: JSON.stringify(get().savedViews),
-    };
-  },
-
-  applySavedViewsImport: async (incoming, reviewedViewsJson) => {
-    try {
-      const repo = await ensureRepository();
-      let stale = false;
-      let skippedOverCap = 0;
-      const views = await repo.updateSavedViews((current) => {
-        if (JSON.stringify(current) !== reviewedViewsJson) {
-          stale = true;
-          return current;
-        }
-        const plan = planSavedViewsMerge(current, incoming);
-        skippedOverCap = plan.capacity;
-        return plan.views;
-      });
-      set({ savedViews: views });
-      if (stale) {
-        showToast(s().staleImport, { tone: 'error' });
-        return 'stale';
-      }
-      // Never silently drop views over the 12 cap: name the count.
-      showToast(
-        skippedOverCap > 0
-          ? s().viewsImportedTruncated.replace('{count}', String(skippedOverCap))
-          : s().viewsImported,
-      );
-      return 'ok';
-    } catch {
-      showToast(s().importFailed, { tone: 'error' });
-      return 'failed';
-    }
-  },
-
-  getRecoveryPoints: async () => {
-    const repo = await ensureRepository();
-    return repo.getRecoveryHistory();
-  },
-
-  restoreRecoveryPoint: async (id, reviewedRevision, reviewedHistoryIds) => {
-    if (observedRevision !== reviewedRevision) {
-      await get().load();
-      showToast(s().staleImport, { tone: 'error' });
-      return 'stale';
-    }
-    try {
-      const repo = await ensureRepository();
-      const receipt = await repo.restoreRecoveryPoint(
-        id,
-        reviewedRevision,
-        reviewedHistoryIds,
-      );
-      observedRevision = receipt.taskRevision;
-      undoEntry = null;
-      set({
-        tasks: normalizeLoadedTasks(receipt.tasks).tasks,
-        revision: observedRevision,
-        canUndo: false,
-        status: 'ready',
-      });
-      showToast(s().recoveryRestored);
-      return 'ok';
-    } catch (error) {
-      const name = error instanceof Error ? error.name : '';
-      if (name === 'TaskConflictError' || name === 'RecoveryHistoryConflictError') {
-        await get().load();
-        showToast(s().staleImport, { tone: 'error' });
-        return 'stale';
-      }
-      showToast(s().storageUnavailable, { tone: 'error' });
-      return 'failed';
-    }
-  },
-
-  exportRecoveryPoint: (point) => {
-    const payload = createTaskBackup(normalizeLoadedTasks(point.tasks).tasks, 'backup', {
-      versionNotes: backupNotes('backup'),
-    });
-    downloadText(
-      taskBackupFilename('recovery-backup', payload.date),
-      JSON.stringify(payload, null, 2),
-    );
-    showToast(s().backupExported);
-  },
-
-  clearRecoveryHistory: async (reviewedHistoryIds) => {
-    try {
-      const repo = await ensureRepository();
-      await repo.clearReviewedRecoveryHistory(reviewedHistoryIds);
-      showToast(s().historyCleared);
-      return 'ok';
-    } catch (error) {
-      if (error instanceof Error && error.name === 'RecoveryHistoryConflictError') {
-        showToast(s().staleImport, { tone: 'error' });
-        return 'stale';
-      }
-      showToast(s().storageUnavailable, { tone: 'error' });
-      return 'failed';
-    }
-  },
-
+  ...createTransferActions({ get, set }),
   archiveCompleted: async () => {
     const ids = get()
       .tasks.filter((task) => task.completed && !task.archived)
@@ -1092,13 +704,13 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   clearAllData: async () => {
     try {
       const repo = await ensureRepository();
-      const receipt = await repo.clearWorkspace(observedRevision);
-      observedRevision = receipt.taskRevision;
-      undoEntry = null;
+      const receipt = await repo.clearWorkspace(session.observedRevision);
+      session.observedRevision = receipt.taskRevision;
+      session.undoEntry = null;
       set({
         tasks: [],
         savedViews: [],
-        revision: observedRevision,
+        revision: session.observedRevision,
         lastBackupAt: null,
         backupCoverage: null,
         canUndo: false,
@@ -1169,9 +781,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         reminderKey,
       );
       if (!result.recorded) return false;
-      observedRevision = result.taskRevision;
+      session.observedRevision = result.taskRevision;
       set({
-        revision: observedRevision,
+        revision: session.observedRevision,
         tasks: get().tasks.map((task) =>
           task.id === candidate.task.id
             ? { ...task, lastReminderAt: deliveredAt, snoozedUntil: null }
@@ -1184,131 +796,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  collectDiagnostics: async () => {
-    let usageBytes: number | null = null;
-    let quotaBytes: number | null = null;
-    let persistent: boolean | null = null;
-    try {
-      if (navigator.storage?.estimate) {
-        const estimate = await navigator.storage.estimate();
-        usageBytes = estimate.usage ?? null;
-        quotaBytes = estimate.quota ?? null;
-      }
-      if (navigator.storage?.persisted) {
-        persistent = await navigator.storage.persisted();
-      }
-    } catch {
-      /* diagnostics stay partial */
-    }
-    return buildDiagnostics({
-      generatedAt: new Date().toISOString(),
-      appVersion: '6.0.0',
-      resourceVersion: '6.0.0',
-      databaseVersion: 2,
-      browser: {
-        userAgent: navigator.userAgent,
-        language: useLanguageStore.getState().language,
-        online: navigator.onLine,
-        standalone: window.matchMedia('(display-mode: standalone)').matches,
-      },
-      capabilities: {
-        notifications: typeof Notification !== 'undefined',
-        serviceWorker: 'serviceWorker' in navigator,
-        storageEstimate: Boolean(navigator.storage?.estimate),
-        vibration: 'vibrate' in navigator,
-      },
-      storage: {
-        available: get().status === 'ready',
-        error: get().status === 'ready' ? null : 'unavailable',
-        persistent,
-        usageBytes,
-        quotaBytes,
-      },
-      serviceWorker: {
-        controlled: Boolean(navigator.serviceWorker?.controller),
-      },
-    });
-  },
-
-  seedDevFixture: async () => {
-    if (!import.meta.env.DEV) return;
-    const [richFixture, viewsFixture] = await Promise.all([
-      fetch('/src/dev/rich-fixture.json').then((r) => r.json() as Promise<unknown>),
-      fetch('/src/dev/saved-views-fixture.json').then((r) => r.json() as Promise<unknown>),
-    ]);
-    const repo = await ensureRepository();
-    const parsed = parseTaskBackup(richFixture);
-    const receipt = await repo.replaceAll(parsed.tasks, observedRevision);
-    observedRevision = receipt.taskRevision;
-    const views = parseSavedViewsBackup(viewsFixture);
-    await repo.updateSavedViews(() => views);
-    undoEntry = null;
-    set({ canUndo: false });
-    await get().load();
-  },
 }));
 
-/** Deterministic project color from the muted palette in tokens.css. */
-export function projectColor(name: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < name.length; i++) {
-    h ^= name.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  h ^= h >>> 13;
-  h = Math.imul(h, 0x5bd1e995);
-  h ^= h >>> 15;
-  return `var(--proj-${(h >>> 0) % 8})`;
-}
-
-export function localDateKey(d: Date): string {
-  return dates.formatDateInputValue(d);
-}
-
-export interface ProjectSummary {
-  name: string;
-  activeCount: number;
-  completedCount: number;
-  totalCount: number;
-}
-
-export function summarizeProjects(tasks: Task[]): ProjectSummary[] {
-  const map = new Map<string, ProjectSummary>();
-  for (const t of tasks) {
-    if (!t.project || t.archived) continue;
-    const entry =
-      map.get(t.project) ??
-      { name: t.project, activeCount: 0, completedCount: 0, totalCount: 0 };
-    entry.totalCount += 1;
-    if (t.completed) entry.completedCount += 1;
-    else entry.activeCount += 1;
-    map.set(t.project, entry);
-  }
-  return [...map.values()].sort(
-    (a, b) => b.activeCount - a.activeCount || a.name.localeCompare(b.name),
-  );
-}
-
-export function isActive(t: Task): boolean {
-  return !t.completed && !t.archived;
-}
-
-export function isOverdue(t: Task, now: Date): boolean {
-  return isActive(t) && t.dueAt !== null && Date.parse(t.dueAt) < now.getTime();
-}
-
-
-export function currentBackupFreshness(state: {
-  tasks: Task[];
-  revision: number;
-  lastBackupAt: number | null;
-  backupCoverage: BackupCoverage | null;
-}) {
-  return backupFreshness({
-    taskCount: state.tasks.length,
-    taskRevision: state.revision,
-    lastBackupAt: state.lastBackupAt ? new Date(state.lastBackupAt).toISOString() : null,
-    coverage: state.backupCoverage,
-    now: Date.now(),
-  });
-}
+session.onVersionChange = () => {
+  useTaskStore.setState({ status: 'unavailable' });
+};

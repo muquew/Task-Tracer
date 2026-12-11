@@ -77,14 +77,6 @@ export function SlidersIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function MoonIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base(props)}>
-      <path d="M20 14.6A8.4 8.4 0 1 1 9.4 4a6.8 6.8 0 0 0 10.6 10.6z" />
-    </svg>
-  );
-}
-
 export function PlusIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base(props)}>

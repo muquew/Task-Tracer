@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { isActive, projectColor, summarizeProjects, useTaskStore } from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isActive, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import {

@@ -4,7 +4,8 @@ import { m as motion, useDragControls, useReducedMotion } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Task } from '../data/types';
-import { isOverdue, localDateKey, projectColor, useTaskStore } from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import {

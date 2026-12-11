@@ -1,13 +1,8 @@
 import { useState } from 'react';
 import { LayoutGroup } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
-import {
-  isActive,
-  isOverdue,
-  localDateKey,
-  projectColor,
-  useTaskStore,
-} from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isActive, isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { TaskRow } from '../components/TaskRow';

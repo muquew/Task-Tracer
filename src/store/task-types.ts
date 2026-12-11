@@ -1,0 +1,35 @@
+import type { Task } from '../data/types';
+import type { ParsedTaskBackup } from '../data/backup';
+
+/** Public shapes crossing the store boundary (UI ↔ store actions). */
+
+export type LoadStatus = 'loading' | 'ready' | 'unavailable';
+
+export interface NewTaskFields {
+  name: string;
+  description?: string;
+  project?: string;
+  tags?: string[];
+  dueLocalDate?: string | null;
+  dueLocalTime?: string | null;
+  reminderOffset?: number;
+  reminderRepeat?: number;
+  repeatType?: Task['repeatType'];
+  repeatInterval?: number;
+  repeatWeekdays?: number[];
+  repeatPaused?: boolean;
+  subtasks?: Task['subtasks'];
+  focusDate?: string | null;
+}
+
+export interface ImportPreview {
+  parsed: ParsedTaskBackup;
+  fileName: string;
+  reviewedRevision: number;
+  currentCount: number;
+  conflictIndexes: number[];
+  duplicateIds: number[];
+  duplicateNames: string[];
+}
+
+export type ImportApplyResult = 'ok' | 'stale' | 'failed';

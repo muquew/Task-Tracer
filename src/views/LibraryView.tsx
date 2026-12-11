@@ -4,13 +4,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import type { SavedViewFilter, SavedViewSort, Task } from '../data/types';
 import { filterCounts, queryLibrary } from '../domain/library';
 import { dates } from '../domain/dates';
-import {
-  isOverdue,
-  localDateKey,
-  projectColor,
-  summarizeProjects,
-  useTaskStore,
-} from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useLanguageStore, useStrings } from '../i18n/ui';
 import { TaskRow } from '../components/TaskRow';

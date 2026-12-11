@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Task } from '../data/types';
-import { isOverdue, localDateKey, projectColor } from '../store/tasks';
+import { isOverdue, localDateKey, projectColor } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import { useLanguageStore, useStrings } from '../i18n/ui';
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons';

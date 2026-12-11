@@ -1,6 +1,7 @@
 import { LayoutGroup } from 'motion/react';
 import { useStrings, useLanguageStore } from '../i18n/ui';
-import { isActive, isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isActive, isOverdue, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import type { Task } from '../data/types';
 import { TaskRow } from '../components/TaskRow';

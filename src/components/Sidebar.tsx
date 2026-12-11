@@ -2,15 +2,8 @@ import { useState, type CSSProperties } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
-import {
-  currentBackupFreshness,
-  isActive,
-  isOverdue,
-  localDateKey,
-  projectColor,
-  summarizeProjects,
-  useTaskStore,
-} from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { currentBackupFreshness, isActive, isOverdue, localDateKey, projectColor, summarizeProjects } from '../store/selectors';
 import {
   CalendarIcon,
   CheckIcon,

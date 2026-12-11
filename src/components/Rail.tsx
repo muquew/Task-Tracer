@@ -1,5 +1,6 @@
 import { useStrings } from '../i18n/ui';
-import { isActive, isOverdue, localDateKey, useTaskStore } from '../store/tasks';
+import { useTaskStore } from '../store/tasks';
+import { isActive, isOverdue, localDateKey } from '../store/selectors';
 import { useUiStore } from '../store/ui';
 import styles from './Rail.module.css';
 

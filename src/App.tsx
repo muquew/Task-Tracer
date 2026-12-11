@@ -26,7 +26,8 @@ const FocusView = lazyWithRetry(() =>
 );
 import { ToastHost } from './components/Toast';
 import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
-import { currentBackupFreshness, localDateKey, useTaskStore } from './store/tasks';
+import { useTaskStore } from './store/tasks';
+import { currentBackupFreshness, localDateKey } from './store/selectors';
 import { useUiStore } from './store/ui';
 import { showToast, useToastStore } from './store/toast';
 import { dueReminders, nextReminderWakeAt } from './domain/reminders';
