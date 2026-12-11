@@ -10,6 +10,25 @@
  *   canonical fields and dropping everything else.
  */
 import type { RepeatType, Subtask, Task } from './types';
+import {
+  normalizeSearchQuery as domainNormalizeSearchQuery,
+  normalizeTaskProject,
+  normalizeTaskTags,
+  renameProjectQuery as domainRenameProjectQuery,
+} from '../domain/task-input';
+import { createTaskDates } from '../domain/task-dates';
+
+// Small field normalizers live in the domain layer; re-exported here under
+// their data-layer names so existing imports keep working.
+export const normalizeProject = normalizeTaskProject;
+export const normalizeTags = normalizeTaskTags;
+export const normalizeSearchQuery = domainNormalizeSearchQuery;
+export const renameProjectQuery = (
+  query: string,
+  previous: string,
+  next: string,
+  names: string[],
+): string => domainRenameProjectQuery(query, previous, next, names);
 
 export interface NormalizeOptions {
   /** Default wall-clock due time when none is stored. Legacy: '23:59'. */
@@ -33,28 +52,6 @@ export const ORDER_STEP = 10000;
 // ---------------------------------------------------------------------------
 // Small field normalizers
 // ---------------------------------------------------------------------------
-
-export function normalizeProject(value: unknown): string {
-  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-}
-
-export function normalizeTags(tags: unknown): string[] {
-  if (!Array.isArray(tags)) return [];
-  const seen = new Set<string>();
-  return tags
-    .map((tag) => String(tag || '').trim().replace(/^#/, '').replace(/\s+/g, ' '))
-    .filter(Boolean)
-    .filter((tag) => {
-      const key = tag.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
-
-export function normalizeSearchQuery(value: unknown): string {
-  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
 
 export function normalizeBoolean(value: unknown, defaultValue = false): boolean {
   if (typeof value === 'boolean') return value;
@@ -328,33 +325,18 @@ export function normalizeDueFields(
 // Repeat fields (§2.5)
 // ---------------------------------------------------------------------------
 
-const REPEAT_TYPES: readonly string[] = [
-  'none', 'daily', 'weekly', 'weekly-days', 'monthly', 'monthly-last', 'custom',
-];
+const repeatDates = createTaskDates();
 
 export function normalizeRepeatType(value: unknown): RepeatType {
-  return (REPEAT_TYPES.includes(value as string) ? value : 'none') as RepeatType;
+  return repeatDates.normalizeTaskRepeatType(value);
 }
 
 export function normalizeRepeatInterval(type: RepeatType, value: unknown): number {
-  const interval = Math.floor(Number(value));
-  if (type !== 'custom') return 1;
-  if (!Number.isFinite(interval)) return 1;
-  return Math.min(365, Math.max(1, interval));
+  return repeatDates.normalizeTaskRepeatInterval(type, value);
 }
 
 export function normalizeRepeatWeekdays(value: unknown): number[] {
-  const items: unknown[] = Array.isArray(value) ? value : String(value || '').split(',');
-  const seen = new Set<number>();
-  return items
-    .map(Number)
-    .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
-    .filter((day) => {
-      if (seen.has(day)) return false;
-      seen.add(day);
-      return true;
-    })
-    .sort((a, b) => (a === 0 ? 7 : a) - (b === 0 ? 7 : b));
+  return repeatDates.normalizeTaskRepeatWeekdays(value);
 }
 
 /** Load-path weekdays: empty weekly-days list falls back to the due weekday, else Monday. */
@@ -719,125 +701,4 @@ export function getRepeatDeletionUpdates(
     }
   });
   return updates;
-}
-
-// ---------------------------------------------------------------------------
-// Project rename inside search queries (domain/task-input.js)
-// ---------------------------------------------------------------------------
-
-function tokenizeTaskInput(input: unknown): string[] {
-  const source = String(input || '').trim();
-  const tokens: string[] = [];
-  let start = 0;
-  let quoted = false;
-  let escaped = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index] as string;
-    if (escaped) {
-      escaped = false;
-      continue;
-    }
-    if (quoted && character === '\\') {
-      escaped = true;
-      continue;
-    }
-    if (character === '"') {
-      const prefix = source.slice(start, index);
-      if (
-        quoted ||
-        !prefix ||
-        /^(?:[/#]|(?:project|p|tag|tags|status|state|due|date|completed):)$/i.test(prefix)
-      ) {
-        quoted = !quoted;
-      }
-    }
-    if (!quoted && /\s/.test(character)) {
-      if (index > start) tokens.push(source.slice(start, index));
-      start = index + 1;
-    }
-  }
-  if (start < source.length) tokens.push(source.slice(start));
-  return tokens;
-}
-
-function readTaskInputValue(
-  tokens: string[],
-  index: number,
-  prefix: string,
-  names: string[],
-): { value: string; consumed: number; exact: boolean } | null {
-  const raw = (tokens[index] as string).slice(prefix.length);
-  if (!raw) return null;
-  if (raw.startsWith('"')) {
-    if (!raw.endsWith('"') || raw.length < 2) return null;
-    try {
-      const value: unknown = JSON.parse(raw);
-      return typeof value === 'string' && value.trim() ? { value, consumed: 1, exact: true } : null;
-    } catch {
-      return null;
-    }
-  }
-  let match: { value: string; consumed: number; exact: boolean } | null = null;
-  let caseExact = false;
-  for (const name of names) {
-    const words = name.split(' ');
-    if (words.length < 2 || index + words.length > tokens.length) continue;
-    const following = tokens.slice(index + 1, index + words.length);
-    if (following.some((token) => /^[/#]|^(?:project|p|tag|tags|status|state|due|date|completed):/i.test(token))) {
-      continue;
-    }
-    const candidate = [raw, ...following].join(' ');
-    if (candidate.toLowerCase() !== name.toLowerCase()) continue;
-    const sameCase = candidate === name;
-    if (!match || words.length > match.consumed || (words.length === match.consumed && sameCase && !caseExact)) {
-      match = { value: name, consumed: words.length, exact: true };
-      caseExact = sameCase;
-    }
-  }
-  return match || { value: raw, consumed: 1, exact: false };
-}
-
-const PROJECT_ALIASES = ['none', 'unassigned', '未分组'];
-
-/** Rewrite `project:<previous>` terms in a search query to the new name. */
-export function renameProjectQuery(
-  query: unknown,
-  previous: string,
-  next: string,
-  names: string[],
-): string {
-  const source = String(query || '');
-  const tokens = tokenizeTaskInput(source);
-  let offset = 0;
-  const spans = tokens.map((token) => {
-    const start = source.indexOf(token, offset);
-    offset = start + token.length;
-    return { start, end: offset };
-  });
-  const replacements: { start: number; end: number; value: string }[] = [];
-  for (let index = 0; index < tokens.length; index += 1) {
-    const prefix = (tokens[index] as string).match(/^(?:project|p):/i)?.[0];
-    if (!prefix) continue;
-    const parsed = readTaskInputValue(tokens, index, prefix, names);
-    if (!parsed) continue;
-    const value = parsed.value.toLowerCase();
-    if (
-      value === previous.toLowerCase() &&
-      (parsed.exact || !PROJECT_ALIASES.includes(value))
-    ) {
-      const unquoted =
-        !parsed.exact &&
-        !/[\s"\\]/.test(next) &&
-        !PROJECT_ALIASES.includes(next.toLowerCase());
-      replacements.push({
-        start: (spans[index] as { start: number }).start,
-        end: (spans[index + parsed.consumed - 1] as { end: number }).end,
-        value: `${prefix}${unquoted ? next : JSON.stringify(next)}`,
-      });
-    }
-    index += parsed.consumed - 1;
-  }
-  return replacements
-    .reverse()
-    .reduce((value, replacement) => value.slice(0, replacement.start) + replacement.value + value.slice(replacement.end), source);
 }
