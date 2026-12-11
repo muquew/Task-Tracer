@@ -175,6 +175,19 @@ export function LibraryView() {
   );
 
   const visible = dayResults.slice(0, shown);
+  // Grouped view shares the same render budget: slice across groups so
+  // a 1,000-task library paints the first PAGE rows, not all of them.
+  const visibleGroups = useMemo(() => {
+    if (!groups) return null;
+    let budget = shown;
+    const out: [string, Task[], number][] = [];
+    for (const [project, items] of groups) {
+      if (budget <= 0) break;
+      out.push([project, items.slice(0, budget), items.length]);
+      budget -= items.length;
+    }
+    return out;
+  }, [groups, shown]);
   const manualDrag = library.sort === 'manual' && !selectMode && library.mode === 'list';
 
   return (
@@ -400,9 +413,9 @@ export function LibraryView() {
             </button>
           </div>
         </div>
-      ) : grouped && groups ? (
+      ) : grouped && visibleGroups ? (
         <LayoutGroup>
-          {groups.map(([project, items]) => (
+          {visibleGroups.map(([project, items, total]) => (
             <section key={project || '__none__'} className={styles.group} aria-label={project || s.unassigned}>
               <div className={styles.groupHead}>
                 {project && (
@@ -410,7 +423,7 @@ export function LibraryView() {
                 )}
                 <h2>{project || s.unassigned}</h2>
                 <span>
-                  {items.length} {s.tasksUnit}
+                  {total} {s.tasksUnit}
                 </span>
               </div>
               {items.map(renderRow)}

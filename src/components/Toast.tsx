@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m as motion } from 'motion/react';
 import { useToastStore } from '../store/toast';
 import { CheckIcon } from './icons';
 import styles from './Toast.module.css';
@@ -11,7 +11,7 @@ export function ToastHost() {
 
   return (
     <div className={styles.host}>
-      <AnimatePresence>
+      <AnimatePresence mode="wait">
         {toast && (
           <motion.div
             key={toast.id}

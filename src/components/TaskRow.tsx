@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { MotionStyle } from 'motion/react';
-import { motion, useDragControls, useReducedMotion } from 'motion/react';
+import { m as motion, useDragControls, useReducedMotion } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Task } from '../data/types';

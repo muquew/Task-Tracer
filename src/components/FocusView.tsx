@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m as motion } from 'motion/react';
 import { projectColor, useTaskStore } from '../store/tasks';
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';

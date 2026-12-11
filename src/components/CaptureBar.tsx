@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m as motion } from 'motion/react';
 import { parseQuickAddInput } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { dates } from '../domain/dates';
