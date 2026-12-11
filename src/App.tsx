@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Sidebar } from './components/Sidebar';
 import { TodayView } from './views/TodayView';
 const LibraryView = lazy(() =>
@@ -6,6 +7,9 @@ const LibraryView = lazy(() =>
 );
 const ProjectView = lazy(() =>
   import('./views/ProjectView').then((m) => ({ default: m.ProjectView })),
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView').then((m) => ({ default: m.SettingsView })),
 );
 const Editor = lazy(() => import('./components/Editor').then((m) => ({ default: m.Editor })));
 const Palette = lazy(() => import('./components/Palette').then((m) => ({ default: m.Palette })));
@@ -16,110 +20,368 @@ const FocusView = lazy(() =>
   import('./components/FocusView').then((m) => ({ default: m.FocusView })),
 );
 import { ToastHost } from './components/Toast';
-import { useStrings } from './i18n/ui';
-import { localDateKey, useTaskStore } from './store/tasks';
+import { stringsFor, useLanguageStore, useStrings } from './i18n/ui';
+import { currentBackupFreshness, localDateKey, useTaskStore } from './store/tasks';
 import { useUiStore } from './store/ui';
+import { showToast, useToastStore } from './store/toast';
+import { dueReminders, nextReminderWakeAt } from './domain/reminders';
 import { FolderIcon, InboxIcon, PlusIcon, SlidersIcon, SunIcon } from './components/icons';
 import styles from './App.module.css';
 
+function isField(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(
+    el &&
+      (el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.tagName === 'SELECT' ||
+        el.isContentEditable),
+  );
+}
+
 export default function App() {
   const s = useStrings();
+  const language = useLanguageStore((st) => st.language);
+  const status = useTaskStore((st) => st.status);
+  const tasks = useTaskStore((st) => st.tasks);
+  const accent = useTaskStore((st) => st.accent);
   const load = useTaskStore((st) => st.load);
   const undo = useTaskStore((st) => st.undo);
   const route = useUiStore((st) => st.route);
   const navigate = useUiStore((st) => st.navigate);
+  const openSettings = useUiStore((st) => st.openSettings);
+  const closeSettings = useUiStore((st) => st.closeSettings);
   const openEditor = useUiStore((st) => st.openEditor);
   const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
+  const backupToastShown = useRef(false);
+  const urlHandled = useRef(false);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = 'ltr';
+    document.title = stringsFor(language).appTitle;
+  }, [language]);
+  useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+  }, [accent]);
+
+  // ?capture=1 / share target / ?add= handling. Params are cleared so a
+  // reload never duplicates a shared or auto-saved task.
+  useEffect(() => {
+    if (urlHandled.current || status === 'loading') return;
+    urlHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const capture = params.get('capture');
+    const add = params.get('add');
+    if (capture === null && add === null) return;
+    const title = (params.get('title') ?? '').slice(0, 300);
+    const text = params.get('text') ?? '';
+    const url = params.get('url') ?? '';
+    const description = [text, url].filter(Boolean).join('\n');
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    if (add !== null) {
+      const value = add.slice(0, 300);
+      if (params.get('save') === '1' && value.trim()) {
+        void useTaskStore.getState().addFromCapture(value, true);
+      } else {
+        useUiStore.getState().requestCapture({ value });
+      }
+      return;
+    }
+    useUiStore.getState().requestCapture({
+      value: title,
+      ...(description ? { description } : {}),
+    });
+  }, [status]);
+
+  // Cross-tab / background refresh.
+  useEffect(() => {
+    const refresh = () => void useTaskStore.getState().refreshFromStorage();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Backup-due reminder: once, shortly after load, never over work.
+  useEffect(() => {
+    if (status !== 'ready' || backupToastShown.current) return;
+    const timer = window.setTimeout(() => {
+      const state = useTaskStore.getState();
+      const ui = useUiStore.getState();
+      if (backupToastShown.current || state.status !== 'ready') return;
+      if (useToastStore.getState().toast || ui.editor !== null || ui.paletteOpen) return;
+      if (!currentBackupFreshness(state).due) return;
+      backupToastShown.current = true;
+      const strings = stringsFor(useLanguageStore.getState().language);
+      showToast(strings.backupDue, {
+        actionLabel: strings.exportBackup,
+        onAction: () => void state.exportBackup(),
+      });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  // Reminder engine: conditional-write dedupe first, then deliver.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    let cancelled = false;
+    let timer = 0;
+    const deliver = async () => {
+      const state = useTaskStore.getState();
+      for (const candidate of dueReminders(state.tasks, Date.now())) {
+        const recorded = await state.deliverReminder(candidate);
+        if (!recorded || cancelled) continue;
+        const strings = stringsFor(useLanguageStore.getState().language);
+        showToast(`${strings.reminderDue}: ${candidate.task.name}`, {
+          actionLabel: strings.edit,
+          onAction: () => useUiStore.getState().openEditor(candidate.task.id),
+        });
+        if (state.reminderSound) {
+          try {
+            const ctx = new AudioContext();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.36);
+            osc.onended = () => void ctx.close();
+          } catch {
+            /* sound is best-effort */
+          }
+        }
+        if (state.reminderVibration && 'vibrate' in navigator) {
+          navigator.vibrate([200, 100, 200]);
+        }
+        if (
+          state.notificationsEnabled &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted'
+        ) {
+          const options: NotificationOptions = {
+            body: candidate.task.name,
+            tag: candidate.key,
+            data: { taskId: candidate.task.id },
+          };
+          try {
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (registration) {
+              await registration.showNotification(strings.reminderDue, options);
+            } else {
+              const notification = new Notification(strings.reminderDue, options);
+              notification.onclick = () => {
+                window.focus();
+                useUiStore.getState().openEditor(candidate.task.id);
+                notification.close();
+              };
+            }
+          } catch {
+            /* in-app toast already delivered */
+          }
+        }
+      }
+      if (cancelled) return;
+      const wake = nextReminderWakeAt(useTaskStore.getState().tasks, Date.now());
+      const delay = wake === null ? 60_000 : Math.min(Math.max(wake - Date.now(), 250), 60_000);
+      timer = window.setTimeout(() => void deliver(), delay);
+    };
+    void deliver();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [status, tasks]);
+
+  // Service-worker notificationclick interface (full SW lands in M6):
+  // the worker posts { type: 'task-tracer:notification-click', taskId }.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; taskId?: number } | null;
+      if (data?.type === 'task-tracer:notification-click' && typeof data.taskId === 'number') {
+        window.focus();
+        useUiStore.getState().openEditor(data.taskId);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p')
-      ) {
+      if (e.isComposing || e.keyCode === 229) return;
+      const key = e.key.toLowerCase();
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && key === 'p') {
         e.preventDefault();
-        setPaletteOpen(!useUiStore.getState().paletteOpen);
+        if (useTaskStore.getState().status === 'ready') {
+          setPaletteOpen(!useUiStore.getState().paletteOpen);
+        }
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        const target = e.target as HTMLElement | null;
-        const inField =
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable);
-        if (!inField) {
-          e.preventDefault();
-          void undo();
+      if (mod && key === 'k') {
+        e.preventDefault();
+        const search = document.querySelector<HTMLInputElement>('[data-library-search]');
+        if (e.ctrlKey && !e.metaKey && search) {
+          search.focus();
+          search.select();
+        } else if (useTaskStore.getState().status === 'ready') {
+          setPaletteOpen(!useUiStore.getState().paletteOpen);
         }
+        return;
+      }
+      if (e.ctrlKey && key === 'm') {
+        e.preventDefault();
+        if (useUiStore.getState().route.kind === 'settings') closeSettings();
+        else openSettings('data');
+        return;
+      }
+      if (e.ctrlKey && key === 'i') {
+        e.preventDefault();
+        if (useTaskStore.getState().status !== 'ready') return;
+        const capture = document.querySelector<HTMLInputElement>('[data-capture-input]');
+        if (capture && capture.value.trim()) {
+          capture.dispatchEvent(new CustomEvent('task-tracer:capture-details'));
+        } else {
+          openEditor('new', { focusDate: localDateKey(new Date()) });
+        }
+        return;
+      }
+      if (
+        e.key === 'Escape' &&
+        useUiStore.getState().route.kind === 'settings' &&
+        !isField(e.target)
+      ) {
+        closeSettings();
+        return;
+      }
+      if (mod && key === 'z' && !e.shiftKey && !isField(e.target)) {
+        e.preventDefault();
+        void undo();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setPaletteOpen, undo]);
+  }, [closeSettings, openEditor, openSettings, setPaletteOpen, undo]);
 
   return (
-    <div className={styles.app}>
-      <Sidebar />
-      <div className={styles.main}>
-        {route.kind === 'today' && <TodayView />}
+    <MotionConfig reducedMotion="user">
+      <div className={styles.app}>
+        <a
+          className={styles.skipLink}
+          href="#mainContent"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('mainContent')?.focus();
+          }}
+        >
+          {s.skipToContent}
+        </a>
+        <Sidebar />
+        <div className={styles.main}>
+          {status === 'unavailable' && (
+            <div className={styles.banner} role="alert">
+              <span>{s.storageUnavailable}</span>
+              <span className={styles.bannerActions}>
+                <button
+                  type="button"
+                  onClick={() => useTaskStore.getState().exportEmergencyBackup()}
+                >
+                  {s.emergencyBackup}
+                </button>
+                <button type="button" onClick={() => void useTaskStore.getState().retryStorage()}>
+                  {s.retry}
+                </button>
+                <button type="button" onClick={() => openSettings('data')}>
+                  {s.settingsData}
+                </button>
+              </span>
+            </div>
+          )}
+          {status === 'loading' ? (
+            <main className={styles.boot} id="mainContent" tabIndex={-1} aria-busy="true">
+              <div className={styles.bootMark} aria-hidden />
+              <p>{s.loading}</p>
+            </main>
+          ) : (
+            <>
+              {route.kind === 'today' && <TodayView />}
+              <Suspense fallback={null}>
+                {route.kind === 'library' && <LibraryView />}
+                {route.kind === 'project' && <ProjectView key={route.name} name={route.name} />}
+                {route.kind === 'settings' && <SettingsView tab={route.tab} />}
+              </Suspense>
+            </>
+          )}
+        </div>
+        <nav className={styles.bottombar} aria-label={s.today}>
+          <button
+            type="button"
+            className={`${styles.bbItem} ${route.kind === 'today' ? styles.active : ''}`}
+            aria-current={route.kind === 'today' ? 'page' : undefined}
+            onClick={() => navigate({ kind: 'today' })}
+          >
+            <SunIcon />
+            {s.today}
+          </button>
+          <button
+            type="button"
+            className={`${styles.bbItem} ${route.kind === 'library' ? styles.active : ''}`}
+            aria-current={route.kind === 'library' ? 'page' : undefined}
+            onClick={() => navigate({ kind: 'library' })}
+          >
+            <InboxIcon />
+            {s.library}
+          </button>
+          <button
+            type="button"
+            className={styles.bbPlus}
+            aria-label={s.quickCapture}
+            disabled={status !== 'ready'}
+            onClick={() => openEditor('new', { focusDate: localDateKey(new Date()) })}
+          >
+            <PlusIcon />
+          </button>
+          <button
+            type="button"
+            className={`${styles.bbItem} ${route.kind === 'project' ? styles.active : ''}`}
+            onClick={() => navigate({ kind: 'library' })}
+          >
+            <FolderIcon />
+            {s.projects}
+          </button>
+          <button
+            type="button"
+            className={`${styles.bbItem} ${route.kind === 'settings' ? styles.active : ''}`}
+            aria-current={route.kind === 'settings' ? 'page' : undefined}
+            onClick={() => openSettings('data')}
+          >
+            <SlidersIcon />
+            {s.settingsShort}
+          </button>
+        </nav>
         <Suspense fallback={null}>
-          {route.kind === 'library' && <LibraryView />}
-          {route.kind === 'project' && <ProjectView key={route.name} name={route.name} />}
+          <Editor />
+          <Palette />
+          <ChooseTasks />
+          <FocusView />
         </Suspense>
+        <ToastHost />
       </div>
-      <nav className={styles.bottombar} aria-label={s.today}>
-        <button
-          type="button"
-          className={`${styles.bbItem} ${route.kind === 'today' ? styles.active : ''}`}
-          aria-current={route.kind === 'today' ? 'page' : undefined}
-          onClick={() => navigate({ kind: 'today' })}
-        >
-          <SunIcon />
-          {s.today}
-        </button>
-        <button
-          type="button"
-          className={`${styles.bbItem} ${route.kind === 'library' ? styles.active : ''}`}
-          aria-current={route.kind === 'library' ? 'page' : undefined}
-          onClick={() => navigate({ kind: 'library' })}
-        >
-          <InboxIcon />
-          {s.library}
-        </button>
-        <button
-          type="button"
-          className={styles.bbPlus}
-          aria-label={s.quickCapture}
-          onClick={() => openEditor('new', { focusDate: localDateKey(new Date()) })}
-        >
-          <PlusIcon />
-        </button>
-        <button
-          type="button"
-          className={`${styles.bbItem} ${route.kind === 'project' ? styles.active : ''}`}
-          onClick={() => navigate({ kind: 'library' })}
-        >
-          <FolderIcon />
-          {s.projects}
-        </button>
-        <button type="button" className={styles.bbItem} onClick={() => setPaletteOpen(true)}>
-          <SlidersIcon />
-          {s.settingsShort}
-        </button>
-      </nav>
-      <Suspense fallback={null}>
-        <Editor />
-        <Palette />
-        <ChooseTasks />
-        <FocusView />
-      </Suspense>
-      <ToastHost />
-    </div>
+    </MotionConfig>
   );
 }

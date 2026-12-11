@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { parseQuickAddInput } from '../domain/task-input';
 import { taskInputNames } from '../domain/library';
 import { dates } from '../domain/dates';
 import { localDateKey, useTaskStore } from '../store/tasks';
+import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
-import { CalendarIcon, FolderIcon, PlusIcon } from './icons';
+import { CalendarIcon, FolderIcon, PlusIcon, SlidersIcon } from './icons';
 import styles from './CaptureBar.module.css';
 
 interface Props {
@@ -17,10 +18,55 @@ interface Props {
 export function CaptureBar({ focusToday, autoFocus = false }: Props) {
   const s = useStrings();
   const tasks = useTaskStore((st) => st.tasks);
+  const status = useTaskStore((st) => st.status);
   const addFromCapture = useTaskStore((st) => st.addFromCapture);
+  const captureRequest = useUiStore((st) => st.captureRequest);
+  const openEditor = useUiStore((st) => st.openEditor);
   const [value, setValue] = useState('');
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [shared, setShared] = useState<{ title: string; description: string } | null>(null);
   const composing = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const handledNonce = useRef(0);
+
+  // URL capture / share target prefill.
+  useEffect(() => {
+    if (!captureRequest || captureRequest.nonce === handledNonce.current) return;
+    handledNonce.current = captureRequest.nonce;
+    setValue(captureRequest.value.slice(0, 300));
+    setShared(
+      captureRequest.description
+        ? { title: captureRequest.value, description: captureRequest.description }
+        : null,
+    );
+    setShelfOpen(Boolean(captureRequest.description || captureRequest.value));
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [captureRequest]);
+
+  // Editor handoff return: cancel keeps raw text, save clears it.
+  useEffect(() => {
+    const onClear = () => {
+      setValue('');
+      setShared(null);
+      setShelfOpen(false);
+      inputRef.current?.focus();
+    };
+    const onFocus = () => inputRef.current?.focus();
+    window.addEventListener('task-tracer:capture-clear', onClear);
+    window.addEventListener('task-tracer:capture-focus', onFocus);
+    return () => {
+      window.removeEventListener('task-tracer:capture-clear', onClear);
+      window.removeEventListener('task-tracer:capture-focus', onFocus);
+    };
+  }, []);
+
+  // Pending quick-add text guards unload; whitespace does not.
+  useEffect(() => {
+    if (!value.trim()) return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [value]);
 
   const parsed = useMemo(() => {
     if (!value.trim()) return null;
@@ -43,12 +89,42 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
     return parsed.time ? `${base} ${parsed.time}` : base;
   })();
 
+  const sharedDescription =
+    shared && value === shared.title ? shared.description : undefined;
+
   const submit = async () => {
-    if (!value.trim()) return;
-    const result = await addFromCapture(value, focusToday);
-    if (result) setValue('');
+    if (!value.trim() || status !== 'ready') return;
+    const result = await addFromCapture(value, focusToday, sharedDescription);
+    if (result) {
+      setValue('');
+      setShared(null);
+      setShelfOpen(false);
+    }
     inputRef.current?.focus();
   };
+
+  const openDetails = () => {
+    if (status !== 'ready') return;
+    openEditor('new', {
+      name: parsed?.name ?? value.trim(),
+      ...(parsed?.project ? { project: parsed.project } : {}),
+      tags: parsed?.tags ?? [],
+      dueDate: parsed?.date || null,
+      dueTime: parsed?.time || null,
+      focusDate: focusToday ? localDateKey(new Date()) : null,
+      fromCapture: true,
+      ...(sharedDescription ? { description: sharedDescription } : {}),
+    });
+  };
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const onDetails = () => openDetails();
+    input.addEventListener('task-tracer:capture-details', onDetails);
+    return () => input.removeEventListener('task-tracer:capture-details', onDetails);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, parsed, status, focusToday, sharedDescription]);
 
   return (
     <div>
@@ -66,16 +142,21 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
           className={styles.capturePlus}
           aria-label={s.quickCapture}
           tabIndex={-1}
+          disabled={status !== 'ready'}
         >
           <PlusIcon />
         </button>
         <input
           ref={inputRef}
+          data-capture-input
           value={value}
+          maxLength={300}
           autoFocus={autoFocus}
+          disabled={status !== 'ready' && !value}
+          readOnly={status !== 'ready' && Boolean(value)}
           placeholder={s.capturePlaceholder}
           aria-label={s.quickCapture}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => setValue(e.target.value.slice(0, 300))}
           onCompositionStart={() => {
             composing.current = true;
           }}
@@ -83,40 +164,56 @@ export function CaptureBar({ focusToday, autoFocus = false }: Props) {
             composing.current = false;
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (composing.current || e.nativeEvent.isComposing)) {
+            if (e.key === 'Enter' && (composing.current || e.nativeEvent.isComposing || e.keyCode === 229)) {
               e.preventDefault();
             }
           }}
         />
+        <button
+          type="button"
+          className={styles.shelfToggle}
+          aria-label={s.captureDetails}
+          aria-expanded={shelfOpen}
+          aria-controls="capture-shelf"
+          disabled={status !== 'ready'}
+          onClick={() => setShelfOpen((open) => !open)}
+        >
+          <SlidersIcon />
+        </button>
         <span className={styles.captureHint}>
-          {s.quickCapture} <kbd>⌘K</kbd>
+          {s.quickCapture} <kbd>Ctrl I</kbd>
         </span>
       </form>
       <AnimatePresence>
-        {hasMeta && parsed && (
+        {(shelfOpen || hasMeta) && (
           <motion.div
+            id="capture-shelf"
             className={styles.preview}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18 }}
-            aria-hidden
           >
-            {parsed.date && (
+            {parsed?.date && (
               <span className={styles.chip}>
                 <CalendarIcon /> {dateLabel}
               </span>
             )}
-            {parsed.project && (
+            {parsed?.project && (
               <span className={styles.chip}>
                 <FolderIcon /> {parsed.project}
               </span>
             )}
-            {parsed.tags.map((tag) => (
+            {parsed?.tags.map((tag) => (
               <span key={tag} className={styles.chip}>
                 #{tag}
               </span>
             ))}
+            {shelfOpen && (
+              <button type="button" className={styles.detailsBtn} onClick={openDetails}>
+                {s.captureDetails}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

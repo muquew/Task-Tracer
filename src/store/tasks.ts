@@ -100,7 +100,7 @@ interface TaskState {
     options?: { toast?: string | undefined; undoable?: boolean; silent?: boolean },
   ) => Promise<boolean>;
   undo: () => Promise<void>;
-  addFromCapture: (raw: string, focusToday: boolean) => Promise<QuickAddResult | null>;
+  addFromCapture: (raw: string, focusToday: boolean, description?: string) => Promise<QuickAddResult | null>;
   createTask: (fields: NewTaskFields) => Promise<Task | null>;
   updateTask: (id: number, patch: Partial<Task>, toast?: string) => Promise<boolean>;
   toggleComplete: (id: number) => Promise<void>;
@@ -452,7 +452,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  addFromCapture: async (raw, focusToday) => {
+  addFromCapture: async (raw, focusToday, description) => {
     const now = new Date();
     const parsed = parseQuickAddInput(raw, {
       names: taskInputNames(get().tasks),
@@ -465,6 +465,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
     const task = await get().createTask({
       name: parsed.name,
+      ...(description ? { description } : {}),
       project: parsed.project,
       tags: parsed.tags,
       dueLocalDate: parsed.date || null,

@@ -278,3 +278,54 @@
     grid-template-columns: 1fr;
   }
 }
+.tagField {
+  position: relative;
+}
+.tagSuggestions {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px;
+  border-radius: 14px;
+  background: var(--glass2);
+  border: 0.5px solid var(--hair2);
+  box-shadow: var(--spec), var(--shadow);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+}
+.tagSuggestions button {
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--fill);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 540;
+}
+.tagSuggestions button:hover,
+.tagSuggestions .tagOptionActive {
+  background: var(--accent);
+  color: #fff;
+}
+.dragHandle {
+  width: 26px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+  cursor: grab;
+  border-radius: 8px;
+  touch-action: none;
+}
+.dragHandle:active {
+  cursor: grabbing;
+}
+.dragHandle svg {
+  width: 16px;
+  height: 16px;
+}

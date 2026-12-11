@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { useStrings } from '../i18n/ui';
-import { useThemeStore } from '../store/theme';
 import { useUiStore } from '../store/ui';
 import {
+  currentBackupFreshness,
   isActive,
   isOverdue,
   localDateKey,
@@ -16,26 +17,27 @@ import {
   ClockIcon,
   FlagIcon,
   InboxIcon,
-  MoonIcon,
   SlidersIcon,
   SunIcon,
   XIcon,
 } from './icons';
 import styles from './Sidebar.module.css';
+import sheet from './Sheet.module.css';
 
 export function Sidebar() {
   const s = useStrings();
   const tasks = useTaskStore((st) => st.tasks);
   const savedViews = useTaskStore((st) => st.savedViews);
   const deleteView = useTaskStore((st) => st.deleteView);
+  const revision = useTaskStore((st) => st.revision);
   const lastBackupAt = useTaskStore((st) => st.lastBackupAt);
-  const resolvedTheme = useThemeStore((st) => st.resolved);
-  const toggleTheme = useThemeStore((st) => st.toggle);
+  const backupCoverage = useTaskStore((st) => st.backupCoverage);
+  const [deletingView, setDeletingView] = useState<{ id: string; name: string } | null>(null);
   const route = useUiStore((st) => st.route);
   const navigate = useUiStore((st) => st.navigate);
   const setLibrary = useUiStore((st) => st.setLibrary);
   const applySavedView = useUiStore((st) => st.applySavedView);
-  const setPaletteOpen = useUiStore((st) => st.setPaletteOpen);
+  const openSettings = useUiStore((st) => st.openSettings);
 
   const now = new Date();
   const todayKey = localDateKey(now);
@@ -157,13 +159,16 @@ export function Sidebar() {
         <div key={v.id} className={styles.savedRow}>
           <button type="button" className={styles.saved} onClick={() => applySavedView(v)}>
             <FlagIcon />
-            {v.name}
+            <span>
+              {v.name}
+              {v.searchQuery && <small className={styles.savedMeta}>{v.searchQuery}</small>}
+            </span>
           </button>
           <button
             type="button"
             className={styles.savedDelete}
             aria-label={`${s.deleteView}: ${v.name}`}
-            onClick={() => void deleteView(v.id)}
+            onClick={() => setDeletingView({ id: v.id, name: v.name })}
           >
             <XIcon />
           </button>
@@ -171,22 +176,59 @@ export function Sidebar() {
       ))}
 
       <div className={styles.sideFoot}>
-        <button type="button" className={styles.footItem} onClick={() => setPaletteOpen(true)}>
+        <button type="button" className={styles.footItem} onClick={() => openSettings('data')}>
           <SlidersIcon />
           {s.settingsData}
-          <kbd className={styles.kbd}>⌘K</kbd>
+          <kbd className={styles.kbd}>Ctrl M</kbd>
         </button>
-        <button type="button" className={styles.footItem} onClick={toggleTheme}>
-          <MoonIcon />
-          {resolvedTheme === 'dark' ? s.lightMode : s.darkMode}
-        </button>
-        <div className={styles.backup}>
+        <button type="button" className={styles.backup} onClick={() => openSettings('data')}>
           <span
-            className={`${styles.backupDot} ${lastBackupAt === null ? styles.backupDotStale : ''}`}
+            className={`${styles.backupDot} ${
+              currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
+                ? styles.backupDotStale
+                : ''
+            }`}
           />
-          {lastBackupAt === null ? s.notBackedUp : s.backedUp}
-        </div>
+          {currentBackupFreshness({ tasks, revision, lastBackupAt, backupCoverage }).due
+            ? s.backupDue
+            : s.backedUp}
+        </button>
       </div>
+      <Dialog.Root
+        open={deletingView !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingView(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className={sheet.overlay} />
+          <Dialog.Content className={sheet.sheet} aria-describedby={undefined}>
+            <div className={sheet.head}>
+              <Dialog.Title>
+                {s.deleteView}: {deletingView?.name}
+              </Dialog.Title>
+              <Dialog.Close className={sheet.closeBtn} aria-label={s.close}>
+                <XIcon />
+              </Dialog.Close>
+            </div>
+            <div className={sheet.foot}>
+              <button type="button" className={sheet.btn} autoFocus onClick={() => setDeletingView(null)}>
+                {s.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${sheet.btn} ${sheet.btnDanger}`}
+                onClick={() => {
+                  if (deletingView) void deleteView(deletingView.id);
+                  setDeletingView(null);
+                }}
+              >
+                {s.confirmAction}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </aside>
   );
 }

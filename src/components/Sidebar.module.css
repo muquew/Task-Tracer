@@ -223,3 +223,21 @@
 .kbd {
   margin-left: auto;
 }
+.savedMeta {
+  display: block;
+  color: var(--ink3);
+  font-size: 11.5px;
+  font-weight: 480;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+button.backup {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+}
+button.backup:hover {
+  background: var(--fill);
+}

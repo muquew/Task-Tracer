@@ -90,3 +90,30 @@
     display: none;
   }
 }
+.shelfToggle {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.shelfToggle:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--accent);
+}
+.shelfToggle svg {
+  width: 18px;
+  height: 18px;
+}
+.detailsBtn {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.detailsBtn:hover {
+  background: var(--accent-soft);
+}

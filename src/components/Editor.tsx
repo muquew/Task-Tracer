@@ -7,7 +7,7 @@ import { localDateKey, projectColor, summarizeProjects, useTaskStore } from '../
 import { useUiStore } from '../store/ui';
 import { useStrings } from '../i18n/ui';
 import { showToast } from '../store/toast';
-import { ArchiveIcon, CheckIcon, PlusIcon, TrashIcon, XIcon } from './icons';
+import { ArchiveIcon, CheckIcon, GripIcon, PlusIcon, TrashIcon, XIcon } from './icons';
 import sheet from './Sheet.module.css';
 import styles from './Editor.module.css';
 
@@ -23,6 +23,7 @@ interface Draft {
   dueDate: string;
   dueTime: string;
   reminderOffset: number;
+  reminderRepeat: number;
   repeatType: RepeatType;
   repeatInterval: number;
   repeatWeekdays: number[];
@@ -43,6 +44,7 @@ function draftFromTask(task: Task): Draft {
     dueDate: task.dueLocalDate ?? '',
     dueTime: task.dueLocalTime ?? '23:59',
     reminderOffset: task.reminderOffset,
+    reminderRepeat: task.reminderRepeat,
     repeatType: task.repeatType,
     repeatInterval: task.repeatInterval,
     repeatWeekdays: task.repeatWeekdays,
@@ -53,17 +55,28 @@ function draftFromTask(task: Task): Draft {
   };
 }
 
-function emptyDraft(prefill: { project?: string; focusDate?: string | null; name?: string } | null): Draft {
+function emptyDraft(
+  prefill: {
+    project?: string;
+    focusDate?: string | null;
+    name?: string;
+    description?: string;
+    tags?: string[];
+    dueDate?: string | null;
+    dueTime?: string | null;
+  } | null,
+): Draft {
   return {
     target: 'new',
     name: prefill?.name ?? '',
-    description: '',
+    description: prefill?.description ?? '',
     project: prefill?.project ?? '',
-    tagsInput: '',
-    hasDue: false,
-    dueDate: localDateKey(new Date()),
-    dueTime: '23:59',
+    tagsInput: formatTagsInput(prefill?.tags ?? []),
+    hasDue: Boolean(prefill?.dueDate),
+    dueDate: prefill?.dueDate ?? localDateKey(new Date()),
+    dueTime: prefill?.dueTime ?? '23:59',
     reminderOffset: 15,
+    reminderRepeat: -1,
     repeatType: 'none',
     repeatInterval: 1,
     repeatWeekdays: [1],
@@ -99,6 +112,9 @@ export function Editor() {
   const [initial, setInitial] = useState<string>('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [weekdayError, setWeekdayError] = useState(false);
+  const [tagOpen, setTagOpen] = useState(false);
+  const [tagIndex, setTagIndex] = useState(-1);
+  const [dragSubtask, setDragSubtask] = useState<number | null>(null);
   const nameRef = useRef<HTMLTextAreaElement>(null);
   const returnFocus = useRef<Element | null>(null);
 
@@ -153,13 +169,20 @@ export function Editor() {
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
-  const close = () => {
+  const close = (saved = false) => {
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
       /* ignore */
     }
+    const fromCapture = prefill?.fromCapture;
     closeEditor();
+    if (fromCapture) {
+      window.dispatchEvent(
+        new CustomEvent(saved ? 'task-tracer:capture-clear' : 'task-tracer:capture-focus'),
+      );
+      return;
+    }
     const el = returnFocus.current;
     if (el instanceof HTMLElement) requestAnimationFrame(() => el.focus());
   };
@@ -201,12 +224,13 @@ export function Editor() {
         dueLocalDate: draft.hasDue ? draft.dueDate : null,
         dueLocalTime: draft.hasDue ? draft.dueTime : null,
         reminderOffset: draft.hasDue ? draft.reminderOffset : -1,
+        reminderRepeat: draft.hasDue && draft.reminderOffset !== -1 ? draft.reminderRepeat : -1,
         repeatType: draft.hasDue ? draft.repeatType : 'none',
         repeatInterval: draft.repeatInterval,
         repeatWeekdays: draft.repeatWeekdays,
         repeatPaused: draft.repeatPaused,
       });
-      if (created) close();
+      if (created) close(true);
       return;
     }
     const original = task as Task;
@@ -214,14 +238,16 @@ export function Editor() {
       ? dates.createDueFields(draft.dueDate, draft.dueTime, original.dueTimeZone ?? undefined)
       : dates.clearDueFields();
     const reminderChanged =
-      draft.reminderOffset !== original.reminderOffset || !draft.hasDue;
+      draft.reminderOffset !== original.reminderOffset ||
+      draft.reminderRepeat !== original.reminderRepeat ||
+      !draft.hasDue;
     const ok = await updateTask(
       draft.target,
       {
         ...common,
         ...due,
         reminderOffset: draft.hasDue ? draft.reminderOffset : -1,
-        reminderRepeat: draft.hasDue ? original.reminderRepeat : -1,
+        reminderRepeat: draft.hasDue && draft.reminderOffset !== -1 ? draft.reminderRepeat : -1,
         repeatType: draft.hasDue ? draft.repeatType : 'none',
         repeatInterval: draft.repeatInterval,
         repeatWeekdays: draft.repeatWeekdays,
@@ -230,7 +256,7 @@ export function Editor() {
       },
       s.savedToast,
     );
-    if (ok) close();
+    if (ok) close(true);
   };
 
   const reminderOptions = [-1, 0, 15, 30, 60, 1440];
@@ -238,10 +264,17 @@ export function Editor() {
   const reminderLabel = (v: number) => {
     if (v === -1) return s.reminderOff;
     if (v === 0) return s.reminderAtDue;
+    if (v < 0) return `${s.reminderAfter} ${Math.abs(v)} ${s.minutes}`;
     if (v < 60) return `${s.reminderBefore} ${v} ${s.minutes}`;
     if (v < 1440) return `${s.reminderBefore} ${v / 60} ${s.hours}`;
     return `${s.reminderBefore} ${v / 1440} ${s.days}`;
   };
+  const reminderRepeatOptions = [-1, 5, 10, 15, 30, 60];
+  if (!reminderRepeatOptions.includes(draft.reminderRepeat)) {
+    reminderRepeatOptions.push(draft.reminderRepeat);
+  }
+  const reminderRepeatLabel = (v: number) =>
+    v <= 0 ? s.repeatNone : `${s.reminderEvery} ${v} ${s.minutes}`;
 
   const repeatOptions: { value: RepeatType; label: string }[] = [
     { value: 'none', label: s.repeatNone },
@@ -252,6 +285,36 @@ export function Editor() {
     { value: 'monthly-last', label: s.repeatMonthlyLast },
     { value: 'custom', label: s.repeatCustom },
   ];
+
+  const existingTags = [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const tagSegment = (() => {
+    const value = draft.tagsInput;
+    let start = 0;
+    let quoted = false;
+    for (let i = 0; i < value.length; i++) {
+      if (value[i] === '"') {
+        if (quoted && value[i + 1] === '"') i++;
+        else quoted = !quoted;
+      } else if (value[i] === ',' && !quoted) start = i + 1;
+    }
+    return { start, text: value.slice(start).trim().replace(/^#/, '').replace(/^"|"$/g, '') };
+  })();
+  const chosenTags = new Set(parseTagsInput(draft.tagsInput).map((tag) => tag.toLowerCase()));
+  const tagSuggestions = existingTags.filter(
+    (tag) =>
+      !chosenTags.has(tag.toLowerCase()) &&
+      (tagSegment.text === '' ||
+        tag.toLowerCase().includes(tagSegment.text.toLowerCase())),
+  );
+  const insertTag = (tag: string) => {
+    const before = draft.tagsInput.slice(0, tagSegment.start);
+    const quoted = /[",\s]/.test(tag) ? `"${tag.replace(/"/g, '""')}"` : tag;
+    set({ tagsInput: `${before}${before && !before.endsWith(' ') ? ' ' : ''}${quoted}, ` });
+    setTagIndex(-1);
+    setTagOpen(true);
+  };
 
   return (
     <Dialog.Root
@@ -324,13 +387,77 @@ export function Editor() {
                   </datalist>
                 </span>
               </label>
-              <label className={styles.field}>
+              <label className={`${styles.field} ${styles.tagField}`}>
                 <span>{s.tags}</span>
                 <input
                   value={draft.tagsInput}
                   placeholder={s.tagsPlaceholder}
-                  onChange={(e) => set({ tagsInput: e.target.value })}
+                  role="combobox"
+                  aria-expanded={tagOpen && tagSuggestions.length > 0}
+                  aria-controls="editor-tag-suggestions"
+                  aria-activedescendant={
+                    tagIndex >= 0 ? `editor-tag-option-${tagIndex}` : undefined
+                  }
+                  autoComplete="off"
+                  onFocus={() => setTagOpen(true)}
+                  onBlur={() => window.setTimeout(() => setTagOpen(false), 120)}
+                  onChange={(e) => {
+                    set({ tagsInput: e.target.value });
+                    setTagOpen(true);
+                    setTagIndex(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === 'ArrowDown' && tagSuggestions.length > 0) {
+                      e.preventDefault();
+                      setTagOpen(true);
+                      setTagIndex((i) => (i + 1) % tagSuggestions.length);
+                    } else if (e.key === 'ArrowUp' && tagSuggestions.length > 0) {
+                      e.preventDefault();
+                      setTagOpen(true);
+                      setTagIndex(
+                        (i) => (i - 1 + tagSuggestions.length) % tagSuggestions.length,
+                      );
+                    } else if (e.key === 'Enter' && tagOpen && tagIndex >= 0) {
+                      e.preventDefault();
+                      const tag = tagSuggestions[tagIndex];
+                      if (tag) insertTag(tag);
+                    } else if (e.key === 'Escape' && tagOpen) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTagOpen(false);
+                      setTagIndex(-1);
+                    } else if (e.key === 'Tab') {
+                      setTagOpen(false);
+                      setTagIndex(-1);
+                    }
+                  }}
                 />
+                {tagOpen && tagSuggestions.length > 0 && (
+                  <span
+                    className={styles.tagSuggestions}
+                    id="editor-tag-suggestions"
+                    role="listbox"
+                    aria-label={s.tagSuggestions}
+                  >
+                    {tagSuggestions.map((tag, index) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        id={`editor-tag-option-${index}`}
+                        role="option"
+                        aria-selected={index === tagIndex}
+                        className={index === tagIndex ? styles.tagOptionActive : ''}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          insertTag(tag);
+                        }}
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </label>
             </div>
 
@@ -375,6 +502,20 @@ export function Editor() {
                       {reminderOptions.map((v) => (
                         <option key={v} value={v}>
                           {reminderLabel(v)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>{s.reminderRepeatLabel}</span>
+                    <select
+                      value={draft.reminderRepeat}
+                      disabled={draft.reminderOffset === -1}
+                      onChange={(e) => set({ reminderRepeat: Number(e.target.value) })}
+                    >
+                      {reminderRepeatOptions.map((v) => (
+                        <option key={v} value={v}>
+                          {reminderRepeatLabel(v)}
                         </option>
                       ))}
                     </select>
@@ -462,8 +603,43 @@ export function Editor() {
 
             <div className={styles.subHead}>{s.subtasks}</div>
             <ul className={styles.subList}>
-              {draft.subtasks.map((sub) => (
-                <li key={sub.id} className={styles.subItem}>
+              {draft.subtasks.map((sub, index) => (
+                <li
+                  key={sub.id}
+                  className={styles.subItem}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragSubtask === null || dragSubtask === index) return;
+                    const next = [...draft.subtasks];
+                    const [moved] = next.splice(dragSubtask, 1);
+                    if (!moved) return;
+                    next.splice(index, 0, moved);
+                    setDragSubtask(index);
+                    set({ subtasks: next });
+                  }}
+                  onDrop={() => setDragSubtask(null)}
+                >
+                  <button
+                    type="button"
+                    draggable
+                    className={styles.dragHandle}
+                    aria-label={`${s.dragSubtask}: ${sub.text} (${index + 1}/${draft.subtasks.length})`}
+                    onDragStart={() => setDragSubtask(index)}
+                    onDragEnd={() => setDragSubtask(null)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                      e.preventDefault();
+                      const target = index + (e.key === 'ArrowUp' ? -1 : 1);
+                      if (target < 0 || target >= draft.subtasks.length) return;
+                      const next = [...draft.subtasks];
+                      const [moved] = next.splice(index, 1);
+                      if (!moved) return;
+                      next.splice(target, 0, moved);
+                      set({ subtasks: next });
+                    }}
+                  >
+                    <GripIcon />
+                  </button>
                   <button
                     type="button"
                     role="checkbox"

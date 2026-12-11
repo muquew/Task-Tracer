@@ -1,10 +1,20 @@
 import { create } from 'zustand';
 import type { ProjectFilter, SavedView, SavedViewFilter, SavedViewSort } from '../data/types';
 
+export type SettingsTab = 'appearance' | 'data' | 'experience' | 'cleanup' | 'help';
+
 export type Route =
   | { kind: 'today' }
   | { kind: 'library' }
-  | { kind: 'project'; name: string };
+  | { kind: 'project'; name: string }
+  | { kind: 'settings'; tab: SettingsTab };
+
+export interface CaptureRequest {
+  value: string;
+  description?: string;
+  /** Increment to refocus/replace even when value is unchanged. */
+  nonce: number;
+}
 
 export interface LibraryState {
   searchQuery: string;
@@ -21,11 +31,17 @@ interface UiState {
   library: LibraryState;
   /** Task id being edited, 'new' for create, null closed. */
   editor: number | 'new' | null;
-  editorPrefill: { project?: string; focusDate?: string | null; name?: string } | null;
+  editorPrefill: { project?: string; focusDate?: string | null; name?: string; description?: string; tags?: string[]; dueDate?: string | null; dueTime?: string | null; fromCapture?: boolean } | null;
   paletteOpen: boolean;
   focusTaskId: number | null;
   chooseOpen: boolean;
+  returnRoute: Route;
+  captureRequest: CaptureRequest | null;
   navigate: (route: Route) => void;
+  openSettings: (tab?: SettingsTab) => void;
+  closeSettings: () => void;
+  requestCapture: (request: Omit<CaptureRequest, 'nonce'>) => void;
+  clearCaptureRequest: () => void;
   setLibrary: (patch: Partial<LibraryState>) => void;
   applySavedView: (view: SavedView) => void;
   openEditor: (
@@ -53,7 +69,26 @@ export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   focusTaskId: null,
   chooseOpen: false,
-  navigate: (route) => set({ route }),
+  returnRoute: { kind: 'today' },
+  captureRequest: null,
+  navigate: (route) =>
+    set((st) => ({
+      route,
+      returnRoute:
+        route.kind === 'settings' && st.route.kind !== 'settings' ? st.route : st.returnRoute,
+    })),
+  openSettings: (tab = 'data') =>
+    set((st) => ({
+      route: { kind: 'settings', tab },
+      returnRoute: st.route.kind === 'settings' ? st.returnRoute : st.route,
+    })),
+  closeSettings: () => set((st) => ({ route: st.returnRoute })),
+  requestCapture: (request) =>
+    set((st) => ({
+      route: { kind: 'today' },
+      captureRequest: { ...request, nonce: (st.captureRequest?.nonce ?? 0) + 1 },
+    })),
+  clearCaptureRequest: () => set({ captureRequest: null }),
   setLibrary: (patch) => set((st) => ({ library: { ...st.library, ...patch } })),
   applySavedView: (view) =>
     set((st) => ({
