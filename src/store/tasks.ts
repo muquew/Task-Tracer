@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import type { SavedView, Task } from '../data/types';
+import { openTaskRepository, type TaskRepository } from '../data/repository';
+import { normalizeLoadedTasks } from '../data/normalize';
+import { parseTaskBackup, parseSavedViewsBackup } from '../data/backup';
 
 export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
@@ -15,18 +18,87 @@ interface TaskState {
   seedDevFixture: () => Promise<void>;
 }
 
-/**
- * Store shell for M0; repository wiring replaces the stub actions in M1
- * without changing this interface.
- */
-export const useTaskStore = create<TaskState>(() => ({
+let repository: TaskRepository | null = null;
+let observedRevision = 0;
+
+async function ensureRepository(): Promise<TaskRepository> {
+  if (!repository) {
+    repository = await openTaskRepository({
+      onVersionChange: () => {
+        repository = null;
+        useTaskStore.setState({ status: 'unavailable' });
+      },
+    });
+  }
+  return repository;
+}
+
+export const useTaskStore = create<TaskState>((set, get) => ({
   status: 'loading',
   tasks: [],
   savedViews: [],
   lastBackupAt: null,
-  load: async () => {},
-  toggleComplete: async () => {},
-  seedDevFixture: async () => {},
+
+  load: async () => {
+    try {
+      const repo = await ensureRepository();
+      const snapshot = await repo.readTaskSnapshot();
+      observedRevision = snapshot.taskRevision;
+      const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
+      if (changed) {
+        const receipt = await repo.updateTasks(tasks, observedRevision);
+        observedRevision = receipt.taskRevision;
+      }
+      const [savedViews, backupStatus] = await Promise.all([
+        repo.getSavedViews(),
+        repo.getTaskBackupStatus(),
+      ]);
+      set({
+        status: 'ready',
+        tasks,
+        savedViews,
+        lastBackupAt: backupStatus.lastBackupAt
+          ? new Date(backupStatus.lastBackupAt).getTime()
+          : null,
+      });
+    } catch {
+      set({ status: 'unavailable' });
+    }
+  },
+
+  toggleComplete: async (id) => {
+    const task = get().tasks.find((t) => t.id === id);
+    if (!task) return;
+    const updated: Task = {
+      ...task,
+      completed: !task.completed,
+      completedAt: task.completed ? null : new Date().toISOString(),
+    };
+    // Optimistic; roll back by reloading on conflict.
+    set({ tasks: get().tasks.map((t) => (t.id === id ? updated : t)) });
+    try {
+      const repo = await ensureRepository();
+      const receipt = await repo.updateTask(updated, observedRevision);
+      observedRevision = receipt.taskRevision;
+    } catch {
+      await get().load();
+    }
+  },
+
+  seedDevFixture: async () => {
+    if (!import.meta.env.DEV) return;
+    const [{ default: richFixture }, { default: viewsFixture }] = await Promise.all([
+      import('../dev/rich-fixture.json'),
+      import('../dev/saved-views-fixture.json'),
+    ]);
+    const repo = await ensureRepository();
+    const parsed = parseTaskBackup(richFixture);
+    const receipt = await repo.replaceAll(parsed.tasks, observedRevision);
+    observedRevision = receipt.taskRevision;
+    const views = parseSavedViewsBackup(viewsFixture);
+    await repo.updateSavedViews(() => views);
+    await get().load();
+  },
 }));
 
 /** Deterministic project color from the muted palette in tokens.css. */
