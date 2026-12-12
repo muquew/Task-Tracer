@@ -215,7 +215,7 @@ export function TodayView() {
           </p>
         )}
 
-        <div className={styles.captureWrap}>
+        <div className={styles.captureWrap} data-tour="capture">
           <CaptureBar focusToday />
         </div>
 
@@ -223,6 +223,7 @@ export function TodayView() {
           <button
             type="button"
             className={styles.chooseBtn}
+            data-tour="choose"
             disabled={status !== 'ready'}
             aria-label={
               carryoverCount > 0
@@ -269,6 +270,7 @@ export function TodayView() {
             <button
               type="button"
               className={styles.nextFocusBtn}
+              data-tour="focus"
               aria-label={`${s.startFocus}: ${nextUp.name}`}
               disabled={status !== 'ready'}
               onClick={() => setFocusTask(nextUp.id)}

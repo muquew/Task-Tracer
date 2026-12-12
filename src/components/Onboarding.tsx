@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStrings } from '../i18n/ui';
 import { writeLocal } from '../local-storage';
 import { useUiStore } from '../store/ui';
@@ -8,63 +7,128 @@ import styles from './Onboarding.module.css';
 
 export const ONBOARDING_KEY = 'onboarding-done';
 
+interface Rect { x: number; y: number; w: number; h: number }
+
 /**
- * Three-step light intro: capture → pick for today → focus.
- * One line per step, skippable, shown once (persisted), replayable
- * from Help and Settings > Appearance.
+ * Spotlight tour: capture → pick for today → focus. The page dims,
+ * a rounded cutout rings the real control, and a tooltip bubble
+ * explains it. Skippable, shown once (persisted), replayable from
+ * Help and Settings.
  */
 export function Onboarding() {
   const s = useStrings();
   const open = useUiStore((st) => st.onboardingOpen);
   const setOpen = useUiStore((st) => st.setOnboardingOpen);
+  const navigate = useUiStore((st) => st.navigate);
   const [step, setStep] = useState(0);
+  const [rect, setRect] = useState<Rect | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  // Next is the primary action: focus it on open and each step,
-  // so Enter/Space walks the intro without hunting.
-  useEffect(() => {
-    if (open) nextRef.current?.focus();
-  }, [open, step]);
-
   const steps = [
-    { icon: <PlusIcon size={24} />, title: s.quickCapture, line: s.onboardingCapture },
-    { icon: <AddToTodayIcon size={24} />, title: s.chooseTasks, line: s.onboardingPick },
-    { icon: <FocusIcon size={24} />, title: s.startFocus, line: s.onboardingFocus },
+    { tour: 'capture', icon: <PlusIcon size={20} />, title: s.quickCapture, line: s.onboardingCapture },
+    { tour: 'choose', icon: <AddToTodayIcon size={20} />, title: s.chooseTasks, line: s.onboardingPick },
+    { tour: 'focus', icon: <FocusIcon size={20} />, title: s.startFocus, line: s.onboardingFocus },
   ];
   const current = steps[step] ?? steps[0]!;
 
-  const finish = () => {
+  const finish = useCallback(() => {
     writeLocal(ONBOARDING_KEY, '1');
     setOpen(false);
     setStep(0);
-  };
+    setRect(null);
+  }, [setOpen]);
 
-  // Esc / overlay dismiss persists like Skip: an intro the user
-  // waved away must not greet every visit. It stays replayable
-  // from Help and Settings > Appearance.
-  const dismiss = finish;
+  // Tour targets live on Today; replaying from Settings goes there.
+  useEffect(() => {
+    if (open) navigate({ kind: 'today' });
+  }, [open, navigate]);
+
+  const measure = useCallback(() => {
+    const el = document.querySelector(`[data-tour="${current.tour}"]`) ?? document.querySelector('[data-tour="choose"]');
+    if (!el) { setRect(null); return; }
+    const r = el.getBoundingClientRect();
+    const pad = 8;
+    setRect({ x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 });
+  }, [current.tour]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = document.querySelector(`[data-tour="${current.tour}"]`);
+    el?.scrollIntoView({ block: 'center', behavior: 'auto' });
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    nextRef.current?.focus();
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [open, step, current.tour, measure]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') finish();
+      if (e.key === 'Tab') {
+        // Two controls only: keep focus inside the bubble.
+        const focusables = document.querySelectorAll<HTMLElement>('[data-tour-bubble] button');
+        const list = [...focusables];
+        const idx = list.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        const next = e.shiftKey
+          ? list[(idx - 1 + list.length) % list.length]
+          : list[(idx + 1) % list.length];
+        next?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, finish]);
+
+  if (!open) return null;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const bubbleW = Math.min(320, vw - 32);
+  let bubbleStyle: React.CSSProperties;
+  if (rect) {
+    const below = rect.y + rect.h + 14;
+    const placeBelow = below + 190 < vh;
+    bubbleStyle = {
+      width: bubbleW,
+      left: Math.max(16, Math.min(rect.x, vw - bubbleW - 16)),
+      top: placeBelow ? below : Math.max(16, rect.y - 204),
+    };
+  } else {
+    bubbleStyle = { width: bubbleW, left: (vw - bubbleW) / 2, top: vh / 2 - 100 };
+  }
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) dismiss();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content
-          className={styles.card}
-          aria-describedby={undefined}
-          onOpenAutoFocus={(e) => {
-            // Next, not Skip, is the primary action.
-            e.preventDefault();
-            nextRef.current?.focus();
-          }}
-        >
-          <div className={styles.icon}>{current.icon}</div>
-          <Dialog.Title className={styles.title}>{current.title}</Dialog.Title>
-          <p className={styles.line}>{current.line}</p>
+    <div className={styles.root}>
+      {rect ? (
+        <div
+          className={styles.spotlight}
+          data-tour-spotlight
+          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+        />
+      ) : (
+        <div className={styles.dim} />
+      )}
+      <div
+        className={styles.bubble}
+        data-tour-bubble
+        role="dialog"
+        aria-modal="true"
+        aria-label={current.title}
+        style={bubbleStyle}
+      >
+        <div className={styles.head}>
+          <span className={styles.icon}>{current.icon}</span>
+          <h2 className={styles.title}>{current.title}</h2>
+        </div>
+        <p className={styles.line}>{current.line}</p>
+        <div className={styles.footer}>
           <div className={styles.dots} aria-hidden>
             {steps.map((_, i) => (
               <span key={i} className={i === step ? styles.dotOn : styles.dot} />
@@ -83,8 +147,8 @@ export function Onboarding() {
               {step < steps.length - 1 ? s.onboardingNext : s.onboardingDone}
             </button>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      </div>
+    </div>
   );
 }

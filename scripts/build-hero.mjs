@@ -17,23 +17,27 @@ import { chromium } from '@playwright/test';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const base = process.argv[2] ?? 'http://127.0.0.1:4179';
-const W = 1600;
-const H = 920;
+const W = 1280;
+const H = 760;
+const variant = process.argv[3] ?? 'b';
+const VARIANTS = { a:{top:.58,bot:.42,zoom:1.12}, b:{top:.68,bot:.32,zoom:1.02}, c:{top:.52,bot:.48,zoom:1.22} };
+const V = VARIANTS[variant] ?? VARIANTS.a;
 
 const TASKS = [
-  'Send weekly lab report today 09:30 #important /Lab',
+  'Send weekly lab report today 08:00 #important /Lab',
+  'Reply to collaborator about the schedule today 10:30 /Work',
   'Review experiment results today 18:00 #research /Paper',
   'Finish reading chapter 4 today 20:00 /Personal',
+  'Book gym session for the weekend today 21:30 #health /Life',
   'Water the plants /Life',
   'Book train tickets /Personal',
   'Tidy the desk /Life',
-  'Plan the weekend hike /Life',
 ];
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
   viewport: { width: W, height: H },
-  deviceScaleFactor: 1.28,
+  deviceScaleFactor: 1.6,
   locale: 'en-US',
   timezoneId: 'Asia/Tokyo',
   reducedMotion: 'reduce',
@@ -70,6 +74,8 @@ async function shot(theme) {
     }
   });
   // Move pointer off interactive elements; no hover states in hero.
+  await page.getByText(/REVIEW BRIEF/i).click().catch(() => {});
+  await page.waitForTimeout(400);
   await page.mouse.move(W - 4, H - 4);
   await page.waitForTimeout(200);
   return page.screenshot({ type: 'png' });
@@ -80,7 +86,7 @@ const dark = await shot('dark');
 
 // Composite: light left of the diagonal, dark right of it.
 const out = await page.evaluate(
-  async ({ lightB64, darkB64 }) => {
+  async ({ lightB64, darkB64, V }) => {
     const load = (b64) =>
       new Promise((res, rej) => {
         const img = new Image();
@@ -95,14 +101,28 @@ const out = await page.evaluate(
     canvas.width = w;
     canvas.height = h;
     const c = canvas.getContext('2d');
+    // Warm stage backdrop; UI floats as a card (the old hero's impact).
+    const bg = c.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#f3ead9'); bg.addColorStop(1, '#e7dcc4');
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    const m = Math.round(w * 0.035);
+    const cw = w - m * 2, ch = h - m * 2;
+    c.save();
+    c.shadowColor = 'rgba(60,45,20,0.35)'; c.shadowBlur = w * 0.03; c.shadowOffsetY = h * 0.018;
+    c.beginPath(); c.roundRect(m, m, cw, ch, Math.round(w * 0.016));
+    c.fillStyle = '#fff'; c.fill();
+    c.restore();
+    c.save();
+    c.beginPath(); c.roundRect(m, m, cw, ch, Math.round(w * 0.016)); c.clip();
+    c.translate(m, m); c.scale(cw / w, ch / h);
     const r = Math.round(w * 0.018);
-    c.beginPath();
-    c.roundRect(1, 1, w - 2, h - 2, r);
-    c.clip();
     // Seam: top at 63% width, bottom at 37% — the day tipping over.
-    const topX = w * 0.63;
-    const botX = w * 0.37;
-    c.drawImage(di, 0, 0);
+    const topX = w * V.top;
+    const botX = w * V.bot;
+    const zw = w * V.zoom, zh = h * V.zoom, zx = (w - zw) / 2 + w * 0.022, zy = (h - zh) / 2 + h * 0.015;
+    c.filter = 'brightness(0.9) contrast(1.12) saturate(1.08)';
+    c.drawImage(di, zx, zy, zw, zh);
+    c.filter = 'none';
     c.beginPath();
     c.moveTo(0, 0);
     c.lineTo(topX, 0);
@@ -111,20 +131,22 @@ const out = await page.evaluate(
     c.closePath();
     c.save();
     c.clip();
-    c.drawImage(li, 0, 0);
+    c.filter = 'brightness(1.05) contrast(1.06)';
+    c.drawImage(li, zx, zy, zw, zh);
+    c.filter = 'none';
     c.restore();
     // Amber seam line.
     c.beginPath();
     c.moveTo(topX, -4);
     c.lineTo(botX, h + 4);
     c.strokeStyle = '#e8a33d';
-    c.lineWidth = Math.max(3, w * 0.0022);
+    c.lineWidth = Math.max(5, w * 0.0038);
     c.stroke();
     // Day-arc dot riding the seam, late morning position.
     const t = 0.3;
     const dx = topX + (botX - topX) * t;
     const dy = h * t;
-    const dr = w * 0.009;
+    const dr = w * 0.013;
     c.beginPath();
     c.arc(dx, dy, dr + w * 0.0035, 0, Math.PI * 2);
     c.fillStyle = '#171b28';
@@ -139,12 +161,13 @@ const out = await page.evaluate(
     c.strokeStyle = 'rgba(128,128,128,0.35)';
     c.lineWidth = 2;
     c.stroke();
+    c.restore();
     return canvas.toDataURL('image/webp', 0.9).split(',')[1];
   },
-  { lightB64: light.toString('base64'), darkB64: dark.toString('base64') },
+  { lightB64: light.toString('base64'), darkB64: dark.toString('base64'), V },
 );
 
-const dest = join(root, 'docs/assets/hero.webp');
+const dest = process.env.HERO_OUT ?? join(root, 'docs/assets/hero.webp');
 writeFileSync(dest, Buffer.from(out, 'base64'));
 console.log('hero written', dest.replace(root + '/', ''));
 await browser.close();
