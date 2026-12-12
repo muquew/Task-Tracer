@@ -157,7 +157,7 @@ test.describe('axe en', () => {
     await expect(dialog).toBeHidden();
 
     await page.keyboard.press('Control+k');
-    await expect(page.getByPlaceholder(/Search or type a command/)).toBeVisible();
+    await expect(page.getByPlaceholder(/Search tasks and commands/)).toBeVisible();
     await scan(page, 'en light Palette');
     await page.keyboard.press('Escape');
 
