@@ -81,6 +81,16 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // react-hooks 7's recommended set adds the React Compiler rules.
+      // This app does not use the compiler, and the four rules report
+      // 20 errors on established patterns (ref tokens mutated in
+      // handlers, storage refresh kicked off from effects). They stay
+      // off until/unless the compiler is adopted; rules-of-hooks and
+      // exhaustive-deps remain enforced via recommended above.
+      'react-hooks/refs': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/purity': 'off',
+      'react-hooks/immutability': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
