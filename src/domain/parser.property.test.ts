@@ -38,6 +38,8 @@ describe('quick-capture parser (property)', () => {
       'Work', '"quoted title"', '#"a b"', '/"x y"', '#', '/', '""', '"unclosed', 'a"b', '\\\\',
       '🎉', '任务😀', '13月40日', '0:00', '23:59', '1/1', 'today', 'tomorrow', 'due:本周',
       'project:实验室', '　', '\t', '​', 'é', 'ＡＢＣ', '#工作#生活', '//x', '##x',
+      'next', 'last', 'this', 'Friday', 'Mon', 'Sun', 'on', 'at', 'the', 'day', 'after',
+      'before', 'Dec', 'May', '25th', '2026', '3pm', 'pm', 'am', '12:30', '13pm', 'week',
     ];
     for (let i = 0; i < 6000; i++) {
       const n = 1 + Math.floor(rand() * 6);
@@ -76,7 +78,7 @@ describe('quick-capture parser (property)', () => {
 
 describe('capture hostile times', () => {
   it('impossible times do not produce invalid dueLocalTime', () => {
-    for (const raw of ['开会 24:00', '开会 25:99', '开会 9:99', '开会 99点', '开会 下午25点', '开会 12:60']) {
+    for (const raw of ['开会 24:00', '开会 25:99', '开会 9:99', '开会 99点', '开会 下午25点', '开会 12:60', 'meet 13pm', 'meet 0:30 am', 'meet 3:99pm', 'meet at 24 pm']) {
       const parsed = parseQuickAddInput(raw, { names: { projects: [], tags: [] }, now: NOW, dates });
       if (parsed.time) expect(parsed.time).toMatch(/^([01]\d|2[0-3]):[0-5]\d$/);
     }

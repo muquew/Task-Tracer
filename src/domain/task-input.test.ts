@@ -298,6 +298,148 @@ describe('parseQuickAddInput: time tokens', () => {
   });
 });
 
+describe('parseQuickAddInput: English date phrases', () => {
+  const sunday = localNoon(2026, 10, 25);
+
+  it('bare weekday names/abbreviations mean the nearest such day including today', () => {
+    expect(quick('Sunday A', sunday).date).toBe('2026-10-25');
+    expect(quick('Mon A', sunday).date).toBe('2026-10-26');
+    expect(quick('tuesday A', sunday).date).toBe('2026-10-27');
+    expect(quick('Wed A', sunday).date).toBe('2026-10-28');
+    expect(quick('THURSDAY A', sunday).date).toBe('2026-10-29');
+    expect(quick('Fri. A', sunday).date).toBe('2026-10-30');
+    expect(quick('Sat A', sunday).date).toBe('2026-10-31');
+    expect(quick('Tues A', sunday).date).toBe('2026-10-27');
+    expect(quick('Thurs A', sunday).date).toBe('2026-10-29');
+    // Same instant, same answer as the Chinese bare weekday.
+    expect(quick('Friday A', sunday).date).toBe(quick('周五 A', sunday).date);
+  });
+
+  it('this/next/last weekday use the Monday-based week, matching 本周/下周/上周', () => {
+    expect(quick('this Wednesday A', sunday).date).toBe('2026-10-21');
+    expect(quick('this Wednesday A', sunday).date).toBe(quick('本周三 A', sunday).date);
+    expect(quick('next Sunday A', sunday).date).toBe('2026-11-01');
+    expect(quick('next Friday A', sunday).date).toBe(quick('下周五 A', sunday).date);
+    expect(quick('last Monday A', sunday).date).toBe('2026-10-12');
+    expect(quick('last Monday A', sunday).date).toBe(quick('上周一 A', sunday).date);
+    expect(quick('next next Friday A', sunday).date).toBe('2026-11-06');
+    expect(quick('next next Friday A', sunday).date).toBe(quick('下下周五 A', sunday).date);
+    expect(quick('last last Monday A', sunday).date).toBe('2026-10-05');
+    expect(quick('Friday next week A', sunday)).toMatchObject({ name: 'A', date: '2026-10-30' });
+    expect(quick('Friday this week A', sunday)).toMatchObject({ name: 'A', date: '2026-10-23' });
+    expect(quick('Monday last week A', sunday).date).toBe('2026-10-12');
+    expect(quick('next Mon A', localNoon(2026, 12, 31)).date).toBe('2027-01-04');
+  });
+
+  it('day after tomorrow / day before yesterday match 后天/前天', () => {
+    expect(quick('day after tomorrow A')).toMatchObject({ name: 'A', date: '2026-03-03' });
+    expect(quick('Call mom the day after tomorrow')).toMatchObject({
+      name: 'Call mom',
+      date: '2026-03-03',
+    });
+    expect(quick('day before yesterday A')).toMatchObject({ name: 'A', date: '2026-02-27' });
+    expect(quick('the day before yesterday A').date).toBe(quick('前天 A').date);
+  });
+
+  it('month-name dates behave like 12月25日 / 2026-12-25', () => {
+    expect(quick('Dec 25 A')).toMatchObject({ name: 'A', date: '2026-12-25' });
+    expect(quick('December 25th A').date).toBe('2026-12-25');
+    expect(quick('25 Dec A').date).toBe('2026-12-25');
+    expect(quick('25th December A').date).toBe('2026-12-25');
+    expect(quick('Dec. 25, 2026 A')).toMatchObject({ name: 'A', date: '2026-12-25' });
+    expect(quick('25 December 2026 A')).toMatchObject({ name: 'A', date: '2026-12-25' });
+    expect(quick('December 25 2020 A').date).toBe('2020-12-25');
+    expect(quick('Sept 3 A').date).toBe('2026-09-03');
+    expect(quick('Party on the 25th of December')).toMatchObject({
+      name: 'Party',
+      date: '2026-12-25',
+    });
+    // Yearless rolls forward like 1/1; Feb 29 rolls to the next leap year.
+    expect(quick('Jan 1 A', localNoon(2026, 12, 31)).date).toBe('2027-01-01');
+    expect(quick('Feb 29 A', localNoon(2026, 3, 1)).date).toBe('2028-02-29');
+    expect(quick('Mar 1 A').date).toBe('2026-03-01');
+  });
+
+  it('impossible or incomplete English dates stay literal', () => {
+    expect(quick('Feb 30 A')).toMatchObject({ name: 'Feb 30 A', date: '' });
+    expect(quick('Dec 32 A')).toMatchObject({ name: 'Dec 32 A', date: '' });
+    // Explicit non-leap year does not fall back to rolling forward.
+    expect(quick('Feb 29 2026 A')).toMatchObject({ name: 'Feb 29 2026 A', date: '' });
+    expect(quick('March meeting')).toMatchObject({ name: 'March meeting', date: '' });
+    expect(quick('May go now')).toMatchObject({ name: 'May go now', date: '' });
+    expect(quick('next meeting')).toMatchObject({ name: 'next meeting', date: '' });
+    expect(quick('this week A')).toMatchObject({ name: 'this week A', date: '' });
+    expect(quick('Fridayish A')).toMatchObject({ name: 'Fridayish A', date: '' });
+  });
+
+  it('a leading "on" is consumed with its date phrase; only the first date wins', () => {
+    expect(quick('Meeting on Friday', sunday)).toMatchObject({
+      name: 'Meeting',
+      date: '2026-10-30',
+    });
+    expect(quick('Meeting on Dec 25')).toMatchObject({ name: 'Meeting', date: '2026-12-25' });
+    expect(quick('today next Friday A', sunday)).toMatchObject({
+      name: 'next Friday A',
+      date: '2026-10-25',
+    });
+    expect(quick('Friday Monday A', sunday)).toMatchObject({
+      name: 'Monday A',
+      date: '2026-10-30',
+    });
+  });
+});
+
+describe('parseQuickAddInput: English am/pm times', () => {
+  it('parses attached and spaced meridiem forms', () => {
+    expect(quick('A 3pm')).toMatchObject({ name: 'A', time: '15:00', date: '2026-03-01', implicitDate: true });
+    expect(quick('A 3 pm').time).toBe('15:00');
+    expect(quick('A 3:30pm').time).toBe('15:30');
+    expect(quick('A 3:30 PM').time).toBe('15:30');
+    expect(quick('A 9:05 am').time).toBe('09:05');
+    expect(quick('A 1:05 p.m.').time).toBe('13:05');
+    expect(quick('A 12am').time).toBe('00:00');
+    expect(quick('A 12pm').time).toBe('12:00');
+    expect(quick('A 12:30 am').time).toBe('00:30');
+    expect(quick('A 11:59pm').time).toBe('23:59');
+  });
+
+  it('rejects out-of-range meridiem times, leaving them in the title', () => {
+    expect(quick('A 13pm')).toMatchObject({ name: 'A 13pm', time: '', date: '' });
+    expect(quick('A 0pm')).toMatchObject({ name: 'A 0pm', time: '' });
+    expect(quick('A 24 pm')).toMatchObject({ name: 'A 24 pm', time: '' });
+    expect(quick('A 3:60pm')).toMatchObject({ name: 'A 3:60pm', time: '' });
+    expect(quick('A 3:5pm')).toMatchObject({ name: 'A 3:5pm', time: '' });
+  });
+
+  it('"at" is consumed with its time; only the first time wins', () => {
+    expect(quick('tomorrow at 3pm call')).toMatchObject({
+      name: 'call',
+      date: '2026-03-02',
+      time: '15:00',
+    });
+    expect(quick('tomorrow at 15:00 call')).toMatchObject({ name: 'call', time: '15:00' });
+    expect(quick('3pm 4 pm A')).toMatchObject({ name: '4 pm A', time: '15:00' });
+    expect(quick('look at the map')).toMatchObject({ name: 'look at the map', time: '' });
+  });
+
+  it('combines English date, time, project and tags in one line', () => {
+    expect(quick('Meeting on next Friday at 3:30 pm #work /Home', localNoon(2026, 10, 25))).toEqual({
+      implicitDate: false,
+      name: 'Meeting',
+      date: '2026-10-30',
+      time: '15:30',
+      project: 'Home',
+      tags: ['work'],
+    });
+    expect(quick('3pm Dec 25 party')).toMatchObject({
+      name: 'party',
+      date: '2026-12-25',
+      time: '15:00',
+      implicitDate: false,
+    });
+  });
+});
+
 describe('parseSearchQuery', () => {
   it('splits plain terms from qualifiers', () => {
     expect(parseSearchQuery('focus status:active due:today', names)).toMatchObject({

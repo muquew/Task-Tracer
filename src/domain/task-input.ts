@@ -259,9 +259,11 @@ interface QuickAddDateContext {
 
 /**
  * Parse one quick-capture line: `#tag` / `/project` tokens (quoted or
- * known multiword names), at most one date token and one time token
- * (first of each wins; the rest stay in the title). A time token alone
- * implies today. Impossible dates stay literal title text.
+ * known multiword names), at most one date and one time (first of each
+ * wins; the rest stay in the title). Dates/times may be multi-token
+ * English phrases (`next Friday`, `Dec 25`, `3:30 pm`) mirroring the
+ * Chinese grammar's semantics. A time alone implies today. Impossible
+ * dates stay literal title text.
  */
 export function parseQuickAddInput(rawInput: unknown, context: QuickAddContext): QuickAddResult {
   const dateContext: QuickAddDateContext = { now: new Date(context.now), dates: context.dates };
@@ -293,23 +295,17 @@ export function parseQuickAddInput(rawInput: unknown, context: QuickAddContext):
   const consumed = new Set<number>();
   let date = '';
   let time = '';
-  contentTokens.forEach((token, index) => {
-    if (!date) {
-      const parsedDate = parseQuickAddDateToken(token, dateContext);
-      if (parsedDate) {
-        date = parsedDate;
-        consumed.add(index);
-        return;
-      }
-    }
-    if (!time) {
-      const parsedTime = parseQuickAddTimeToken(token);
-      if (parsedTime) {
-        time = parsedTime;
-        consumed.add(index);
-      }
-    }
-  });
+  for (let index = 0; index < contentTokens.length; index += 1) {
+    const parsed =
+      (!date && matchQuickAddDate(contentTokens, index, dateContext)) ||
+      (!time && matchQuickAddTime(contentTokens, index)) ||
+      null;
+    if (!parsed) continue;
+    if (!date && parsed.kind === 'date') date = parsed.value;
+    else time = parsed.value;
+    for (let offset = 0; offset < parsed.consumed; offset += 1) consumed.add(index + offset);
+    index += parsed.consumed - 1;
+  }
   const implicitDate = Boolean(time && !date);
   if (implicitDate) date = dateContext.dates.formatDateInputValue(dateContext.now);
   return {
@@ -376,19 +372,196 @@ function parseQuickAddWeekdayToken(text: string, context: QuickAddDateContext): 
   const day = (
     { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 0 } as Record<string, number>
   )[match[2] as string] as number;
+  // Bare weekday: nearest such day, including today. 本/这/上/下…: that
+  // day in the referenced Monday-based week (may be past).
+  const weeks = match[1]
+    ? (({ 本: 0, 这: 0, 上: -1, 下: 1, 上上: -2, 下下: 2 } as Record<string, number>)[
+        match[1]
+      ] as number)
+    : null;
+  return formatDateWithOffset(weekdayOffset(day, weeks, context), context);
+}
+
+/** Day offset for a weekday: bare = nearest incl. today; otherwise the
+ *  day in the Monday-based week `weeks` away from the current week. */
+function weekdayOffset(day: number, weeks: number | null, context: QuickAddDateContext): number {
   const today = context.now.getDay();
-  let offset: number;
-  if (!match[1]) {
-    // Bare weekday: nearest such day, including today.
-    offset = (day - today + 7) % 7;
-  } else {
-    // 本/这/上/下…: that day in the referenced Monday-based week (may be past).
-    const weeks = ({ 本: 0, 这: 0, 上: -1, 下: 1, 上上: -2, 下下: 2 } as Record<string, number>)[
-      match[1]
-    ] as number;
-    offset = ((day + 6) % 7) - ((today + 6) % 7) + weeks * 7;
+  if (weeks === null) return (day - today + 7) % 7;
+  return ((day + 6) % 7) - ((today + 6) % 7) + weeks * 7;
+}
+
+interface QuickAddMatch {
+  kind: 'date' | 'time';
+  value: string;
+  /** How many content tokens the phrase spans. */
+  consumed: number;
+}
+
+const ENGLISH_WEEKDAYS: Record<string, number> = {
+  sun: 0, sunday: 0,
+  mon: 1, monday: 1,
+  tue: 2, tues: 2, tuesday: 2,
+  wed: 3, wednesday: 3,
+  thu: 4, thur: 4, thurs: 4, thursday: 4,
+  fri: 5, friday: 5,
+  sat: 6, saturday: 6,
+};
+
+const ENGLISH_MONTHS: Record<string, number> = {
+  jan: 1, january: 1,
+  feb: 2, february: 2,
+  mar: 3, march: 3,
+  apr: 4, april: 4,
+  may: 5,
+  jun: 6, june: 6,
+  jul: 7, july: 7,
+  aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10,
+  nov: 11, november: 11,
+  dec: 12, december: 12,
+};
+
+/** Lowercased token minus one trailing sentence punctuation mark, so
+ *  `Fri.` / `Friday,` still match; '' past the end of the token list. */
+function englishWord(token: string | undefined): string {
+  return token ? token.toLowerCase().replace(/[.,]$/, '') : '';
+}
+
+function matchQuickAddDate(
+  tokens: readonly string[],
+  index: number,
+  context: QuickAddDateContext,
+): QuickAddMatch | null {
+  const single = parseQuickAddDateToken(tokens[index] as string, context);
+  if (single) return { kind: 'date', value: single, consumed: 1 };
+  return matchEnglishDatePhrase(tokens, index, context);
+}
+
+/**
+ * English date phrases with the Chinese grammar's semantics: bare
+ * weekday = nearest incl. today （周五）, `this/next/last` (doubled for
+ * 下下/上上） weekday = that day in the referenced Monday-based week
+ * （下周五）, `day after tomorrow` = 后天， `day before yesterday` = 前天，
+ * and month-name dates (`Dec 25`, `25th December 2026`) behaving like
+ * `12月25日` / `2026-12-25` (yearless rolls forward, explicit year may
+ * be past, impossible dates stay literal). A leading `on` is consumed
+ * with the phrase it introduces.
+ */
+function matchEnglishDatePhrase(
+  tokens: readonly string[],
+  index: number,
+  context: QuickAddDateContext,
+): QuickAddMatch | null {
+  const first = englishWord(tokens[index]);
+  if (first === 'on' && englishWord(tokens[index + 1]) !== 'on') {
+    const rest = matchEnglishDatePhrase(tokens, index + 1, context);
+    return rest ? { ...rest, consumed: rest.consumed + 1 } : null;
   }
-  return formatDateWithOffset(offset, context);
+  // [the] day after tomorrow / [the] day before yesterday
+  const relativeStart = first === 'the' ? index + 1 : index;
+  if (englishWord(tokens[relativeStart]) === 'day') {
+    const direction = englishWord(tokens[relativeStart + 1]);
+    const anchor = englishWord(tokens[relativeStart + 2]);
+    const offset =
+      direction === 'after' && anchor === 'tomorrow'
+        ? 2
+        : direction === 'before' && anchor === 'yesterday'
+          ? -2
+          : null;
+    if (offset !== null) {
+      return {
+        kind: 'date',
+        value: formatDateWithOffset(offset, context),
+        consumed: relativeStart - index + 3,
+      };
+    }
+  }
+  if (first === 'the') {
+    // the 25th of December
+    const rest = matchEnglishMonthDay(tokens, index + 1, context);
+    return rest ? { ...rest, consumed: rest.consumed + 1 } : null;
+  }
+  // [this|next|last [next|last]] weekday, or weekday [this|next|last] week
+  let cursor = index;
+  let weeks: number | null = null;
+  const prefix = englishWord(tokens[cursor]);
+  if (prefix === 'this' || prefix === 'next' || prefix === 'last') {
+    weeks = prefix === 'this' ? 0 : prefix === 'next' ? 1 : -1;
+    cursor += 1;
+    if (englishWord(tokens[cursor]) === prefix && prefix !== 'this') {
+      weeks *= 2;
+      cursor += 1;
+    }
+  }
+  const weekday = ENGLISH_WEEKDAYS[englishWord(tokens[cursor])];
+  if (weekday !== undefined) {
+    let consumed = cursor - index + 1;
+    if (weeks === null) {
+      const suffix = englishWord(tokens[cursor + 1]);
+      if (
+        (suffix === 'this' || suffix === 'next' || suffix === 'last') &&
+        englishWord(tokens[cursor + 2]) === 'week'
+      ) {
+        weeks = suffix === 'this' ? 0 : suffix === 'next' ? 1 : -1;
+        consumed += 2;
+      }
+    }
+    return {
+      kind: 'date',
+      value: formatDateWithOffset(weekdayOffset(weekday, weeks, context), context),
+      consumed,
+    };
+  }
+  if (weeks !== null) return null;
+  return matchEnglishMonthDay(tokens, index, context);
+}
+
+/** `Dec 25[th][, 2026]` and `25[th] Dec[ember][ 2026]`. */
+function matchEnglishMonthDay(
+  tokens: readonly string[],
+  index: number,
+  context: QuickAddDateContext,
+): QuickAddMatch | null {
+  const yearOf = (token: string | undefined): number | null => {
+    const match = (token || '').match(/^(\d{4}),?$/);
+    return match ? Number(match[1]) : null;
+  };
+  const build = (month: number, day: number, year: number | null, consumed: number) => {
+    // An explicit year never falls back to the yearless roll-forward:
+    // `Feb 29 2026` stays literal instead of inventing 2028-02-29.
+    const value = formatQuickDateParts(
+      year ?? context.now.getFullYear(),
+      month,
+      day,
+      year === null,
+      context,
+    );
+    return value ? { kind: 'date' as const, value, consumed } : null;
+  };
+  const monthFirst = ENGLISH_MONTHS[englishWord(tokens[index])];
+  if (monthFirst !== undefined) {
+    const day = (tokens[index + 1] || '')
+      .toLowerCase()
+      .match(/^(\d{1,2})(?:st|nd|rd|th)?(?:,(\d{4}))?,?$/);
+    if (!day) return null;
+    let year = day[2] ? Number(day[2]) : null;
+    let consumed = 2;
+    if (year === null) {
+      year = yearOf(tokens[index + 2]);
+      if (year !== null) consumed = 3;
+    }
+    return build(monthFirst, Number(day[1]), year, consumed);
+  }
+  const dayFirst = (tokens[index] || '').toLowerCase().match(/^(\d{1,2})(?:st|nd|rd|th)?,?$/);
+  // 25 Dec / 25th of December
+  const monthOffset = englishWord(tokens[index + 1]) === 'of' ? 2 : 1;
+  const monthSecond = ENGLISH_MONTHS[englishWord(tokens[index + monthOffset])];
+  if (dayFirst && monthSecond !== undefined) {
+    const year = yearOf(tokens[index + monthOffset + 1]);
+    return build(monthSecond, Number(dayFirst[1]), year, monthOffset + (year === null ? 1 : 2));
+  }
+  return null;
 }
 
 function parseQuickAddTimeToken(token: string): string {
@@ -402,6 +575,51 @@ function parseQuickAddTimeToken(token: string): string {
     return `${String(Number(chineseTime[1])).padStart(2, '0')}:${String(Number(chineseTime[2] || 0)).padStart(2, '0')}`;
   }
   return '';
+}
+
+const MERIDIEM = '(?:am|pm|a\\.m\\.|p\\.m\\.)';
+
+/** `3pm`, `3:30 pm`, `12:05 a.m.` — hour must be 1-12. */
+function matchMeridiemTime(tokens: readonly string[], index: number): QuickAddMatch | null {
+  const convert = (hour: string, minute: string | undefined, meridiem: string) =>
+    `${String((Number(hour) % 12) + (meridiem.startsWith('p') ? 12 : 0)).padStart(2, '0')}:${minute || '00'}`;
+  const attached = (tokens[index] || '')
+    .toLowerCase()
+    .match(new RegExp(`^(1[0-2]|0?[1-9])(?::([0-5]\\d))?(${MERIDIEM}),?$`));
+  if (attached) {
+    return {
+      kind: 'time',
+      value: convert(attached[1] as string, attached[2], attached[3] as string),
+      consumed: 1,
+    };
+  }
+  const hour = (tokens[index] || '').match(/^(1[0-2]|0?[1-9])(?::([0-5]\d))?$/);
+  const meridiem = (tokens[index + 1] || '').toLowerCase().match(new RegExp(`^(${MERIDIEM}),?$`));
+  if (hour && meridiem) {
+    return {
+      kind: 'time',
+      value: convert(hour[1] as string, hour[2], meridiem[1] as string),
+      consumed: 2,
+    };
+  }
+  return null;
+}
+
+function matchQuickAddTime(tokens: readonly string[], index: number): QuickAddMatch | null {
+  if (englishWord(tokens[index]) === 'at') {
+    // `at 3pm` / `at 15:00`: consume the preposition with its time.
+    const next = tokens[index + 1] || '';
+    const colon = /[点时]/.test(next) ? '' : parseQuickAddTimeToken(next);
+    // Meridiem first: `at 3:30 pm` is 15:30, not 03:30 plus a stray `pm`.
+    const rest =
+      matchMeridiemTime(tokens, index + 1) ||
+      (colon ? { kind: 'time' as const, value: colon, consumed: 1 } : null);
+    return rest ? { ...rest, consumed: rest.consumed + 1 } : null;
+  }
+  const meridiem = matchMeridiemTime(tokens, index);
+  if (meridiem) return meridiem;
+  const single = parseQuickAddTimeToken(tokens[index] as string);
+  return single ? { kind: 'time', value: single, consumed: 1 } : null;
 }
 
 function formatDateWithOffset(days: number, context: QuickAddDateContext): string {
