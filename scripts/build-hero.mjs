@@ -20,8 +20,8 @@ const W = 1280;
 const H = 720;
 
 const TODAY = [
-  'Send weekly lab report today 08:00 #important /Lab',
-  'Reply to collaborator about the schedule today 10:30 /Work',
+  'Send weekly lab report today 09:30 #important /Lab',
+  'Reply to collaborator today 10:30 /Work',
   'Review experiment results today 18:00 #research /Paper',
   'Finish reading chapter 4 today 20:00 /Personal',
   'Book gym session today 21:30 #health /Life',
@@ -30,6 +30,9 @@ const LIBRARY = [
   'Renew library books /Personal',
   'Book flights for the conference /Life',
   'Water the plants /Life',
+  'Sketch onboarding flow /Design',
+  'Read spatial crowdsourcing papers /Research',
+  'Fix the kitchen shelf /Home',
 ];
 
 const browser = await chromium.launch();
@@ -41,8 +44,8 @@ const ctx = await browser.newContext({
   reducedMotion: 'reduce',
 });
 const page = await ctx.newPage();
-// Fixed morning clock: Friday 09:00 JST, one task already overdue.
-await page.clock.setFixedTime(new Date('2026-12-11T00:00:00Z'));
+// Fixed morning clock: Friday 10:00 JST, one task already overdue.
+await page.clock.setFixedTime(new Date('2026-12-11T01:00:00Z'));
 await page.addInitScript(() => localStorage.setItem('onboarding-done', '1'));
 await page.goto(base);
 
@@ -97,7 +100,7 @@ const light = await shot('light');
 const dark = await shot('dark');
 
 // Composite: warm backdrop, floating rounded card, diagonal split
-// (top 57% → bottom 37%), no seam decoration — the original framing.
+// (top 58.6% → bottom 36.9%, measured from the original), no seam decoration — the original framing.
 const out = await page.evaluate(
   async ({ lightB64, darkB64 }) => {
     const load = (b64) =>
@@ -115,8 +118,8 @@ const out = await page.evaluate(
     canvas.height = h;
     const c = canvas.getContext('2d');
     const bg = c.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#f4ecdc');
-    bg.addColorStop(1, '#e9dec8');
+    bg.addColorStop(0, '#f3f0e8');
+    bg.addColorStop(1, '#f0ece4');
     c.fillStyle = bg;
     c.fillRect(0, 0, w, h);
     const m = Math.round(w * 0.022);
@@ -141,8 +144,8 @@ const out = await page.evaluate(
     c.drawImage(di, 0, 0);
     c.beginPath();
     c.moveTo(0, 0);
-    c.lineTo(w * 0.57, 0);
-    c.lineTo(w * 0.37, h);
+    c.lineTo(w * 0.586, 0);
+    c.lineTo(w * 0.369, h);
     c.lineTo(0, h);
     c.closePath();
     c.clip();
