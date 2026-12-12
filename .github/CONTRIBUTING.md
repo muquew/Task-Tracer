@@ -82,7 +82,7 @@ Logo 单一事实源 `public/fav/task-tracer.svg`。改完跑 `npm run build:ico
 - 覆盖率阈值与基线只记在 `vite.config.ts` 注释里，本文不复述数字。同一计量方式只升不降；计量方式变了（如 vitest 大版本换计数）就重定基线并在注释里注明。
 - `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不许改夹具迁就失败。只用一次性 profile 与合成数据，真实个人备份不进仓库。
 - CI：`checks.yml` 在 push/PR 时跑版本一致性、类型、lint、单元+覆盖率、往返、构建、E2E、a11y。`release.yml` 以 `workflow_call` 复用同一套 checks 做发版门禁，外加标签/版本/main 祖先校验。
-- Dependabot 每月分组提更新（minor/patch 分组、major 单独评估、open PR 上限 3/2、不自动合并）。暂缓的 major 以 ignore 记在 `.github/dependabot.yml` 并写明阻塞：eslint 10 被 eslint-plugin-jsx-a11y 的 peer 范围挡住，typescript 7 超出 typescript-eslint 的 peer 范围。阻塞解除就移除 ignore。
+- Dependabot 每月分组提更新（minor/patch 分组、major 单独评估、open PR 上限 3/2、不自动合并）。暂缓的 major 以 ignore 记在 `.github/dependabot.yml` 并写明阻塞：eslint 10 被 eslint-plugin-jsx-a11y 的 peer 范围挡住，typescript 7 超出 typescript-eslint 的 peer 范围，motion 15 是破坏性大版本、自动 PR 过不了 CI，需专门迁移（动画遍布全应用）而非顺手升。阻塞解除/迁移完成就移除 ignore。
 
 ## 发版
 

@@ -30,13 +30,18 @@ updates:
       # install while eslint-plugin-jsx-a11y (latest 6.10.2) peers
       # eslint ^9 at most; @eslint/js 10 pairs with eslint 10.
       # typescript 7 is outside typescript-eslint's peer range
-      # (>=4.8.4 <6.1.0). Remove these ignores when the blockers
-      # publish compatible releases.
+      # (>=4.8.4 <6.1.0). motion 15 is a breaking major whose
+      # Dependabot PR fails CI; it needs a deliberate migration
+      # (animation is used across the app), not a drive-by bump.
+      # Remove these ignores when the blockers publish compatible
+      # releases / the migration is done.
       - dependency-name: eslint
         update-types: ['version-update:semver-major']
       - dependency-name: '@eslint/js'
         update-types: ['version-update:semver-major']
       - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: motion
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
