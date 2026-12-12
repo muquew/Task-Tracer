@@ -75,10 +75,21 @@ function DraggableRow({
 }) {
   const controls = useDragControls();
   const s = useStrings();
+  const gripRef = useRef<HTMLButtonElement>(null);
+  const refocusGrip = useRef(false);
+  // Moving the row in the DOM drops focus in WebKit; after a keyboard
+  // move renders at the new index, put focus back on the grip so the
+  // next Arrow press keeps moving the same row.
+  useEffect(() => {
+    if (!refocusGrip.current) return;
+    refocusGrip.current = false;
+    gripRef.current?.focus({ preventScroll: true });
+  }, [index]);
   return (
     <Reorder.Item value={task.id} dragListener={false} dragControls={controls} as="div">
       <div className={styles.dragWrap}>
         <button
+          ref={gripRef}
           type="button"
           tabIndex={-1}
           className={styles.grip}
@@ -91,7 +102,10 @@ function DraggableRow({
             // row moves, and LibraryView announces the new spot.
             if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
             e.preventDefault();
-            onMove(task, e.key === 'ArrowUp' ? -1 : 1);
+            const delta = e.key === 'ArrowUp' ? -1 : 1;
+            if (index + delta < 0 || index + delta >= total) return;
+            refocusGrip.current = true;
+            onMove(task, delta);
           }}
         >
           <GripIcon />

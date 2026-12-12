@@ -137,7 +137,10 @@ export async function importFixture(page: Page): Promise<void> {
   await dialog
     .getByRole('button', { name: `继续替换 ${fixture.tasks.length}` })
     .click();
-  await expect(toast(page, /已导入/)).toBeVisible();
+  // The toast only appears after the IndexedDB write commits and
+  // lives ~6.5s; on a slow CI runner the write alone can exceed the
+  // default 7s expect window (Checks/Release 2026-12-12).
+  await expect(toast(page, /已导入/)).toBeVisible({ timeout: 20_000 });
 }
 
 /** Expand the (default-collapsed) review brief, wherever it renders. */

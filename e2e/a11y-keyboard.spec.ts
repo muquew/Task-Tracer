@@ -152,15 +152,21 @@ test.describe('a11y keyboard (audit P3)', () => {
     await page.keyboard.press('ArrowDown');
 
     // Order swapped, focus stayed on the moved row's grip, and the
-    // live region announced the new position.
-    await expect(rows.nth(0)).toHaveAttribute('aria-label', secondName as string);
-    await expect(rows.nth(1)).toHaveAttribute('aria-label', firstName as string);
-    await expect(grip).toBeFocused();
+    // live region announced the new position. The reorder commits
+    // through IndexedDB, so allow a slow CI runner more than the
+    // default expect window (Checks #94, 2026-12-12).
+    await expect(rows.nth(0)).toHaveAttribute('aria-label', secondName as string, {
+      timeout: 30_000,
+    });
+    await expect(rows.nth(1)).toHaveAttribute('aria-label', firstName as string, {
+      timeout: 30_000,
+    });
+    await expect(grip).toBeFocused({ timeout: 30_000 });
     await expect(
       page.getByRole('status').filter({ hasText: new RegExp(`已移动「${firstName}」，第 2 / 2 项`) }),
     ).toBeAttached();
 
     await page.keyboard.press('ArrowUp');
-    await expect(rows.nth(0)).toHaveAttribute('aria-label', firstName as string);
+    await expect(rows.nth(0)).toHaveAttribute('aria-label', firstName as string, { timeout: 30_000 });
   });
 });
