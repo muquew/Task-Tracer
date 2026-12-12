@@ -119,14 +119,14 @@ test.describe('library calendar planned days (decision 11)', () => {
       main(page).getByRole('button', { name: '帮助: 今天与任务库' }),
     ).toBeVisible();
     await expect(
-      main(page).getByRole('button', { name: '仅计划任务E2E · 计划日', exact: true }),
+      main(page).getByRole('button', { name: '仅计划任务E2E · 计划', exact: true }),
     ).toBeVisible();
     await expect(
-      main(page).getByRole('button', { name: '仅截止任务E2E · 截止日', exact: true }),
+      main(page).getByRole('button', { name: '仅截止任务E2E · 截止', exact: true }),
     ).toBeVisible();
     // Same-day due+planned is one chip carrying both markers.
     await expect(
-      main(page).getByRole('button', { name: '双标记任务E2E · 截止日 · 计划日', exact: true }),
+      main(page).getByRole('button', { name: '双标记任务E2E · 截止 · 计划', exact: true }),
     ).toHaveCount(1);
   });
 
@@ -150,7 +150,7 @@ test.describe('library calendar planned days (decision 11)', () => {
     await expect(dialog).toBeHidden();
     await expect(
       main(page).getByRole('button', {
-        name: '日历新建E2E · 截止日 · 计划日',
+        name: '日历新建E2E · 截止 · 计划',
         exact: true,
       }),
     ).toBeVisible();
