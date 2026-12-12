@@ -1,6 +1,6 @@
 # Contributing
 
-Task Tracer 6.2.0：React 19 + Vite + TypeScript PWA。需要 Node.js ^20.19.0 或 >=22.12.0（Vite 7 的 engines；CI 用 22）。
+Task Tracer 6.3.0：React 19 + Vite + TypeScript PWA。需要 Node.js ^20.19.0 或 >=22.12.0（Vite 7 的 engines；CI 用 22）。
 
 数据契约见 [docs/data-format.md](../docs/data-format.md)，版本记录见 [docs/changelog.md](../docs/changelog.md)。
 

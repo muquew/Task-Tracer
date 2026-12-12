@@ -290,8 +290,8 @@ export function createTransferActions({ get, set }: TransferHost) {
       }
       return buildDiagnostics({
         generatedAt: new Date().toISOString(),
-        appVersion: '6.2.0',
-        resourceVersion: '6.2.0',
+        appVersion: '6.3.0',
+        resourceVersion: '6.3.0',
         databaseVersion: 2,
         browser: {
           userAgent: navigator.userAgent,

@@ -4,9 +4,10 @@ All notable changes to Task Tracer are documented here. The format follows [Keep
 
 ## Unreleased
 
-Already live on todo.muquew.com; the version number stays at 6.2.0 until
-the next release, so the app may still say 6.2.0. The newest portable ZIP
-is still 6.2.0.
+## 6.3.0 — 2026-12-12
+
+The today round: core alignment, icons and themes, shortcuts, intro,
+and a full bilingual rewrite. Same database and backup format as 6.2.0.
 
 ### Added
 
@@ -88,6 +89,8 @@ is still 6.2.0.
   Data), the reminder repeat-interval control (the 10-repeat / 24-hour
   cap still applies), and separate sound/vibration switches (now one).
 - The old Sun / Target / Flag icons.
+
+Portable ZIP: [task-tracer-6.3.0.zip](https://github.com/muquew/Task-Tracer/releases/download/v6.3.0/task-tracer-6.3.0.zip) with SHA-256 sidecar, on the [v6.3.0 release page](https://github.com/muquew/Task-Tracer/releases/tag/v6.3.0).
 
 ## 6.2.0 — 2026-12-11
 
