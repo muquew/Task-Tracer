@@ -23,11 +23,18 @@ export function Onboarding() {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const [bubbleH, setBubbleH] = useState(190);
 
+  // Focus needs a next-up task to ring; on an empty desk that step
+  // would point at the wrong control, so it only joins when present.
+  const hasFocus = open && !!document.querySelector('[data-tour="focus"]');
   const steps = [
     { tour: 'capture', icon: <PlusIcon size={20} />, title: s.quickCapture, line: s.onboardingCapture },
     { tour: 'choose', icon: <AddToTodayIcon size={20} />, title: s.chooseTasks, line: s.onboardingPick },
-    { tour: 'focus', icon: <FocusIcon size={20} />, title: s.startFocus, line: s.onboardingFocus },
+    ...(hasFocus
+      ? [{ tour: 'focus', icon: <FocusIcon size={20} />, title: s.startFocus, line: s.onboardingFocus }]
+      : []),
   ];
   const current = steps[step] ?? steps[0]!;
 
@@ -54,14 +61,17 @@ export function Onboarding() {
   useLayoutEffect(() => {
     if (!open) return;
     const el = document.querySelector(`[data-tour="${current.tour}"]`);
-    el?.scrollIntoView({ block: 'center', behavior: 'auto' });
+    if (el instanceof HTMLElement) el.style.scrollMarginTop = '16px';
+    el?.scrollIntoView({ block: window.innerHeight < 560 ? 'start' : 'center', behavior: 'auto' });
+    const h = bubbleRef.current?.offsetHeight; if (h) setBubbleH(h);
     const raf = requestAnimationFrame(measure);
-    window.addEventListener('resize', measure);
+    const onResize = () => { measure(); const h = bubbleRef.current?.offsetHeight; if (h) setBubbleH(h); };
+    window.addEventListener('resize', onResize);
     window.addEventListener('scroll', measure, true);
     nextRef.current?.focus();
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', measure, true);
     };
   }, [open, step, current.tour, measure]);
@@ -94,11 +104,14 @@ export function Onboarding() {
   let bubbleStyle: React.CSSProperties;
   if (rect) {
     const below = rect.y + rect.h + 14;
-    const placeBelow = below + 190 < vh;
+    const above = rect.y - 14 - bubbleH;
+    const top = below + bubbleH <= vh - 16 ? below
+      : above >= 16 ? above
+      : Math.max(16, vh - bubbleH - 16);
     bubbleStyle = {
       width: bubbleW,
       left: Math.max(16, Math.min(rect.x, vw - bubbleW - 16)),
-      top: placeBelow ? below : Math.max(16, rect.y - 204),
+      top,
     };
   } else {
     bubbleStyle = { width: bubbleW, left: (vw - bubbleW) / 2, top: vh / 2 - 100 };
@@ -116,6 +129,7 @@ export function Onboarding() {
         <div className={styles.dim} />
       )}
       <div
+        ref={bubbleRef}
         className={styles.bubble}
         data-tour-bubble
         role="dialog"
