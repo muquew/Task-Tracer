@@ -19,7 +19,11 @@ export function draftFromTask(task: Task, baselineRevision: number): Draft {
     hasDue: task.dueAt !== null,
     dueDate: task.dueLocalDate ?? '',
     dueTime: task.dueLocalTime ?? '23:59',
+    // Stored values are authoritative: editing must not re-derive
+    // (and silently change) an existing task's reminder.
+    dueTimeExplicit: true,
     reminderOffset: task.reminderOffset,
+    reminderExplicit: true,
     reminderRepeat: task.reminderRepeat,
     reminderSound: task.reminderSound === true,
     reminderVibration: task.reminderVibration === true,
@@ -54,7 +58,13 @@ export function emptyDraft(
     hasDue: Boolean(prefill?.dueDate),
     dueDate: prefill?.dueDate ?? localDateKey(new Date()),
     dueTime: prefill?.dueTime ?? '23:59',
-    reminderOffset: 15,
+    dueTimeExplicit: Boolean(prefill?.dueTime),
+    // Default reminder only for an explicit time; a date-only task
+    // (due 23:59 by convention) must not remind at 23:44. Picking a
+    // time in the editor turns the 15-minute default on (unless the
+    // reminder itself was already chosen).
+    reminderOffset: prefill?.dueTime ? 15 : -1,
+    reminderExplicit: false,
     reminderRepeat: -1,
     reminderSound: false,
     reminderVibration: false,

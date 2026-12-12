@@ -393,6 +393,8 @@ describe('day rollover returns stale plans (decision 4)', () => {
     const tasks = useTaskStore.getState().tasks;
     const stale = tasks.find((t) => t.id === 1);
     expect(stale?.focusDate).toBeNull();
+    // Carryover marker: choose sheet surfaces it as previously planned.
+    expect(stale?.returnedFromFocusDate).toBe(localKey(-1));
     expect(stale?.project).toBe('Lab'); // other fields kept
     expect(stale?.tags).toEqual(['x']);
     expect(tasks.find((t) => t.id === 2)?.focusDate).toBe(localKey(0));
@@ -414,6 +416,30 @@ describe('day rollover returns stale plans (decision 4)', () => {
     await useTaskStore.getState().refreshFromStorage();
     expect(useTaskStore.getState().tasks.find((t) => t.id === 4)?.focusDate).toBeNull();
     expect(useTaskStore.getState().returnedNoteCount).toBe(1);
+  });
+
+  it('re-planning or unplanning a returned task clears its carryover marker', async () => {
+    const useTaskStore = await freshStore();
+    await useTaskStore.getState().commit([
+      makeTask(1, { focusDate: localKey(-1) }),
+      makeTask(2, { focusDate: localKey(-2) }),
+    ]);
+    await useTaskStore.getState().load();
+    const returned = useTaskStore.getState().tasks;
+    expect(returned.find((t) => t.id === 1)?.returnedFromFocusDate).toBe(localKey(-1));
+    expect(returned.find((t) => t.id === 2)?.returnedFromFocusDate).toBe(localKey(-2));
+
+    // Pick it for today from the choose sheet: marker settles.
+    await useTaskStore.getState().planToggle(1);
+    const picked = useTaskStore.getState().tasks.find((t) => t.id === 1);
+    expect(picked?.focusDate).toBe(localKey(0));
+    expect(picked && 'returnedFromFocusDate' in picked).toBe(false);
+
+    // Deliberately unplan the other: also settled, stays warehouse.
+    await useTaskStore.getState().planMany([2], false);
+    const unplanned = useTaskStore.getState().tasks.find((t) => t.id === 2);
+    expect(unplanned?.focusDate).toBeNull();
+    expect(unplanned && 'returnedFromFocusDate' in unplanned).toBe(false);
   });
 
   it('rolloverDay is idempotent and silent when nothing is stale', async () => {
@@ -478,6 +504,37 @@ describe('reminder sound/vibration defaults (decision 5)', () => {
     expect(created?.reminderOffset).toBe(15);
     expect(created && 'reminderSound' in created).toBe(false);
     expect(created && 'reminderVibration' in created).toBe(false);
+  });
+
+  it('date-only task gets no default reminder (no 23:44 wake-up)', async () => {
+    const useTaskStore = await freshStore();
+    const created = await useTaskStore.getState().createTask({
+      name: 'Date only',
+      dueLocalDate: localKey(1),
+      dueLocalTime: null,
+    });
+    expect(created?.dueLocalTime).toBe('23:59'); // convention kept
+    expect(created?.reminderOffset).toBe(-1);
+    // Quick capture with a date but no time: same rule.
+    await useTaskStore.getState().addFromCapture('明天 交报告', true);
+    const captured = useTaskStore.getState().tasks.find((t) => t.name === '交报告');
+    expect(captured?.dueLocalDate).toBe(localKey(1));
+    expect(captured?.reminderOffset).toBe(-1);
+    // Capture with an explicit time keeps the 15-minute default.
+    await useTaskStore.getState().addFromCapture('明天 10:00 开会', true);
+    const timed = useTaskStore.getState().tasks.find((t) => t.name === '开会');
+    expect(timed?.reminderOffset).toBe(15);
+  });
+
+  it('explicit reminder on a date-only task is respected', async () => {
+    const useTaskStore = await freshStore();
+    const created = await useTaskStore.getState().createTask({
+      name: 'Date only, remind me',
+      dueLocalDate: localKey(1),
+      dueLocalTime: null,
+      reminderOffset: 1440,
+    });
+    expect(created?.reminderOffset).toBe(1440);
   });
 
   it('explicitly stored global on is respected; stored off stays off', async () => {

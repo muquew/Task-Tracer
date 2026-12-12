@@ -13,7 +13,14 @@ export interface Draft {
   hasDue: boolean;
   dueDate: string;
   dueTime: string;
+  /** User (or prefill) actually chose dueTime, vs the 23:59
+   * date-only convention. Gates the default reminder: date-only
+   * tasks get none (23:59 − 15min would remind at 23:44). */
+  dueTimeExplicit: boolean;
   reminderOffset: number;
+  /** User actually chose the reminder; an untouched default follows
+   * dueTimeExplicit instead of overriding their pick. */
+  reminderExplicit: boolean;
   reminderRepeat: number;
   /** Per-task sound/vibration opt-in (decision 5), default off. */
   reminderSound: boolean;
@@ -104,7 +111,18 @@ export function parseStoredDraft(raw: string | null): Draft | null {
     hasDue: Boolean(record.hasDue),
     dueDate: asString(record.dueDate),
     dueTime: asString(record.dueTime, '23:59') || '23:59',
+    // Legacy drafts predate the explicit flags: infer from the
+    // values (a non-23:59 time / non-default reminder was chosen;
+    // 23:59 + 15 is the ambiguous untouched-default pair).
+    dueTimeExplicit:
+      typeof record.dueTimeExplicit === 'boolean'
+        ? record.dueTimeExplicit
+        : (asString(record.dueTime, '23:59') || '23:59') !== '23:59',
     reminderOffset: asReminderNumber(record.reminderOffset, 15),
+    reminderExplicit:
+      typeof record.reminderExplicit === 'boolean'
+        ? record.reminderExplicit
+        : asReminderNumber(record.reminderOffset, 15) !== 15,
     reminderRepeat: asReminderNumber(record.reminderRepeat, -1),
     reminderSound: record.reminderSound === true,
     reminderVibration: record.reminderVibration === true,

@@ -27,6 +27,10 @@ is still 6.2.0.
 - A quiet "today is getting full" note when more than 8 tasks are planned.
 - The ⓘ beside a section opens the matching Help chapter and highlights
   it, so pages themselves stay clean.
+- English quick add understands weekdays, month names, and am/pm:
+  "Meeting on next Friday at 3:30 pm" just works.
+- Copy this week's review as Markdown from Review — what got done,
+  grouped by day, plus tomorrow. Paste it into a weekly report.
 
 ### Changed
 
@@ -67,6 +71,9 @@ is still 6.2.0.
   - On a focused task row: `J`/`K` move, `Enter` edit, `Space`
     complete/restore, `F` Focus, `T` add to / remove from Today.
   - Unchanged: `Mod+Z` undo, `Esc` close.
+- Tasks that return to the library overnight show first under
+  "Planned before" when you choose for today. A task with a date but
+  no time no longer reminds you at 23:44.
 - The tagline is about today now: "Plan today. Let the rest wait." /
   计划今天，其余放下。
 

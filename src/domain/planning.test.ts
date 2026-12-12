@@ -3,6 +3,8 @@ import type { Task } from './types';
 import {
   calendarEntriesByDay,
   capturePlan,
+  chooseSheetGroups,
+  isCarryover,
   isTodayFull,
   nextDeadlineToday,
   overduePlannedToday,
@@ -90,7 +92,13 @@ describe('returnOverduePlanned (decision 4)', () => {
     });
     const { tasks, returned } = returnOverduePlanned([stale], TODAY);
     expect(returned.map((t) => t.id)).toEqual([1]);
-    expect(tasks[0]).toEqual({ ...stale, focusDate: null });
+    // focusDate clears (back in the library) but the planned date
+    // survives as the carryover marker for the choose sheet.
+    expect(tasks[0]).toEqual({
+      ...stale,
+      focusDate: null,
+      returnedFromFocusDate: '2026-12-11',
+    });
   });
 
   it('leaves today/future/unplanned/completed/archived untouched', () => {
@@ -112,6 +120,56 @@ describe('returnOverduePlanned (decision 4)', () => {
     expect(once.returned).toHaveLength(1);
     expect(twice.returned).toEqual([]);
     expect(twice.tasks).toEqual(once.tasks);
+  });
+
+  it('marker survives later rollovers until the user re-plans', () => {
+    const once = returnOverduePlanned([task({ focusDate: '2026-12-10' })], TODAY);
+    const later = returnOverduePlanned(once.tasks, '2026-12-20');
+    expect(later.returned).toEqual([]);
+    expect(later.tasks[0]?.returnedFromFocusDate).toBe('2026-12-10');
+    expect(isCarryover(later.tasks[0] as Task, '2026-12-20')).toBe(true);
+  });
+});
+
+describe('chooseSheetGroups carryover (previously planned first)', () => {
+  it('returned tasks group first, ahead of future-due candidates', () => {
+    const { tasks } = returnOverduePlanned(
+      [
+        task({ id: 1, focusDate: '2026-12-11' }), // returned, no due date
+        task({ id: 2, focusDate: '2026-12-10', dueAt: '2027-01-01T00:00:00.000Z', dueLocalDate: '2027-01-01' }),
+      ],
+      TODAY,
+    );
+    const groups = chooseSheetGroups(
+      [
+        ...tasks,
+        task({ id: 3, dueAt: '2026-12-13T00:00:00.000Z', dueLocalDate: '2026-12-13' }), // future-due warehouse
+        task({ id: 4, order: 20000 }), // plain warehouse
+        task({ id: 5, focusDate: TODAY }), // already on the desk
+        task({ id: 6, focusDate: '2026-12-13' }), // planned tomorrow: candidate
+      ],
+      TODAY,
+    );
+    expect(groups.carryover.map((t) => t.id)).toEqual([2, 1]);
+    expect(groups.candidates.map((t) => t.id)).toEqual([3, 6, 4]);
+  });
+
+  it('stale focusDate not yet returned still counts as carryover', () => {
+    // Read-only storage / fresh import: rollover has not cleared it.
+    const stale = task({ id: 1, focusDate: '2026-12-11' });
+    expect(isCarryover(stale, TODAY)).toBe(true);
+    expect(chooseSheetGroups([stale], TODAY).carryover.map((t) => t.id)).toEqual([1]);
+  });
+
+  it('live plans and inactive tasks are never carryover', () => {
+    const marker = { returnedFromFocusDate: '2026-12-10' };
+    expect(isCarryover(task({ focusDate: TODAY, ...marker }), TODAY)).toBe(false);
+    expect(isCarryover(task({ focusDate: '2026-12-13', ...marker }), TODAY)).toBe(false);
+    expect(isCarryover(task({ completed: true, ...marker }), TODAY)).toBe(false);
+    expect(isCarryover(task({ archived: true, ...marker }), TODAY)).toBe(false);
+    expect(isCarryover(task({}), TODAY)).toBe(false);
+    // Marker dated today/future is not a past plan (clock skew/import).
+    expect(isCarryover(task({ returnedFromFocusDate: TODAY }), TODAY)).toBe(false);
   });
 });
 

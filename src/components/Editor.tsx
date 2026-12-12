@@ -39,7 +39,12 @@ function draftHasMore(draft: Draft): boolean {
       draft.pendingSubtask.trim() ||
       (draft.hasDue &&
         (draft.repeatType !== 'none' ||
-          draft.reminderOffset !== 15 ||
+          // New date-only drafts default to no reminder (-1): that
+          // is the default, not hidden more-content. Existing tasks
+          // keep -1 visible so a stored off is never hidden.
+          (draft.target === 'new'
+            ? draft.reminderOffset !== 15 && draft.reminderOffset !== -1
+            : draft.reminderOffset !== 15) ||
           draft.reminderSound ||
           draft.reminderVibration)),
   );

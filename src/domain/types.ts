@@ -28,7 +28,8 @@ export interface Subtask {
 
 /** The 29-field task record, always fully present on v5.3.0 records,
  * plus optional fields added since (repeatAnchorDay,
- * reminderRepeatCount, reminderSound, reminderVibration).
+ * reminderRepeatCount, reminderSound, reminderVibration,
+ * returnedFromFocusDate).
  * Optional fields are absent when unset, so 5.3.0 backups round-trip
  * byte-identical and 5.3.0 reads newer records ignoring them. */
 export interface Task {
@@ -78,6 +79,12 @@ export interface Task {
   archivedAt: string | null;
   /** Today-plan date, device-local YYYY-MM-DD. */
   focusDate: string | null;
+  /** Planned date a stale plan was returned from at day rollover
+   * (focusDate cleared, decision 4). Present only while the task
+   * waits unplanned after having been planned before, so the
+   * choose sheet can surface it as carryover; cleared when the
+   * user plans/unplans it again. Absent = never returned. */
+  returnedFromFocusDate?: string | undefined;
   createdAt: string;
   /** Manual-sort position; new tasks get max + 10000. */
   order: number;

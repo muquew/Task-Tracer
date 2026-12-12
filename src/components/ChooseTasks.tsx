@@ -2,22 +2,15 @@ import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useTaskStore } from '../store/tasks';
 import { isActive, localDateKey } from '../store/selectors';
-import { isTodayFull } from '../domain/planning';
+import { chooseSheetGroups, isTodayFull } from '../domain/planning';
 import { useUiStore } from '../store/ui';
 import { formatNumber, formatShortDate, formatTaskCount, useLanguageStore, useStrings } from '../i18n/ui';
-import type { Task } from '../domain/types';
 import { TaskRow } from './TaskRow';
 import { AddToTodayIcon } from './icons';
 import sheet from './Sheet.module.css';
 import styles from './ChooseTasks.module.css';
 
 const PAGE = 8;
-
-function byDue(a: Task, b: Task): number {
-  const da = a.dueAt ?? '9999';
-  const db = b.dueAt ?? '9999';
-  return da.localeCompare(db) || a.order - b.order;
-}
 
 /**
  * Planning sheet: previously-planned carryover first, then candidates.
@@ -41,16 +34,11 @@ export function ChooseTasks() {
 
   // Closed overlay: skip the filter/sort work on every task change.
   const todayKey = localDateKey(new Date());
-  const carryover = open
-    ? tasks
-        .filter((t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey)
-        .sort(byDue)
-    : [];
-  const candidates = open
-    ? tasks
-        .filter((t) => isActive(t) && t.focusDate !== todayKey && !(t.focusDate && t.focusDate < todayKey))
-        .sort(byDue)
-    : [];
+  // Carryover = previously planned and returned at rollover (or a
+  // stale plan rollover has not reached yet); see planning.ts.
+  const { carryover, candidates } = open
+    ? chooseSheetGroups(tasks, todayKey)
+    : { carryover: [], candidates: [] };
   const plannedCount = open
     ? tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length
     : 0;

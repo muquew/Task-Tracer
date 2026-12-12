@@ -18,7 +18,10 @@ import type { Task } from './types';
  *   A snooze delivery resets the repeat budget: the user asked for it.
  * - one-time reminders dedupe through persisted lastReminderAt.
  * - deadline reminders still default to 15 minutes before due
- *   (task creation), but sound/vibration are quiet by default
+ *   (task creation) when the task is due at an explicit time; a
+ *   date-only task (due 23:59 by convention) gets no default
+ *   reminder — 23:44 is not a reminder, it is a wake-up call.
+ *   Sound/vibration are quiet by default
  *   (decision 5): the global toggles count only when explicitly
  *   stored on, and a task may opt in individually in the editor.
  * - clicking a reminder notification opens Focus for that task;

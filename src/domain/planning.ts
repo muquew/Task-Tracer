@@ -47,9 +47,14 @@ export interface RolloverResult {
 /**
  * Day rollover (decision 4): active tasks planned for a day that has
  * passed return to the library (focusDate cleared; every other
- * field, including due date and history, is kept). Completed and
- * archived tasks keep their planned date — that is history, not a
- * stale plan. Idempotent: a second run returns nothing.
+ * field, including due date and history, is kept). The date they
+ * were planned for survives in returnedFromFocusDate so the choose
+ * sheet can still surface them first as previously planned —
+ * clearing focusDate alone would bury them among warehouse tasks.
+ * Completed and archived tasks keep their planned date — that is
+ * history, not a stale plan. Idempotent: a second run returns
+ * nothing (focusDate is already null; the marker stays until the
+ * user plans or unplans the task again).
  */
 export function returnOverduePlanned(
   tasks: readonly Task[],
@@ -65,11 +70,68 @@ export function returnOverduePlanned(
     ) {
       return task;
     }
-    const unplanned = { ...task, focusDate: null };
+    const unplanned = {
+      ...task,
+      focusDate: null,
+      returnedFromFocusDate: task.focusDate,
+    };
     returned.push(unplanned);
     return unplanned;
   });
   return { tasks: returned.length > 0 ? next : [...tasks], returned };
+}
+
+/**
+ * Carryover for the choose sheet: an active task that was planned
+ * for a day that has passed and has not been re-planned since.
+ * Two shapes count — returned at rollover (focusDate cleared,
+ * returnedFromFocusDate set) and not-yet-returned (stale focusDate
+ * still stored, e.g. read-only storage or a fresh import before
+ * rollover runs). A task planned for today or a future day is a
+ * live decision, never carryover, marker or not.
+ */
+export function isCarryover(task: Task, todayKey: string): boolean {
+  if (!isActiveTask(task)) return false;
+  if (task.focusDate !== null && task.focusDate >= todayKey) return false;
+  if (task.focusDate !== null) return true; // stale plan, not yet returned
+  return (
+    task.returnedFromFocusDate !== undefined &&
+    task.returnedFromFocusDate < todayKey
+  );
+}
+
+export interface ChooseSheetGroups {
+  /** Previously planned, returned unplanned — shown first. */
+  carryover: Task[];
+  /** Everything else pickable: unplanned or planned for a future day. */
+  candidates: Task[];
+}
+
+function byDueThenOrderSheet(a: Task, b: Task): number {
+  const da = a.dueAt ?? '9999';
+  const db = b.dueAt ?? '9999';
+  return da.localeCompare(db) || a.order - b.order;
+}
+
+/**
+ * Choose-sheet grouping: carryover first under its own heading, so
+ * a returned task with no (or a far-off) due date never sorts
+ * behind future-due warehouse tasks. Tasks planned for today are
+ * already on the desk and appear in neither group.
+ */
+export function chooseSheetGroups(
+  tasks: readonly Task[],
+  todayKey: string,
+): ChooseSheetGroups {
+  const carryover: Task[] = [];
+  const candidates: Task[] = [];
+  for (const task of tasks) {
+    if (!isActiveTask(task) || task.focusDate === todayKey) continue;
+    (isCarryover(task, todayKey) ? carryover : candidates).push(task);
+  }
+  carryover.sort(byDueThenOrderSheet);
+  candidates.sort(byDueThenOrderSheet);
+  return { carryover, candidates };
 }
 
 /** Active tasks on today's desk. */

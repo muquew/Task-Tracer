@@ -312,6 +312,39 @@ describe('per-task reminder sound/vibration opt-in (decision 5)', () => {
   });
 });
 
+describe('returnedFromFocusDate carryover marker (optional field)', () => {
+  it('load keeps a valid date, drops invalid to absent, absent stays absent', () => {
+    const { tasks } = normalizeLoadedTasks(
+      [
+        canonicalTask({ id: 1, returnedFromFocusDate: '2026-12-10' }),
+        canonicalTask({ id: 2, returnedFromFocusDate: 'yesterday' }),
+        canonicalTask({ id: 3, returnedFromFocusDate: 20261210 }),
+        canonicalTask({ id: 4 }),
+      ],
+      opts,
+    );
+    expect(tasks[0]?.returnedFromFocusDate).toBe('2026-12-10');
+    expect(tasks[1] && 'returnedFromFocusDate' in tasks[1]).toBe(false);
+    expect(tasks[2] && 'returnedFromFocusDate' in tasks[2]).toBe(false);
+    expect(tasks[3] && 'returnedFromFocusDate' in tasks[3]).toBe(false);
+  });
+
+  it('import whitelists a valid marker so backups round-trip it', () => {
+    const [kept, dropped, absent] = normalizeImportedTasks(
+      [
+        canonicalTask({ id: 1, returnedFromFocusDate: '2026-12-10' }),
+        canonicalTask({ id: 2, returnedFromFocusDate: 'nope' }),
+        canonicalTask({ id: 3 }),
+      ],
+      opts,
+    );
+    expect(kept?.returnedFromFocusDate).toBe('2026-12-10');
+    expect(dropped && 'returnedFromFocusDate' in dropped).toBe(false);
+    expect(absent && 'returnedFromFocusDate' in absent).toBe(false);
+    expect(Object.keys(absent as Task)).toHaveLength(29);
+  });
+});
+
 describe('normalizeImportedTasks (§6.3)', () => {
   it('whitelists to exactly 29 fields, dropping unknown fields', () => {
     const [task] = normalizeImportedTasks(

@@ -75,7 +75,16 @@ export function ScheduleFields({
               <TimeField
                 label={s.dueTime}
                 value={draft.dueTime}
-                onChange={(dueTime) => set({ dueTime })}
+                onChange={(dueTime) =>
+                  set({
+                    dueTime,
+                    dueTimeExplicit: true,
+                    // First explicit time earns the 15-minute default
+                    // reminder; a reminder the user already picked
+                    // (including off) is never overridden.
+                    ...(draft.reminderExplicit ? {} : { reminderOffset: 15 }),
+                  })
+                }
               />
             </div>
           </div>
@@ -138,7 +147,7 @@ export function ScheduleFields({
             label={s.reminder}
             value={draft.reminderOffset}
             options={reminderOptions.map((v) => ({ value: v, label: reminderLabel(v) }))}
-            onChange={(reminderOffset) => set({ reminderOffset })}
+            onChange={(reminderOffset) => set({ reminderOffset, reminderExplicit: true })}
           />
         </div>
         <div className={styles.field}>

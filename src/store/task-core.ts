@@ -144,10 +144,15 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
       project: fields.project ?? '',
       tags: fields.tags ?? [],
       ...due,
-      // Decision 5: a dated task still gets the 15-minute deadline
-      // reminder by default; sound/vibration stay off unless the
-      // task explicitly opts in (absent field = off).
-      reminderOffset: fields.reminderOffset ?? (fields.dueLocalDate ? 15 : -1),
+      // Decision 5: a task due at an explicit time still gets the
+      // 15-minute deadline reminder by default; sound/vibration
+      // stay off unless the task explicitly opts in (absent = off).
+      // A date-only task is due 23:59 by convention, not by choice —
+      // a default reminder would land at 23:44, so it gets none
+      // unless the caller asks for one explicitly.
+      reminderOffset:
+        fields.reminderOffset ??
+        (fields.dueLocalDate && fields.dueLocalTime ? 15 : -1),
       reminderRepeat: fields.reminderRepeat ?? -1,
       ...(fields.reminderSound === true ? { reminderSound: true } : {}),
       ...(fields.reminderVibration === true ? { reminderVibration: true } : {}),
@@ -185,9 +190,18 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
   }
   const updateTaskImpl = async (id: number, patch: Partial<Task>, toast?: string) => {
     const tasks = get().tasks;
-    if (!tasks.some((t) => t.id === id)) return false;
+    const existing = tasks.find((t) => t.id === id);
+    if (!existing) return false;
+    // Moving the plan (incl. snooze) is a fresh planning decision:
+    // the carryover marker from an earlier return no longer applies.
+    const effective =
+      'focusDate' in patch &&
+      patch.focusDate !== existing.focusDate &&
+      !('returnedFromFocusDate' in patch)
+        ? { ...patch, returnedFromFocusDate: undefined }
+        : patch;
     return commitImpl(
-      tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+      tasks.map((t) => (t.id === id ? { ...t, ...effective, id } : t)),
       { toast },
     );
   }
@@ -236,8 +250,12 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
     const todayKey = localDateKey(new Date());
     const idSet = new Set(ids);
     const before = get().tasks;
+    // Planning or deliberately unplanning settles a returned task:
+    // clear its carryover marker either way.
     const next = before.map((t) =>
-      idSet.has(t.id) ? { ...t, focusDate: planned ? todayKey : null } : t,
+      idSet.has(t.id)
+        ? { ...t, focusDate: planned ? todayKey : null, returnedFromFocusDate: undefined }
+        : t,
     );
     // Decision 10: batch-adding past a full desk still works — the
     // toast just adds a gentle, non-blocking hint (undo included).
@@ -336,9 +354,19 @@ export function createCoreActions({ get, set }: TaskStoreHost) {
     saveEditorTask: queuedWrite(async (id, patch, baselineRevision, toast) => {
       if (baselineRevision === null || baselineRevision !== session.observedRevision) return 'stale';
       const tasks = get().tasks;
-      if (!tasks.some((t) => t.id === id)) return 'stale';
+      const existing = tasks.find((t) => t.id === id);
+      if (!existing) return 'stale';
+      // Editor patches always carry focusDate; only an actual plan
+      // change settles a returned task's carryover marker — a rename
+      // must not bury it back in the warehouse.
+      const effective =
+        'focusDate' in patch &&
+        patch.focusDate !== existing.focusDate &&
+        !('returnedFromFocusDate' in patch)
+          ? { ...patch, returnedFromFocusDate: undefined }
+          : patch;
       const ok = await commitImpl(
-        tasks.map((t) => (t.id === id ? { ...t, ...patch, id } : t)),
+        tasks.map((t) => (t.id === id ? { ...t, ...effective, id } : t)),
         { toast, silent: true },
       );
       if (ok) return 'ok';

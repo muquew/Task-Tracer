@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseStoredDraft } from './editor-draft';
+import { emptyDraft } from './editor/draft-init';
 
 const valid = {
   target: 'new',
@@ -11,7 +12,9 @@ const valid = {
   hasDue: true,
   dueDate: '2026-12-12',
   dueTime: '10:00',
+  dueTimeExplicit: true,
   reminderOffset: 15,
+  reminderExplicit: false,
   reminderRepeat: -1,
   reminderSound: true,
   reminderVibration: false,
@@ -76,5 +79,35 @@ describe('parseStoredDraft', () => {
       baselineRevision: null,
       subtasks: [{ id: 2, text: 'ok', completed: false }],
     });
+  });
+});
+
+describe('date-only reminder default (no 23:44 reminder)', () => {
+  it('new draft: no explicit time → reminder off; explicit time → 15', () => {
+    const dateOnly = emptyDraft({ dueDate: '2026-12-13' });
+    expect(dateOnly.dueTime).toBe('23:59');
+    expect(dateOnly.dueTimeExplicit).toBe(false);
+    expect(dateOnly.reminderOffset).toBe(-1);
+
+    const timed = emptyDraft({ dueDate: '2026-12-13', dueTime: '10:00' });
+    expect(timed.dueTimeExplicit).toBe(true);
+    expect(timed.reminderOffset).toBe(15);
+
+    expect(emptyDraft(null).reminderOffset).toBe(-1);
+  });
+
+  it('legacy stored drafts infer explicit flags from values', () => {
+    const legacy = { ...valid } as Record<string, unknown>;
+    delete legacy.dueTimeExplicit;
+    delete legacy.reminderExplicit;
+    // 10:00 was chosen; reminder 15 is the untouched default.
+    expect(parseStoredDraft(JSON.stringify(legacy))).toMatchObject({
+      dueTimeExplicit: true,
+      reminderExplicit: false,
+    });
+    // 23:59 + a non-default reminder: reminder was chosen, time was not.
+    expect(
+      parseStoredDraft(JSON.stringify({ ...legacy, dueTime: '23:59', reminderOffset: -1 })),
+    ).toMatchObject({ dueTimeExplicit: false, reminderExplicit: true });
   });
 });

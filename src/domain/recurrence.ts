@@ -318,6 +318,8 @@ export function setCompleted(
             ? { repeatAnchorDay: dates.getMonthlyAnchorDay(task) }
             : { repeatAnchorDay: undefined }),
           reminderRepeatCount: undefined,
+          // Fresh occurrence was never returned from a plan.
+          returnedFromFocusDate: undefined,
           repeatSourceId: task.repeatSourceId ?? task.id,
           repeatCreatedFrom: deadTail?.id ?? task.id,
           nextRepeatTaskId: null,
@@ -372,6 +374,7 @@ export function skipRepeat(tasks: readonly Task[], id: number, dates: TaskDates)
       snoozedUntil: null,
       lastReminderAt: null,
       reminderRepeatCount: undefined,
+      returnedFromFocusDate: undefined,
       repeatAnchorDay: t.repeatType === 'monthly' ? dates.getMonthlyAnchorDay(t) : undefined,
     };
   });

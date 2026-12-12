@@ -444,6 +444,18 @@ export function normalizeLoadedTasks(
       normalized.focusDate = focusDate;
       changed = true;
     }
+    // Carryover marker: absent stays absent; a valid date string is
+    // kept verbatim, anything else drops (never guessed).
+    if ('returnedFromFocusDate' in normalized) {
+      const returnedFrom = normalizeFocusDate(normalized.returnedFromFocusDate);
+      if (returnedFrom === null) {
+        if (normalized.returnedFromFocusDate !== undefined) changed = true;
+        delete normalized.returnedFromFocusDate;
+      } else if (normalized.returnedFromFocusDate !== returnedFrom) {
+        normalized.returnedFromFocusDate = returnedFrom;
+        changed = true;
+      }
+    }
 
     for (const key of ['repeatSourceId', 'repeatCreatedFrom', 'nextRepeatTaskId'] as const) {
       const reference = normalizeReferenceId(normalized[key]);
@@ -593,6 +605,9 @@ function normalizeImportedTask(
     archived: normalizeBoolean(task.archived),
     archivedAt: normalizeStoredDate(task.archivedAt),
     focusDate: normalizeFocusDate(task.focusDate),
+    ...(normalizeFocusDate(task.returnedFromFocusDate) !== null
+      ? { returnedFromFocusDate: normalizeFocusDate(task.returnedFromFocusDate) as string }
+      : {}),
     createdAt: normalizeStoredDate(task.createdAt) || new Date(now()).toISOString(),
     // null → 0; missing/NaN → (index + 1) * 10000.
     order: Number.isFinite(Number(task.order)) ? clampTaskOrder(Number(task.order)) : (index + 1) * ORDER_STEP,

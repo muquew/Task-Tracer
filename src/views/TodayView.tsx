@@ -15,7 +15,7 @@ import type { Task } from '../domain/types';
 import { TaskRow } from '../components/TaskRow';
 import { CaptureBar } from '../components/CaptureBar';
 import { Rail, ReviewBrief } from '../components/Rail';
-import { nextDeadlineToday } from '../domain/planning';
+import { isCarryover, nextDeadlineToday } from '../domain/planning';
 import { CheckIcon, FocusIcon, TodayIcon } from '../components/icons';
 import styles from './TodayView.module.css';
 
@@ -62,9 +62,7 @@ export function TodayView() {
     .sort(byTimeThenOrder);
   const activePlanned = planned.filter(isActive);
   const overduePlanned = activePlanned.filter((t) => isOverdue(t, now));
-  const carryoverCount = tasks.filter(
-    (t) => isActive(t) && t.focusDate !== null && t.focusDate < todayKey,
-  ).length;
+  const carryoverCount = tasks.filter((t) => isCarryover(t, todayKey)).length;
   const allDone = planned.length > 0 && activePlanned.length === 0;
   // Decision 2: next-deadline speaks only about today's desk.
   const nextUp = nextDeadlineToday(tasks, todayKey, now.getTime());
