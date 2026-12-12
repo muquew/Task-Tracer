@@ -1,5 +1,5 @@
 name: Feature request / 功能建议
-description: Describe a real workflow and the improvement you need / 描述实际使用场景与改进需求
+description: Describe how you work and what would help / 说说你实际怎么用、希望哪里更好
 body:
   - type: markdown
     attributes:
@@ -11,18 +11,18 @@ body:
     id: problem
     attributes:
       label: Workflow and problem / 场景与问题
-      description: What are you trying to do, and where does the current application get in your way?
+      description: What are you trying to do, and where does the app get in your way? / 你想做什么，现在卡在哪里？
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
       label: Desired result / 希望的效果
-      description: Describe the behavior that would help and a concrete example. Mention offline access or data export requirements if relevant.
+      description: What would help, with a concrete example. Mention offline use or data export if relevant. / 希望它怎么做，给个具体例子；涉及离线或数据导出时请注明。
     validations:
       required: true
   - type: textarea
     id: workaround
     attributes:
-      label: Current workaround or alternatives / 当前替代方式
-      description: Optional. Explain how you handle this today and what tradeoff matters most.
+      label: Current workaround / 现在的替代办法
+      description: Optional. How do you handle this today, and what trade-off matters most? / 可选。现在你怎么处理，最在意哪一点？

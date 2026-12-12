@@ -4,97 +4,83 @@ All notable changes to Task Tracer are documented here. The format follows [Keep
 
 ## Unreleased
 
-Today is the desk, the library is the warehouse. These changes are already
-live on `main` (todo.muquew.com deploys from `main`), but the version is
-deliberately held at 6.2.0 until the next release is cut — so the live app
-may show 6.2.0 in Settings → Help & about while already containing
-everything below. The portable ZIP for this section does not exist yet;
-the latest ZIP remains 6.2.0.
+Already live on todo.muquew.com; the version number stays at 6.2.0 until
+the next release, so the app may still say 6.2.0. The newest portable ZIP
+is still 6.2.0.
 
 ### Added
 
-- Three-step first-run intro (capture → pick for today → focus), skippable,
-  shown once, and replayable from Settings → General or Help & about.
-- Five accent colors — pine, amber, indigo, rose, slate — picked in
-  Settings → General and applied in both color schemes.
-- Three theme variants join light/dark/system: warm paper, night blue, and
-  high contrast.
-- Day-arc icon family with micro-animations: distinct Today / add-to-today /
-  Focus / return-to-library marks derived from the logo arc (sun on the
-  descending arc, plus entering, apex sun, sun set below the horizon),
-  honoring `prefers-reduced-motion`.
-- Review statistics: tomorrow's planned tasks, last-7-days completions
-  as a bar strip, and a rhythm line (how many of the last 7 days had a
-  completion), collapsed by default off Today's main flow.
-- Project color palette: a project's library filter header can rename the
-  project and pick one of 8 colors (or Auto, the hash color); the choice is
-  device-local and follows renames.
-- Calendar planned days: the library calendar marks planned days alongside
-  due days; clicking a day filters to it and `+` creates that day's task.
-- Command palette gains choose-for-today and start-focus commands.
-- Full-desk hint when more than 8 tasks are planned for today.
-- Help deep links: the info icon beside a block opens the matching Help
-  chapter and highlights it; explanations live once in Help, pages stay clean.
+- A three-step first-run intro — add, pick for today, focus — skippable,
+  shown once, replayable from Settings or Help.
+- Five accent colors (pine, amber, indigo, rose, slate) and three more
+  themes (warm paper, night blue, high contrast), in Settings → General.
+- A day-arc icon family: Today, add to today, Focus, and back to the
+  library each get their own mark, with small animations that respect
+  reduced-motion settings.
+- Review: tomorrow's tasks, the last 7 days as a bar chart, and how many
+  of those days had a completion. Collapsed by default.
+- Project colors: rename a project or give it one of 8 colors from its
+  library header. The choice stays on this device.
+- The calendar marks planned days as well as due days. Tap a day to see
+  its tasks, or + to add one.
+- "Choose for today" and "Start focus" in the command palette.
+- A quiet "today is getting full" note when more than 8 tasks are planned.
+- The ⓘ beside a section opens the matching Help chapter and highlights
+  it, so pages themselves stay clean.
 
 ### Changed
 
-- Mobile capture lives in the thumb zone: the bottom `+` opens a capture
-  sheet, library capture docks above the bottom bar, and add-to-today is
-  always visible on touch. Toasts dock above open sheets instead of
-  covering them; editor delete asks first.
-- Keyboard: one Tab stop per task list with roving `j`/`k` navigation.
-- Robustness sweep: repeat chains survive archived occurrences, imports
-  are structurally capped, corrupt local config self-repairs, double
-  submits can't duplicate, and large libraries stay responsive.
-
-- Planning model: future-dated capture on Today goes to the library planned
-  for that date; unfinished planned tasks return to the library on a new
-  day; a recurring task's next occurrence is planned for its date. Example
-  tasks seed one on the desk, the rest in the library.
-- The sidebar and Today rail speak only about today (today count, completion
-  ring, in-progress and overdue counts); tomorrow and this week live in the
-  review brief. Next-up (Focus / postpone) sits in Today's main column.
-- Editor converges on name / planned / due, with tags and the rest behind
-  "More"; repeat offers daily / weekly pick-days / monthly (with last-day
-  toggle) / custom, and pause/resume moved to the row menu.
-- Library filter chips are status-only; project and tag filtering goes
-  through search (`project:` / `tag:`) or the sidebar. A project is the
-  library filtered to it — capture there lands in the project.
-- Settings recategorized to four tabs — General (language, appearance,
-  intro replay) / Reminders / Data (backup, cleanup, recovery points,
-  diagnostics) / Help & about (help chapters, shortcut table, version,
-  update check, install, example tasks).
-- Reminders are quiet by default: sound and vibration are off until turned
-  on, globally or per task, behind one ring switch. Tapping a reminder
-  notification opens Focus; snoozing postpones the plan too.
-- Backup freshness is age-only ("last backup X days ago"); import merge
-  keeps both same-name tasks with no strategy picker.
-- Keyboard shortcuts were unified into one registry (bindings, Help table,
-  menu and tooltip hints all read it; `Mod` displays as ⌘ on Apple
-  platforms, Ctrl elsewhere). Old → new:
-  - Command palette: `Ctrl/Cmd+P` or `Cmd+K` → `Mod+K` (`Ctrl+K` no longer
-    focuses library search, and `Mod+P` no longer hijacks print).
-  - Library search: `Ctrl+K` → `/`.
-  - Settings: `Ctrl+M` → `Mod+,`.
-  - New task for today / capture details: `Ctrl+I` → `Mod+I` (⌘I works now).
-  - New: `C` quick capture, `Mod+1` Today, `Mod+2` Library, `?` Help.
-  - Task rows (while a row is focused): `J`/`K` move, `Enter` edit,
-    `Space` complete/restore, `F` Focus, `T` add to / remove from Today.
+- On mobile, the bottom + opens an add sheet, the library's add bar sits
+  above the bottom bar, and add-to-today is always visible. Toasts no
+  longer cover open sheets; deleting in the editor asks first.
+- Keyboard: one Tab stop per task list, j/k to move.
+- Hardening: repeat chains survive archived occurrences, imports have
+  size limits, damaged local settings repair themselves, double submits
+  cannot duplicate a task, and large libraries stay responsive.
+- Planning: a future-dated task added on Today goes to the library for
+  that date; anything unfinished returns to the library overnight; a
+  recurring task's next occurrence is planned for its date. Example tasks
+  seed one on the desk, the rest in the library.
+- The sidebar and Today cover today only. Tomorrow and this week live
+  under Review, and Next up sits in Today's main column.
+- The editor shows name, planned date, and due date first; the rest is
+  under "More". Repeat is daily / weekly on chosen days / monthly /
+  every N days, with pause and resume in the task menu.
+- Library filters are status only. Filter by project or tag through
+  search (`project:` / `tag:`) or the sidebar. A project is the library
+  filtered to it; adding there files the task under that project.
+- Settings is four tabs: General (language, appearance, intro replay),
+  Reminders, Data (backup, cleanup, recovery points, diagnostics), and
+  Help & about (help, shortcuts, version, updates, install, examples).
+- Reminders are quiet by default: sound and vibration stay off until you
+  turn them on, for everything or for one task. Tapping a reminder opens
+  Focus; snoozing moves the plan too.
+- Backup freshness is just its age ("last backup 3 days ago"). Merging an
+  import keeps both same-name tasks; no strategy picker.
+- Shortcuts share one registry, so bindings, the Help table, and hints
+  always agree. `Mod` shows as ⌘ on Apple platforms, Ctrl elsewhere.
+  - Command palette: `Ctrl/Cmd+P` or `Cmd+K` → `Mod+K`. `Ctrl+K` no
+    longer jumps to library search; `Mod+P` no longer hijacks print.
+  - Library search: `Ctrl+K` → `/`. Settings: `Ctrl+M` → `Mod+,`.
+  - New task for today: `Ctrl+I` → `Mod+I` (⌘I works now).
+  - New: `C` quick add, `Mod+1` Today, `Mod+2` Library, `?` Help.
+  - On a focused task row: `J`/`K` move, `Enter` edit, `Space`
+    complete/restore, `F` Focus, `T` add to / remove from Today.
   - Unchanged: `Mod+Z` undo, `Esc` close.
-- Tagline centers on today: "Plan today. Let the rest wait." / 计划今天，其余放下。
+- The tagline is about today now: "Plan today. Let the rest wait." /
+  计划今天，其余放下。
 
 ### Removed
 
-- Saved-views UI (sidebar, library, settings, palette, import/export
-  entries). Saved-view data is kept for round-trip compatibility only; see
-  [data-format.md](data-format.md).
-- Sidebar legacy presets (overdue and similar warehouse counts), CSV
-  export, and the standalone project page with its stats zone.
-- Settings Experience and Cleanup pages (cleanup merged into Data), the
-  reminder repeat-interval control (stored values and the 10-repeat /
-  24-hour cap still apply), and the separate sound/vibration switches
-  (merged into one ring switch).
-- Sun / Target / Flag icons, replaced by the day-arc family above.
+- Saved views as a feature (sidebar, library, settings, palette,
+  import/export). Their data is still kept so old backups round-trip;
+  see [data-format.md](data-format.md).
+- Sidebar presets that counted the whole library, CSV export, and the
+  standalone project page.
+- The old Settings pages for experience and cleanup (cleanup moved into
+  Data), the reminder repeat-interval control (the 10-repeat / 24-hour
+  cap still applies), and separate sound/vibration switches (now one).
+- The old Sun / Target / Flag icons.
 
 ## 6.2.0 — 2026-12-11
 

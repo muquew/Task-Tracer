@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Backup, recovery and data format / 备份、恢复与数据格式
     url: https://github.com/muquew/Task-Tracer/blob/main/docs/data-format.md
-    about: Backups, checksums and recovery points.
+    about: Backups, checksums, and recovery points. / 备份、校验与恢复点。
   - name: Security reporting / 安全问题报告
     url: https://github.com/muquew/Task-Tracer/blob/main/.github/CONTRIBUTING.md#security
-    about: Private vulnerability reporting.
+    about: Report vulnerabilities privately. / 私下报告安全问题。

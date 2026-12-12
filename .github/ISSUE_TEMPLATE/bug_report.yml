@@ -1,5 +1,5 @@
 name: Bug report / 问题反馈
-description: Report a reproducible problem using synthetic task data / 使用示例数据反馈问题
+description: Report a reproducible problem with made-up task data / 用示例数据反馈可复现的问题
 body:
   - type: markdown
     attributes:
@@ -19,15 +19,15 @@ body:
     id: environment
     attributes:
       label: Browser and operating system / 浏览器与系统
-      description: Include browser and OS versions, and whether this is a browser tab or installed app.
-      placeholder: "Example: Firefox 153 on Windows 11, browser tab"
+      description: Include browser and OS versions, and whether this is a browser tab or the installed app. / 写明浏览器与系统版本，以及是在浏览器标签页还是已安装的应用里。
+      placeholder: "Example: Firefox 153 on Windows 11, browser tab / 例：Windows 11 上的 Firefox 153，浏览器标签页"
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce / 复现步骤
-      description: Describe the starting state and smallest repeatable sequence. Mention offline use, multiple windows or an upgrade when relevant.
+      description: Start from the initial state and give the shortest sequence that reproduces it. Mention offline use, multiple windows, or a recent upgrade if relevant. / 从初始状态写起，给出最短的复现步骤；涉及离线、多窗口或刚升级时请注明。
       placeholder: |
         1. Create a synthetic task named Example.
         2. ...
@@ -37,11 +37,11 @@ body:
     id: outcome
     attributes:
       label: Expected and actual behavior / 预期与实际表现
-      description: Explain what you expected, what happened, and whether the problem happens every time.
+      description: What you expected, what actually happened, and whether it happens every time. / 你期望什么、实际发生了什么、是否每次都出现。
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
       label: Optional evidence / 补充信息
-      description: Screenshots, error messages, or a minimal synthetic example.
+      description: Screenshots, error messages, or a minimal example with made-up data. / 截图、报错信息，或用示例数据做的最小复现。

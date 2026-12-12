@@ -20,9 +20,9 @@
 
 <p align="center">Most task apps show you everything you owe.<br>The longer the list, the heavier the day feels before it starts.</p>
 
-<p align="center">Task Tracer splits the two jobs.<br>The library is the warehouse — everything lives there, out of sight.<br>Today is the desk — only what you chose this morning.</p>
+<p align="center">Task Tracer keeps them apart.<br>The library is the warehouse: everything lives there, out of sight.<br>Today is the desk: only what you picked.</p>
 
-<p align="center"><strong>Plan the day. Let the rest wait.</strong><br>It will still be there tomorrow.</p>
+<p align="center"><strong>Plan today. Let the rest wait.</strong><br>It will still be there tomorrow.</p>
 
 <br>
 
@@ -30,13 +30,13 @@
 
 <br>
 
-<img align="left" src="docs/assets/palette.webp" alt="Quick capture and command palette" width="58%">
+<img align="left" src="docs/assets/palette.webp" alt="Quick add and command palette" width="58%">
 
 <h3>07:00 · Capture</h3>
 
-Whatever the day throws at you, one line is enough.
+Whatever comes up, one line is enough.
 
-`tomorrow 10:00 meeting #work /Lab` becomes a scheduled, tagged task — filed where it belongs, not on today's desk.
+`tomorrow 10:00 meeting #work /Lab` becomes a task with a time and a tag, filed in the library — not on today's desk.
 
 <br clear="all">
 <br>
@@ -46,9 +46,9 @@ Whatever the day throws at you, one line is enough.
 
 <h3>09:00 · Plan today</h3>
 
-Morning, you choose. Today holds only what you deliberately put there.
+Pick once in the morning. Today holds only what you put there.
 
-Everything else waits quietly in the library — a warehouse, not a second inbox.
+Everything else stays in the library. A warehouse, not a second inbox.
 
 <br clear="all">
 <br>
@@ -58,7 +58,7 @@ Everything else waits quietly in the library — a warehouse, not a second inbox
 
 <h3>15:00 · Focus</h3>
 
-One task, full screen. Nothing else asking.
+One task, full screen. Nothing else competing for attention.
 
 The arc of the day, one point at a time.
 
@@ -70,10 +70,10 @@ The arc of the day, one point at a time.
 
 <h3>21:00 · Review</h3>
 
-The calendar marks planned and due days; the review brief shows tomorrow and
-the week's rhythm.
+The calendar shows planned and due days. Review shows tomorrow and the
+week behind you.
 
-Unfinished plans return to the library when a new day starts. Tomorrow starts clean.
+Anything unfinished goes back to the library overnight. Tomorrow starts clean.
 
 <br clear="all">
 <br>
@@ -89,4 +89,4 @@ Unfinished plans return to the library when a new day starts. Tomorrow starts cl
 
 <br>
 
-<sub>Task Tracer Personal Non-Commercial License — personal, non-commercial use only; see <a href="LICENSE">LICENSE</a>.</sub>
+<sub>Personal, non-commercial use only — see <a href="LICENSE">LICENSE</a>.</sub>

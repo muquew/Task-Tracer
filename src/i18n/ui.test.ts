@@ -136,7 +136,7 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
       expect(label).not.toContain('reminder & plan');
     }
     expect(zh.helpReminderClick).toContain('计划也会一起推迟');
-    expect(en.helpReminderClick.toLowerCase()).toContain('postpones the plan');
+    expect(en.helpReminderClick.toLowerCase()).toContain('moves the plan');
   });
 
   it('one ring label distinguishes all-tasks vs this-task, default off', () => {
@@ -144,11 +144,11 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     const en = stringsFor('en');
     expect(zh.ring).toBe('声音与振动');
     expect(zh.taskRing).toContain('这个任务');
-    expect(en.ring).toBe('Ring');
+    expect(en.ring).toBe('Sound & vibration');
     expect(en.taskRing.toLowerCase()).toContain('this task');
     // Scope (all vs single task, sound & vibration) is Help copy.
     expect(zh.helpReminderDefault).toContain('单个任务');
-    expect(en.helpReminderDefault.toLowerCase()).toContain('per task');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('just one task');
     // Editor disclosure + project color + subtask help exist in both.
     expect(zh.moreOptions).toBe('更多');
     expect(en.moreOptions).toBe('More');
@@ -167,9 +167,9 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     expect(zh.helpModelDeskOnly).toContain('回顾');
     expect(zh.helpModelCalendar).toContain('计划日');
     expect(en.helpReminderDefault).toContain('15 minutes');
-    expect(en.helpReminderDefault.toLowerCase()).toContain('Sound and vibration');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('sound and vibration');
     expect(en.helpReminderClick).toContain('Focus');
-    expect(en.helpModelDeskOnly.toLowerCase()).toContain('review brief');
-    expect(en.helpModelCalendar.toLowerCase()).toContain('planned day');
+    expect(en.helpModelDeskOnly.toLowerCase()).toContain('review');
+    expect(en.helpModelCalendar.toLowerCase()).toContain('planned');
   });
 });

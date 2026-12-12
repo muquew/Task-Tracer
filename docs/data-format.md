@@ -19,7 +19,7 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 | `language` | `zh-CN` / `en`，是 IndexedDB `language` config 的镜像（防重载竞态）；以 config 为准。 |
 | `reminderSound` / `reminderVibration` | 字符串 `'true'`/`'false'`；仅显式 `'true'` 为开，缺席为关。 |
 | `projectColors` | JSON 对象：项目名 → 调色板下标 0–7；缺席项目用哈希色。非法条目丢弃。 |
-| `returnedNote` | JSON `{date, count, seen}`：当日未完成计划回库提示。 |
+| `returnedNote` | JSON `{date, count, seen}`：当日未完成任务回到任务库的提示。 |
 | `onboarding-done` | `'1'` 表示首跑引导已看过/跳过。 |
 | `task-tracer-editor-draft` | 编辑器未保存草稿 JSON；保存/放弃后删除。 |
 | `task-tracer-install-prompt` | JSON `{until, kind}`：安装横幅冷却记录。 |
@@ -31,10 +31,10 @@ Task Tracer 没有账号、服务器与同步。任务只存于当前浏览器�
 
 字段集见 `src/domain/types.ts`（29 字段 + 可选字段）。
 
-- 项目是名称字符串（空串 = 未分配），无项目实体；标签是字符串数组。
+- 项目是名称字符串（空串 = 无项目），无项目实体；标签是字符串数组。
 - 截止以本地墙钟为准：`dueLocalDate` / `dueLocalTime` / `dueTimeZone` 为源，`dueAt` / `dueDate` 为精确时刻镜像；DST 不存在/重复墙钟有确定性处理。
 - 重复字段含 `repeatType`、`repeatInterval`（1–365 天）、`repeatWeekdays`、`repeatPaused` 与链字段；完成时从上次保存的本地日期时间推进。月重复锚点 `repeatAnchorDay`（1–31，缺席时由截止日推导）使短月钳制后回到锚点日；改截止日或重复类型时重新锚定。
-- 提醒字段含 `reminderOffset`（截止前分钟，-1 = 关；带截止的新任务默认 15）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`、`reminderRepeatCount`（缺席 = 0），以及单任务声音/振动 opt-in `reminderSound` / `reminderVibration`（仅存 `true`，缺席 = 关；全局开关在 localStorage，默认关、仅显式存为 `true` 才开）。重复提醒上限 10 次且不晚于截止后 24 小时；snooze 重置计数，并把计划 `focusDate` 推迟到 snooze 目标的本地日期。
+- 提醒字段含 `reminderOffset`（截止前分钟，-1 = 关；带截止的新任务默认 15）、`reminderRepeat`、`snoozedUntil`、`lastReminderAt`、`reminderRepeatCount`（缺席 = 0），以及单任务声音/振动开关 `reminderSound` / `reminderVibration`（仅存 `true`，缺席 = 关；全局开关在 localStorage，默认关、仅显式存为 `true` 才开）。重复提醒上限 10 次且不晚于截止后 24 小时；snooze 重置计数，并把计划 `focusDate` 推迟到 snooze 目标的本地日期。
 - 今天的计划为设备本地日期 `focusDate`；完成/归档各有布尔与时间戳。
 - 未知字段原样 round-trip。可选字段缺席时不写出；5.3.0 读取时忽略它们。
 
@@ -51,9 +51,9 @@ Settings → Data 导出 JSON 信封（`src/data/backup.ts`）：`version`/`sche
 
 保存视图已无界面入口（侧栏、任务库、设置与导入/导出均已移除），但数据字段保留 round-trip 兼容：`savedViews` config 键照常读写（载入、撤销、项目重命名、清除全部数据），旧数据不丢失。独立 JSON 文件格式的代码级解析/序列化保留（无任何用户界面入口，任务备份也不包含它）：上限 1 MiB、最多 12 个，信封恰含 `app` / `type` / `version` / `date` / `savedViews` / `checksum`，校验和必须通过（同为 FNV-1a 文件校验，非真实性保证），每视图恰 7 字段且类型合法，否则整文件拒绝。`1.0` 的 `projectFilter` 是字符串，`1.1` 是对象（`{kind: 'all'|'unassigned'|'project', name?}`）；解析接受两者并归一为对象形，序列化只写 `1.1`。旧 `viewMode` 值 `timeline` / `stats` 读取时归一化为 `list`。
 
-## 写入、恢复点与备份新鲜度
+## 写入、恢复点与备份新旧
 
 - 每次任务写入在覆盖 `tasks` + `config` 的单 readwrite 事务内完成，相关 config 同事务提交。调用者传 `expectedRevision`；不匹配抛 `TaskConflictError` 且零写入，成功后 revision 恰好 +1，非法输入同样零写入。快照读取在同一 readonly 事务内配对 tasks 与 revision。
 - 跨标签页靠 focus / visibility / 30 秒轮询检测 revision 变化后重载；打开中的编辑器不实时更新。
 - 恢复点存 `recoveryHistory`：历史为空、距上次 ≥5 分钟或破坏性操作前强制生成；最多 10 个。恢复前先生成当前检查点，恢复可逆。与任务同库，不是外部备份。
-- `lastBackupAt` / `lastTaskBackup` 记录最近导出；界面只按天数提示（上次备份 X 天前，从未备份或满 7 天时提醒），不再按 revision 判定。紧急备份是存储不可用时从内存导出的抢救文件，恢复后应导入并重新正式导出。
+- `lastBackupAt` / `lastTaskBackup` 记录最近导出；界面只按天数提示（上次备份 X 天前；从未备份或满 7 天时提醒）。紧急备份是存储不可用时从内存导出的紧急文件，恢复后应导入并重新正式导出。
