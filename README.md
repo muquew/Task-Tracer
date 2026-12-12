@@ -20,7 +20,7 @@
 
 <img align="left" src="docs/assets/palette.webp" alt="Quick capture and command palette" width="58%">
 
-## 07:00 · Capture
+<h3>07:00 · Capture</h3>
 
 Whatever the day throws at you, one line is enough.
 
@@ -28,10 +28,11 @@ Whatever the day throws at you, one line is enough.
 
 <br clear="all">
 <br>
+<br>
 
 <img align="right" src="docs/assets/library.webp" alt="Task library" width="58%">
 
-## 09:00 · Plan today
+<h3>09:00 · Plan today</h3>
 
 Today holds only what you deliberately put there.
 
@@ -39,10 +40,11 @@ Everything else waits quietly in the library — a warehouse, not a second inbox
 
 <br clear="all">
 <br>
+<br>
 
 <img align="left" src="docs/assets/focus.webp" alt="Focus view with a single task" width="58%">
 
-## 15:00 · Focus
+<h3>15:00 · Focus</h3>
 
 One task, full screen.
 
@@ -50,10 +52,11 @@ The arc of the day, one point at a time.
 
 <br clear="all">
 <br>
+<br>
 
 <img align="right" src="docs/assets/calendar.webp" alt="Calendar month view" width="58%">
 
-## 21:00 · Review
+<h3>21:00 · Review</h3>
 
 The calendar marks planned and due days; the review brief shows tomorrow and
 the week's rhythm.
@@ -63,6 +66,7 @@ Unfinished plans return to the library when a new day starts. Tomorrow starts cl
 <br clear="all">
 <br>
 <br>
+<br>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-en.svg" alt="Open the app" height="44"></a>
@@ -70,6 +74,6 @@ Unfinished plans return to the library when a new day starts. Tomorrow starts cl
 
 <br>
 
----
+<br>
 
 <sub>Task Tracer Personal Non-Commercial License — personal, non-commercial use only; see <a href="LICENSE">LICENSE</a>.</sub>

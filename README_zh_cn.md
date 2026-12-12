@@ -20,7 +20,7 @@
 
 <img align="left" src="docs/assets/palette.webp" alt="快速记录与命令面板" width="58%">
 
-## 07:00 · 记录
+<h3>07:00 · 记录</h3>
 
 一天里冒出来的事，一行就够。
 
@@ -28,10 +28,11 @@
 
 <br clear="all">
 <br>
+<br>
 
 <img align="right" src="docs/assets/library.webp" alt="任务库" width="58%">
 
-## 09:00 · 计划今天
+<h3>09:00 · 计划今天</h3>
 
 今天只放你亲手放上去的事。
 
@@ -39,10 +40,11 @@
 
 <br clear="all">
 <br>
+<br>
 
 <img align="left" src="docs/assets/focus.webp" alt="专注视图：单个任务" width="58%">
 
-## 15:00 · 专注
+<h3>15:00 · 专注</h3>
 
 一次只看一件事，全屏。
 
@@ -50,16 +52,18 @@
 
 <br clear="all">
 <br>
+<br>
 
 <img align="right" src="docs/assets/calendar.webp" alt="日历月视图" width="58%">
 
-## 21:00 · 回顾
+<h3>21:00 · 回顾</h3>
 
 日历标出计划日与截止日；回顾简报看明天与本周节奏。
 
 没做完的计划在新的一天开始时回库。明天从干净开始。
 
 <br clear="all">
+<br>
 <br>
 <br>
 
@@ -69,6 +73,6 @@
 
 <br>
 
----
+<br>
 
 <sub>Task Tracer Personal Non-Commercial License（个人非商业许可证）——仅限个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub>
