@@ -1,6 +1,6 @@
 <p align="center"><img src="public/fav/task-tracer.svg" alt="Task Tracer" width="88" height="88"></p>
 
-<h1 align="center">Task Tracer</h1>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg"><img src="docs/assets/wordmark-light.svg" alt="Task Tracer" width="320"></picture></p>
 
 <h3 align="center">Plan today. Let the rest wait.</h3>
 
@@ -9,13 +9,25 @@
 <a href="https://github.com/muquew/Task-Tracer/releases"><img src="docs/assets/btn-zip-en.svg" alt="Portable zip" height="44"></a>
 </p>
 
-<p align="center"><sub><a href="README_zh_cn.md">简体中文</a></sub></p>
+<p align="center"><sub>Live in your browser · Installable PWA · <a href="README_zh_cn.md">简体中文</a></sub></p>
 
 <br>
 
 <img src="docs/assets/hero.webp" alt="Task Tracer — today, planned" width="100%">
 
 <br>
+<br>
+
+<p align="center">Most task apps show you everything you owe.<br>The longer the list, the heavier the day feels before it starts.</p>
+
+<p align="center">Task Tracer splits the two jobs.<br>The library is the warehouse — everything lives there, out of sight.<br>Today is the desk — only what you chose this morning.</p>
+
+<p align="center"><strong>Plan the day. Let the rest wait.</strong><br>It will still be there tomorrow.</p>
+
+<br>
+
+<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+
 <br>
 
 <img align="left" src="docs/assets/palette.webp" alt="Quick capture and command palette" width="58%">
@@ -34,7 +46,7 @@ Whatever the day throws at you, one line is enough.
 
 <h3>09:00 · Plan today</h3>
 
-Today holds only what you deliberately put there.
+Morning, you choose. Today holds only what you deliberately put there.
 
 Everything else waits quietly in the library — a warehouse, not a second inbox.
 
@@ -46,7 +58,7 @@ Everything else waits quietly in the library — a warehouse, not a second inbox
 
 <h3>15:00 · Focus</h3>
 
-One task, full screen.
+One task, full screen. Nothing else asking.
 
 The arc of the day, one point at a time.
 
@@ -66,13 +78,14 @@ Unfinished plans return to the library when a new day starts. Tomorrow starts cl
 <br clear="all">
 <br>
 <br>
+
+<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+
 <br>
 
 <p align="center">
 <a href="https://todo.muquew.com/"><img src="docs/assets/btn-open-en.svg" alt="Open the app" height="44"></a>
 </p>
-
-<br>
 
 <br>
 
