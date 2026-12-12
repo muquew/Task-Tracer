@@ -110,6 +110,9 @@ test.describe('settings', () => {
     await expect(page.getByText(/计划也会一起推迟/)).toBeVisible();
     await expect(page.getByText(/今天是桌面/)).toBeVisible();
     await expect(page.getByText(/子任务只是这件任务的清单/)).toBeVisible();
+    // Version line must load on Help itself, not only after visiting
+    // Data (regression: it showed '—' when Help was opened first).
+    await expect(page.getByText(/^\d+\.\d+\.\d+$/)).toBeVisible();
   });
 
   // Settings is four pages: 通用 / 提醒 / 数据 / 帮助与关于. Cleanup lives

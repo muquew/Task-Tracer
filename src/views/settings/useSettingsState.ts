@@ -111,7 +111,10 @@ export function useSettingsState(tab: SettingsTab) {
   }, [refreshStorage]);
 
   useEffect(() => {
-    if (tab !== 'data') return;
+    // Both panels render diagnostics fields: Data (full section) and
+    // Help (version line). Fetching only on Data left Help showing '—'
+    // unless Data had been visited first in the same mount.
+    if (tab !== 'data' && tab !== 'help') return;
     let cancelled = false;
     void store
       .getState()
