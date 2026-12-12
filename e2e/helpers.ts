@@ -137,10 +137,15 @@ export async function importFixture(page: Page): Promise<void> {
   await dialog
     .getByRole('button', { name: `继续替换 ${fixture.tasks.length}` })
     .click();
-  // The toast only appears after the IndexedDB write commits and
-  // lives ~6.5s; on a slow CI runner the write alone can exceed the
-  // default 7s expect window (Checks/Release 2026-12-12).
-  await expect(toast(page, /已导入/)).toBeVisible({ timeout: 20_000 });
+  // Wait on the durable success signal, not the toast: the dialog
+  // only closes after applyImport returns 'ok' (a failed/stale
+  // import keeps it open), while the 已导入 toast lives ~6.5s and
+  // a slow CI runner can miss that window entirely
+  // (Checks/Release 2026-12-12). Callers assert the imported
+  // tasks themselves, which is the real proof.
+  await expect(dialog.getByRole('heading', { name: '导入备份' })).toBeHidden({
+    timeout: 30_000,
+  });
 }
 
 /** Expand the (default-collapsed) review brief, wherever it renders. */

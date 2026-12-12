@@ -168,5 +168,25 @@ test.describe('a11y keyboard (audit P3)', () => {
 
     await page.keyboard.press('ArrowUp');
     await expect(rows.nth(0)).toHaveAttribute('aria-label', firstName as string, { timeout: 30_000 });
+    await expect(grip).toBeFocused({ timeout: 30_000 });
+
+    // The row itself offers the same move via Alt+Arrow; focus must
+    // stay on the moved row so the next press keeps moving it.
+    const firstRow = taskRow(page, firstName as string);
+    await firstRow.focus();
+    await expect(firstRow).toBeFocused();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(rows.nth(0)).toHaveAttribute('aria-label', secondName as string, {
+      timeout: 30_000,
+    });
+    await expect(rows.nth(1)).toHaveAttribute('aria-label', firstName as string, {
+      timeout: 30_000,
+    });
+    await expect(firstRow).toBeFocused({ timeout: 30_000 });
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(rows.nth(0)).toHaveAttribute('aria-label', firstName as string, {
+      timeout: 30_000,
+    });
+    await expect(firstRow).toBeFocused({ timeout: 30_000 });
   });
 });

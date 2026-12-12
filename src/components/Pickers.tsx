@@ -43,7 +43,23 @@ function usePopover() {
   }, [open ]);
   const close = (refocus = true) => {
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => triggerRef.current?.focus());
+    if (!refocus) return;
+    requestAnimationFrame(() => {
+      // A delayed frame (slow WebKit paint) must not steal focus
+      // back if the user has already moved on — e.g. picked a sort
+      // order, then immediately focused a row grip to reorder.
+      // Only restore when focus is still inside this picker or was
+      // dropped to <body> by the panel unmounting.
+      const active = document.activeElement;
+      if (
+        active &&
+        active !== document.body &&
+        !wrapRef.current?.contains(active)
+      ) {
+        return;
+      }
+      triggerRef.current?.focus();
+    });
   };
   return { open, setOpen, wrapRef, triggerRef, close };
 }
