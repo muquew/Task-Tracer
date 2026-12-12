@@ -6,7 +6,7 @@ name: Release
 # notes from the CHANGELOG section.
 # The ZIP exists only as a Release asset; it is never committed.
 #
-# Actions are pinned to major versions (@v4); Dependabot
+# Actions are pinned to major versions; Dependabot
 # (.github/dependabot.yml) proposes updates. Full-SHA pinning was
 # considered and not adopted: these are first-party actions/* only,
 # and major pins keep security fixes flowing without manual bumps.
@@ -31,10 +31,10 @@ jobs:
     timeout-minutes: 10
     steps:
       # fetch-depth 0: the main-ancestry gate below needs full history.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -78,8 +78,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
