@@ -17,7 +17,7 @@ test.describe('quick capture', () => {
   // shortcut hint; its info icon deep-links to the Help chapter.
   test('info icon deep-links to capture syntax in Help', async ({ page }) => {
     await gotoApp(page);
-    await expect(captureInput(page)).toHaveAttribute('placeholder', '添加任务到今天…');
+    await expect(captureInput(page)).toHaveAttribute('placeholder', '今天要做什么…');
     await page.getByRole('button', { name: '帮助: 快速记录语法' }).click();
     await expect(page.getByRole('heading', { name: '快速记录语法' })).toBeVisible();
     await expect(page.getByText(/明天 10:00 开会/)).toBeVisible();
@@ -38,7 +38,7 @@ test.describe('quick capture', () => {
     // Future-dated capture on Today reroutes to the library, planned
     // for tomorrow — the toast says so (decision 1).
     await expect(
-      toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(1)}`)),
+      toast(page, new RegExp(`已存入任务库 · ${tokyoDateKey(1)}`)),
     ).toBeVisible();
 
     // Not on today's desk, and not in the main flow: tomorrow lives
@@ -65,7 +65,7 @@ test.describe('quick capture', () => {
     // On Today the sheet plans for today.
     await page.getByRole('button', { name: '快速记录', exact: true }).last().click();
     let sheet = page.getByRole('dialog');
-    await expect(sheet.getByPlaceholder('添加任务到今天…')).toBeVisible();
+    await expect(sheet.getByPlaceholder('今天要做什么…')).toBeVisible();
     await sheet.getByRole('button', { name: '关闭' }).click();
 
     // On Library the same + waits in the library, off today's desk.
@@ -97,17 +97,17 @@ test.describe('quick capture', () => {
     await gotoApp(page);
     await capture(page, '待完成任务E2E');
     const row = taskRow(page, '待完成任务E2E');
-    await row.getByRole('checkbox', { name: '标记为已完成: 待完成任务E2E' }).click();
+    await row.getByRole('checkbox', { name: '标为完成: 待完成任务E2E' }).click();
 
     await expect(toast(page, /^已完成$/)).toBeVisible();
     // All done: completed collapse under the brief.
-    await expect(main(page).getByText('今天的都完成了，其余放下')).toBeVisible();
+    await expect(main(page).getByText('今天做完了，其余放下')).toBeVisible();
     await expect(row).toBeHidden();
 
     await clickUndo(page);
     await expect(toast(page, /已撤销/)).toBeVisible();
     await expect(
-      row.getByRole('checkbox', { name: '标记为已完成: 待完成任务E2E' }),
+      row.getByRole('checkbox', { name: '标为完成: 待完成任务E2E' }),
     ).not.toBeChecked();
   });
 });
@@ -138,7 +138,7 @@ test.describe('recurrence', () => {
     await createDailyTask(page);
 
     await page
-      .getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' })
+      .getByRole('checkbox', { name: '标为完成: 每日重复E2E' })
       .click();
     // Toast announces the successor date (tomorrow).
     await expect(toast(page, new RegExp(`下一次 ${tokyoDateKey(1)}`))).toBeVisible();
@@ -158,10 +158,10 @@ test.describe('recurrence', () => {
     // Completed original + active successor, same title.
     await expect(taskRow(page, '每日重复E2E')).toHaveCount(2);
     await expect(
-      page.getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' }),
+      page.getByRole('checkbox', { name: '标为完成: 每日重复E2E' }),
     ).toHaveCount(1);
     await expect(
-      page.getByRole('checkbox', { name: '标记为未完成: 每日重复E2E' }),
+      page.getByRole('checkbox', { name: '标为未完成: 每日重复E2E' }),
     ).toHaveCount(1);
   });
 
@@ -170,7 +170,7 @@ test.describe('recurrence', () => {
     await createDailyTask(page);
 
     await page
-      .getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' })
+      .getByRole('checkbox', { name: '标为完成: 每日重复E2E' })
       .click();
     await expect(toast(page, /下一次/)).toBeVisible();
 
@@ -181,7 +181,7 @@ test.describe('recurrence', () => {
     await main(page).getByRole('button', { name: /^全部/ }).first().click();
     await expect(taskRow(page, '每日重复E2E')).toHaveCount(1);
     await expect(
-      page.getByRole('checkbox', { name: '标记为已完成: 每日重复E2E' }),
+      page.getByRole('checkbox', { name: '标为完成: 每日重复E2E' }),
     ).toHaveCount(1);
   });
 });
@@ -191,7 +191,7 @@ test.describe('future capture routing (decision 1)', () => {
     await gotoApp(page);
     await capture(page, '后天 远期任务E2E');
     await expect(
-      toast(page, new RegExp(`已放入任务库 · 计划于 ${tokyoDateKey(2)}`)),
+      toast(page, new RegExp(`已存入任务库 · ${tokyoDateKey(2)}`)),
     ).toBeVisible();
     // Nowhere on Today's desk; waiting in library.
     await expect(main(page).getByRole('article', { name: '远期任务E2E' })).toHaveCount(0);
@@ -205,7 +205,7 @@ test.describe('future capture routing (decision 1)', () => {
     await expect(input).toBeEnabled();
     await expect(input).toHaveValue('后天 链接任务E2E');
     await input.press('Enter');
-    await expect(toast(page, /已放入任务库/)).toBeVisible();
+    await expect(toast(page, /已存入任务库/)).toBeVisible();
     await expect(main(page).getByRole('article', { name: '链接任务E2E' })).toHaveCount(0);
 
     await page.goto(
@@ -214,7 +214,7 @@ test.describe('future capture routing (decision 1)', () => {
     await expect(captureInput(page)).toBeEnabled();
     await expect(captureInput(page)).toHaveValue('后天 分享任务E2E');
     await captureInput(page).press('Enter');
-    await expect(toast(page, /已放入任务库/)).toBeVisible();
+    await expect(toast(page, /已存入任务库/)).toBeVisible();
     await expect(main(page).getByRole('article', { name: '分享任务E2E' })).toHaveCount(0);
 
     await goLibrary(page);

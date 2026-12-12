@@ -134,7 +134,7 @@ test.describe('a11y keyboard (audit P3)', () => {
     await expect(taskRow(page, '排序键盘乙E2E')).toBeVisible();
 
     // Switch sort to manual via the sort pill.
-    await main(page).getByRole('button', { name: /智能排序/ }).click();
+    await main(page).getByRole('button', { name: /推荐排序/ }).click();
     await page.getByRole('option', { name: '手动排序', exact: true }).click();
 
     const rows = page.getByRole('article');

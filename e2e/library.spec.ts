@@ -85,7 +85,7 @@ test.describe('library', () => {
 
     // Color choice persists across reload.
     await page.reload();
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await goLibrary(page);
     await main(page).getByRole('button', { name: /^甲项目改名/ }).click();
     await expect(

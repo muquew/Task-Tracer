@@ -63,7 +63,7 @@ export async function gotoApp(page: Page): Promise<void> {
 }
 
 export function captureInput(page: Page): Locator {
-  return page.getByPlaceholder(/添加任务/);
+  return page.getByPlaceholder(/添加任务|今天要做什么/);
 }
 
 /** Type into quick capture and submit; asserts the input cleared. */

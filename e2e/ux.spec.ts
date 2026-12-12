@@ -9,7 +9,7 @@ test.describe('UX chunk', () => {
     const sheet = page.getByRole('dialog', { name: '快速记录' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('heading', { name: '新建任务' })).toHaveCount(0);
-    const input = sheet.getByPlaceholder(/添加任务/);
+    const input = sheet.getByPlaceholder(/添加任务|今天要做什么/);
     await expect(input).toBeFocused();
     await input.fill('明天 10:00 表单任务E2E');
     await expect(sheet.getByText('明天 10:00 · 任务库')).toBeVisible();
@@ -26,7 +26,7 @@ test.describe('UX chunk', () => {
     await goLibrary(page);
     await capture(page, '库中任务E2E');
     await expect(main(page).getByRole('button', { name: '新建任务', exact: true })).toHaveCount(0);
-    const input = page.getByPlaceholder('添加任务…');
+    const input = page.getByPlaceholder(/添加任务|今天要做什么/);
     await expect(input).toBeVisible();
     const box = await input.boundingBox();
     const viewport = page.viewportSize();
@@ -81,7 +81,7 @@ test.describe('UX chunk P2', () => {
     await page.evaluate(() => localStorage.removeItem('onboarding-done'));
     await page.reload();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/在今天写下就上桌面/)).toBeVisible();
+    await expect(dialog.getByText(/在「今天」写下的会直接上桌面/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: '下一步' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -94,7 +94,7 @@ test.describe('UX chunk P2', () => {
     await gotoApp(page);
     await page.getByRole('button', { name: /为今天挑选/ }).click();
     const sheet = page.getByRole('dialog', { name: '为今天挑选' });
-    await expect(sheet.getByText('任务库里没有可挑选的了')).toBeVisible();
+    await expect(sheet.getByText('任务库里没有可挑的了')).toBeVisible();
     await expect(sheet.getByText(/0 件已加入今天/)).toBeVisible();
     await expect(sheet.getByRole('button', { name: '关闭' })).toHaveCount(0);
     await sheet.getByRole('button', { name: '完成', exact: true }).click();
@@ -118,9 +118,9 @@ test.describe('UX chunk P2', () => {
     await gotoApp(page);
     await capture(page, '收尾任务E2E');
     await taskRow(page, '收尾任务E2E')
-      .getByRole('checkbox', { name: '标记为已完成: 收尾任务E2E' })
+      .getByRole('checkbox', { name: '标为完成: 收尾任务E2E' })
       .click();
-    await expect(main(page).getByText('今天的都完成了，其余放下')).toBeVisible();
+    await expect(main(page).getByText('今天做完了，其余放下')).toBeVisible();
     await expect(taskRow(page, '收尾任务E2E')).toBeHidden();
     await page.locator('summary:visible', { hasText: '已完成' }).click();
     await expect(taskRow(page, '收尾任务E2E')).toBeVisible();
@@ -131,7 +131,7 @@ test.describe('UX chunk P2', () => {
     await goLibrary(page);
     await page.getByRole('tab', { name: /日历/ }).click();
     await expect(page.getByText('本月没有任务')).toBeVisible();
-    await expect(main(page).getByRole('button', { name: /智能排序/ })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: /推荐排序/ })).toHaveCount(0);
     await expect(main(page).getByRole('button', { name: '选择', exact: true })).toHaveCount(0);
   });
 
@@ -166,7 +166,7 @@ test.describe('UX chunk keyboard + targets', () => {
     const activeLabel = await page.evaluate(
       () => document.activeElement?.getAttribute('aria-label'),
     );
-    expect(activeLabel).toContain('标记为已完成');
+    expect(activeLabel).toContain('标为完成');
     await page.keyboard.press('Escape');
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('Home');

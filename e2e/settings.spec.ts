@@ -125,7 +125,7 @@ test.describe('settings', () => {
     await expect(page.getByRole('tab', { name: '清理' })).toHaveCount(0);
 
     await page.getByRole('tab', { name: '数据' }).click();
-    await expect(page.getByRole('button', { name: '导出备份 JSON' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '导出 JSON 备份' })).toBeVisible();
     await expect(page.getByRole('button', { name: /导出 CSV/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /保存视图/ })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '清理' })).toBeVisible();
@@ -179,12 +179,12 @@ test.describe('offline / persistence', () => {
 
     await context.setOffline(true);
     await taskRow(page, '离线任务E2E')
-      .getByRole('checkbox', { name: '标记为已完成: 离线任务E2E' })
+      .getByRole('checkbox', { name: '标为完成: 离线任务E2E' })
       .click();
     await page.locator('summary:visible', { hasText: '已完成' }).click();
     await expect(
       taskRow(page, '离线任务E2E').getByRole('checkbox', {
-        name: '标记为未完成: 离线任务E2E',
+        name: '标为未完成: 离线任务E2E',
       }),
     ).toBeChecked();
     // Back online: wait for the SW to control the page and precache,
@@ -211,7 +211,7 @@ test.describe('offline / persistence', () => {
     await page.locator('summary:visible', { hasText: '已完成' }).click();
     await expect(
       taskRow(page, '离线任务E2E').getByRole('checkbox', {
-        name: '标记为未完成: 离线任务E2E',
+        name: '标为未完成: 离线任务E2E',
       }),
     ).toBeChecked();
     await context.setOffline(false);

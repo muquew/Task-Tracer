@@ -117,9 +117,9 @@ test.describe('pwa update prompt', () => {
       // seed it directly or the intro dialog blocks capture.
       await page.addInitScript(() => localStorage.setItem('onboarding-done', '1'));
       await page.goto(`${fixture.origin}/`);
-      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+      await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
       // A task created under the old shell must survive the update.
-      const captureBox = page.getByPlaceholder(/添加任务/);
+      const captureBox = page.getByPlaceholder(/添加任务|今天要做什么/);
       await captureBox.click();
       await captureBox.fill('更新前任务E2E');
       await captureBox.press('Enter');
@@ -129,7 +129,7 @@ test.describe('pwa update prompt', () => {
 
       // Reload under the same worker: still no prompt.
       await page.reload();
-      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+      await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
       await settleServiceWorker(page);
       await expect(prompt).toHaveCount(0);
 
@@ -158,7 +158,7 @@ test.describe('pwa update prompt', () => {
       const install = page.locator('[data-pwa-install-prompt]');
       await expect(install).toBeVisible();
       await page
-        .getByRole('checkbox', { name: '标记为已完成: 更新前任务E2E' })
+        .getByRole('checkbox', { name: '标为完成: 更新前任务E2E' })
         .click();
       // The update prompt is also role=status; wait for the
       // completed toast specifically, then for all three slots.
@@ -196,7 +196,7 @@ test.describe('pwa update prompt', () => {
 
       // Apply the update: page reloads under the new worker, data intact.
       await prompt.getByRole('button', { name: '更新', exact: true }).click();
-      await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled({ timeout: 20_000 });
+      await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled({ timeout: 20_000 });
       // The task was completed before the update, so it sits in the
       // collapsed completed fold after reload; open it.
       await page.locator('summary:visible', { hasText: '已完成' }).click({
@@ -227,7 +227,7 @@ test.describe('pwa install prompt dismissal', () => {
   test('explicit dismiss persists across reload and re-fired events', async ({ page }) => {
     const install = page.locator('[data-pwa-install-prompt]');
     await page.goto('/');
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await fireInstallPrompt(page);
     await expect(install).toBeVisible();
     // Re-firing in the same session must not duplicate or resurrect.
@@ -239,7 +239,7 @@ test.describe('pwa install prompt dismissal', () => {
     // The regression: dismissal was in-memory only, so every refresh
     // (browser re-fires beforeinstallprompt) brought the banner back.
     await page.reload();
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await fireInstallPrompt(page);
     await expect(install).toHaveCount(0);
     const record = await page.evaluate(() =>
@@ -251,12 +251,12 @@ test.describe('pwa install prompt dismissal', () => {
   test('passive ignore (refresh without answering) does not re-show', async ({ page }) => {
     const install = page.locator('[data-pwa-install-prompt]');
     await page.goto('/');
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await fireInstallPrompt(page);
     await expect(install).toBeVisible();
 
     await page.reload();
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await fireInstallPrompt(page);
     await expect(install).toHaveCount(0);
     const record = await page.evaluate(() =>
@@ -284,7 +284,7 @@ test.describe('pwa install prompt dismissal', () => {
     });
     const install = page.locator('[data-pwa-install-prompt]');
     await page.goto('/');
-    await expect(page.getByPlaceholder(/添加任务/)).toBeEnabled();
+    await expect(page.getByPlaceholder(/添加任务|今天要做什么/)).toBeEnabled();
     await fireInstallPrompt(page);
     await expect(install).toHaveCount(0);
   });

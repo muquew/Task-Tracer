@@ -37,7 +37,7 @@ test.describe('backup import/export (5.3.0 fixture)', () => {
 
     // Still on Settings → 数据 after import.
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: '导出备份 JSON' }).click();
+    await page.getByRole('button', { name: '导出 JSON 备份' }).click();
     const download = await downloadPromise;
     const path = await download.path();
     expect(path).toBeTruthy();
