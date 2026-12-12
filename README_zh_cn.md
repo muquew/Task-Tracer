@@ -9,7 +9,7 @@
 <a href="https://github.com/muquew/Task-Tracer/releases"><img src="docs/assets/btn-zip-zh.svg" alt="便携 zip" height="44"></a>
 </p>
 
-<p align="center"><sub>浏览器打开即用 · 可安装为应用 · 中英双语 · <a href="README.md">English</a></sub></p>
+<p align="center"><sub><a href="README.md">English</a></sub></p>
 
 <br>
 
@@ -58,17 +58,8 @@
 
 <br>
 
-<h3 align="center">功能速览</h3>
-
-<p align="center">
-快速记录 · 为今天挑选 · 专注 · 日历<br>
-提醒与重复 · 键盘优先 · 主题与强调色
-</p>
+<p align="center">在浏览器里安装为应用，或<a href="https://github.com/muquew/Task-Tracer/releases">自部署便携 zip</a>。</p>
 
 <br>
 
-<p align="center">无账号，离线可用。<a href="docs/data-format.md">数据</a> · <a href="https://github.com/muquew/Task-Tracer/releases">自部署</a></p>
-
-<br>
-
-<sub>仅限个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub>
+<p align="center"><sub>无账号 · 离线可用 · <a href="docs/data-format.md">数据</a> · 仅限个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub></p>

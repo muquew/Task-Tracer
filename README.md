@@ -9,7 +9,7 @@
 <a href="https://github.com/muquew/Task-Tracer/releases"><img src="docs/assets/btn-zip-en.svg" alt="Portable zip" height="44"></a>
 </p>
 
-<p align="center"><sub>Live in your browser · Installable PWA · Bilingual · <a href="README_zh_cn.md">简体中文</a></sub></p>
+<p align="center"><sub><a href="README_zh_cn.md">简体中文</a></sub></p>
 
 <br>
 
@@ -58,17 +58,8 @@
 
 <br>
 
-<h3 align="center">At a glance</h3>
-
-<p align="center">
-Quick add · Choose for today · Focus · Calendar<br>
-Reminders &amp; repeats · Keyboard-first · Themes &amp; accents
-</p>
+<p align="center">Install it from your browser, or <a href="https://github.com/muquew/Task-Tracer/releases">self-host the portable zip</a>.</p>
 
 <br>
 
-<p align="center">No account. Works offline. <a href="docs/data-format.md">Your data</a> · <a href="https://github.com/muquew/Task-Tracer/releases">Self-host</a></p>
-
-<br>
-
-<sub>Personal, non-commercial use only — see <a href="LICENSE">LICENSE</a>.</sub>
+<p align="center"><sub>No account · Works offline · <a href="docs/data-format.md">Your data</a> · Personal, non-commercial use only — see <a href="LICENSE">LICENSE</a>.</sub></p>
