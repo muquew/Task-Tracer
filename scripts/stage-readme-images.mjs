@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Stage README day-arc section screenshots in the hero's visual
- * system: warm backdrop, a day-arc whose amber dot travels with
- * the section's hour, and the screenshot as a floating card with
- * a focal crop. GitHub markdown cannot style images, so the
- * stage lives in the asset.
+ * Stage README images in one visual system (v2): every image —
+ * hero and the four day-arc sections — shares the same warm
+ * stage, card geometry, shadow, and day arc. Uniform 1600×1060
+ * canvas so the page rhythm never jumps; the amber dot travels
+ * with the section's hour and always sits inside the canvas.
  *
- * Run after build-readme-screenshots.mjs (which writes the raw
- * full-frame shots); this replaces them in place. Do not run
- * twice on the same assets — re-shoot first.
+ * Run after build-readme-screenshots.mjs (raw section shots) and
+ * build-hero.mjs (raw hero). Replaces assets in place; re-shoot
+ * before running again.
  *
  * Usage: node scripts/stage-readme-images.mjs
  */
@@ -20,22 +20,25 @@ import { chromium } from '@playwright/test';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Focal crops as fractions of the raw shot; arcT = dot position
-// along the day arc (07:00 low-left → 21:00 low-right).
+// arcT: dot position along the day arc (07:00 low-left → 21:00
+// low-right; hero sits at the arc's apex, midday). crop: focal
+// region of the raw shot, fractions [x0, y0, x1, y1]; the card
+// cover-fills from it, so keep cut edges on natural boundaries.
 const sections = [
-  { name: 'palette', arcT: 0.12, crop: [0.155, 0.05, 0.865, 0.62] },
-  { name: 'library', arcT: 0.32, crop: [0.225, 0.0, 0.998, 0.955] },
-  { name: 'focus', arcT: 0.62, crop: [0.06, 0.14, 0.955, 0.82] },
-  { name: 'calendar', arcT: 0.9, crop: [0.21, 0.155, 0.998, 0.96] },
+  { name: 'hero', arcT: 0.5, crop: [0.008, 0.03, 0.992, 0.97] },
+  { name: 'palette', arcT: 0.2, crop: [0.17, 0.1, 0.83, 0.68] },
+  { name: 'library', arcT: 0.38, crop: [0.225, 0.0, 1.0, 0.69], anchor: 'top-left' },
+  { name: 'focus', arcT: 0.64, crop: [0.07, 0.16, 0.93, 0.84] },
+  { name: 'calendar', arcT: 0.8, crop: [0.225, 0.02, 1.0, 0.71], anchor: 'top-left' },
 ];
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-for (const { name, arcT, crop } of sections) {
+for (const { name, arcT, crop, anchor } of sections) {
   const file = join(root, 'docs/assets', `${name}.webp`);
   const dataUrl = `data:image/webp;base64,${readFileSync(file).toString('base64')}`;
   const out = await page.evaluate(
-    async ({ src, arcT, crop }) => {
+    async ({ src, arcT, crop, anchor }) => {
       const img = new Image();
       await new Promise((res, rej) => {
         img.onload = res;
@@ -43,88 +46,81 @@ for (const { name, arcT, crop } of sections) {
         img.src = src;
       });
       const W = 1600;
-      const [cx0, cy0, cx1, cy1] = crop;
-      const aspect = (img.naturalHeight * (cy1 - cy0)) / (img.naturalWidth * (cx1 - cx0));
-      const H = Math.round(150 + (W - 208) * aspect + 84);
+      const H = 1060;
       const canvas = document.createElement('canvas');
       canvas.width = W;
       canvas.height = H;
       const c = canvas.getContext('2d');
 
-      // Warm backdrop, same family as the hero stage.
+      // Warm stage, identical for hero and sections.
       const bg = c.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#f5f1e9');
-      bg.addColorStop(1, '#e8dfcc');
+      bg.addColorStop(0, '#f6f2ea');
+      bg.addColorStop(1, '#e9e0cd');
       c.fillStyle = bg;
       c.fillRect(0, 0, W, H);
 
-      // Day arc across the top; amber dot at this section's hour.
+      // Day arc, inset so the dot is never clipped.
       const cx = W / 2;
-      const cy = 215;
-      const rx = W * 0.46;
-      const ry = 175;
+      const cy = 238;
+      const rx = 620;
+      const ry = 162;
       c.beginPath();
       c.ellipse(cx, cy, rx, ry, 0, Math.PI, 2 * Math.PI);
-      c.strokeStyle = 'rgba(23,27,40,0.16)';
+      c.strokeStyle = 'rgba(23,27,40,0.18)';
       c.lineWidth = 3;
       c.stroke();
       const a = Math.PI + arcT * Math.PI;
       const dx = cx + rx * Math.cos(a);
       const dy = cy + ry * Math.sin(a);
 
-      // Floating card with the focal crop.
-      const [x0, y0, x1, y1] = crop;
-      const sw = img.naturalWidth * (x1 - x0);
-      const sh = img.naturalHeight * (y1 - y0);
+      // Card: one geometry for every image.
       const cardX = 104;
-      const cardY = 150;
+      const cardY = 176;
       const cardW = W - cardX * 2;
-      const cardH = Math.min(H - cardY - 84, (cardW * sh) / sw);
-      const drawW = cardW;
-      const drawH = (cardW * sh) / sw;
-      const offY = cardY + (cardH - drawH) / 2;
+      const cardH = 800;
+      const [x0, y0, x1, y1] = crop;
+      let sw = img.naturalWidth * (x1 - x0);
+      let sh = img.naturalHeight * (y1 - y0);
+      // Cover-fill: trim the longer axis around the focal center.
+      const target = cardW / cardH;
+      if (sw / sh > target) sw = sh * target;
+      else sh = sw / target;
+      const sx = img.naturalWidth * x0 + (anchor === 'top-left' ? 0 : (img.naturalWidth * (x1 - x0) - sw) / 2);
+      const sy = img.naturalHeight * y0 + (anchor?.startsWith('top') ? 0 : (img.naturalHeight * (y1 - y0) - sh) / 2);
+
       c.save();
-      c.shadowColor = 'rgba(58,48,28,0.28)';
-      c.shadowBlur = 56;
-      c.shadowOffsetY = 26;
+      c.shadowColor = 'rgba(58,48,28,0.26)';
+      c.shadowBlur = 52;
+      c.shadowOffsetY = 24;
       c.beginPath();
-      c.roundRect(cardX, offY, drawW, drawH, 30);
+      c.roundRect(cardX, cardY, cardW, cardH, 28);
       c.fillStyle = '#fff';
       c.fill();
       c.restore();
       c.save();
       c.beginPath();
-      c.roundRect(cardX, offY, drawW, drawH, 30);
+      c.roundRect(cardX, cardY, cardW, cardH, 28);
       c.clip();
-      c.drawImage(
-        img,
-        img.naturalWidth * x0,
-        img.naturalHeight * y0,
-        sw,
-        sh,
-        cardX,
-        offY,
-        drawW,
-        drawH,
-      );
+      c.drawImage(img, sx, sy, sw, sh, cardX, cardY, cardW, cardH);
       c.restore();
       c.beginPath();
-      c.roundRect(cardX + 1, offY + 1, drawW - 2, drawH - 2, 29);
-      c.strokeStyle = 'rgba(128,118,96,0.35)';
+      c.roundRect(cardX + 1, cardY + 1, cardW - 2, cardH - 2, 27);
+      c.strokeStyle = 'rgba(128,118,96,0.32)';
       c.lineWidth = 2;
       c.stroke();
-      // Amber hour dot rides above the card edge.
+
+      // Amber hour dot, ringed in stage color.
       c.beginPath();
-      c.arc(dx, dy, 14, 0, 2 * Math.PI);
+      c.arc(dx, dy, 15, 0, 2 * Math.PI);
       c.fillStyle = '#e8a33d';
       c.fill();
-      c.lineWidth = 5;
-      c.strokeStyle = '#f5f1e9';
+      c.lineWidth = 6;
+      c.strokeStyle = '#f6f2ea';
       c.stroke();
 
       return canvas.toDataURL('image/webp', 0.88).split(',')[1];
     },
-    { src: dataUrl, arcT, crop },
+    { src: dataUrl, arcT, crop, anchor },
   );
   writeFileSync(file, Buffer.from(out, 'base64'));
   console.log('staged', `docs/assets/${name}.webp`);

@@ -22,63 +22,53 @@
 
 <p align="center">Task Tracer 把两件事分开。<br>任务库是仓库——什么都收，但不摆在眼前。<br>今天是桌面——只放早上亲手挑的那几件。</p>
 
-<p align="center"><strong>计划今天，其余放下。</strong><br>它们明天还在。</p>
+<br>
+
+<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="360"></p>
 
 <br>
 
-<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+<h3 align="center">07:00 · 记录</h3>
 
-<br>
+<p align="center">一天里冒出来的事，一行就够。</p>
 
-<img align="left" src="docs/assets/palette.webp" alt="快速记录与命令面板" width="58%">
+<p align="center"><code>明天 10:00 开会 #工作 /实验室</code><br>存进任务库，不占今天的桌面。</p>
 
-<h3>07:00 · 记录</h3>
-
-一天里冒出来的事，一行就够。
-
-`明天 10:00 开会 #工作 /实验室` 会变成一件带时间和标签的任务，存进任务库，不占今天的桌面。
-
-<br clear="all">
+<p align="center"><img src="docs/assets/palette.webp" alt="快速记录与命令面板" width="100%"></p>
 <br>
 <br>
 
-<img align="right" src="docs/assets/library.webp" alt="任务库" width="58%">
+<h3 align="center">09:00 · 计划今天</h3>
 
-<h3>09:00 · 计划今天</h3>
+<p align="center">早上挑一次，今天只放你亲手挑的事。</p>
 
-早上挑一次，今天只放你亲手挑的事。
+<p align="center">其余的，都不摆在眼前。</p>
 
-其余的都留在任务库里。那是仓库，不是第二个收件箱。
-
-<br clear="all">
+<p align="center"><img src="docs/assets/library.webp" alt="任务库" width="100%"></p>
 <br>
 <br>
 
-<img align="left" src="docs/assets/focus.webp" alt="专注视图：单个任务" width="58%">
+<h3 align="center">15:00 · 专注</h3>
 
-<h3>15:00 · 专注</h3>
+<p align="center">一次只看一件事，全屏，没有别的来抢注意力。</p>
 
-一次只看一件事，全屏，没有别的来抢注意力。
+<p align="center">一天的弧线，一次走一个点。</p>
 
-一天的弧线，一次走一个点。
-
-<br clear="all">
+<p align="center"><img src="docs/assets/focus.webp" alt="专注视图：单个任务" width="100%"></p>
 <br>
 <br>
 
-<img align="right" src="docs/assets/calendar.webp" alt="日历月视图" width="58%">
+<h3 align="center">21:00 · 回顾</h3>
 
-<h3>21:00 · 回顾</h3>
+<p align="center">计划日、截止日、明天、这一周，一眼看完。</p>
 
-日历上能看到计划日和截止日；「回顾」里是明天和这一周。
+<p align="center">没做完的，夜里会回到任务库。明天从干净开始。</p>
 
-没做完的，夜里会回到任务库。明天从干净开始。
-
-<br clear="all">
+<p align="center"><img src="docs/assets/calendar.webp" alt="日历月视图" width="100%"></p>
 <br>
 <br>
 
-<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+
 
 <br>
 

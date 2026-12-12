@@ -22,64 +22,53 @@
 
 <p align="center">Task Tracer keeps them apart.<br>The library is the warehouse: everything lives there, out of sight.<br>Today is the desk: only what you picked.</p>
 
-<p align="center"><strong>Plan today. Let the rest wait.</strong><br>It will still be there tomorrow.</p>
+<br>
+
+<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="360"></p>
 
 <br>
 
-<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+<h3 align="center">07:00 · Capture</h3>
 
-<br>
+<p align="center">Whatever comes up, one line is enough.</p>
 
-<img align="left" src="docs/assets/palette.webp" alt="Quick add and command palette" width="58%">
+<p align="center"><code>tomorrow 10:00 meeting #work /Lab</code><br>Filed in the library, not on today's desk.</p>
 
-<h3>07:00 · Capture</h3>
-
-Whatever comes up, one line is enough.
-
-`tomorrow 10:00 meeting #work /Lab` becomes a task with a time and a tag, filed in the library — not on today's desk.
-
-<br clear="all">
+<p align="center"><img src="docs/assets/palette.webp" alt="Quick add and command palette" width="100%"></p>
 <br>
 <br>
 
-<img align="right" src="docs/assets/library.webp" alt="Task library" width="58%">
+<h3 align="center">09:00 · Plan today</h3>
 
-<h3>09:00 · Plan today</h3>
+<p align="center">Pick once in the morning. Today holds only what you put there.</p>
 
-Pick once in the morning. Today holds only what you put there.
+<p align="center">Everything else stays out of sight.</p>
 
-Everything else stays in the library. A warehouse, not a second inbox.
-
-<br clear="all">
+<p align="center"><img src="docs/assets/library.webp" alt="Task library" width="100%"></p>
 <br>
 <br>
 
-<img align="left" src="docs/assets/focus.webp" alt="Focus view with a single task" width="58%">
+<h3 align="center">15:00 · Focus</h3>
 
-<h3>15:00 · Focus</h3>
+<p align="center">One task, full screen. Nothing else competing for attention.</p>
 
-One task, full screen. Nothing else competing for attention.
+<p align="center">The arc of the day, one point at a time.</p>
 
-The arc of the day, one point at a time.
-
-<br clear="all">
+<p align="center"><img src="docs/assets/focus.webp" alt="Focus view with a single task" width="100%"></p>
 <br>
 <br>
 
-<img align="right" src="docs/assets/calendar.webp" alt="Calendar month view" width="58%">
+<h3 align="center">21:00 · Review</h3>
 
-<h3>21:00 · Review</h3>
+<p align="center">Planned days, due days, tomorrow, the week behind you.</p>
 
-The calendar shows planned and due days. Review shows tomorrow and the
-week behind you.
+<p align="center">Anything unfinished goes back to the library overnight. Tomorrow starts clean.</p>
 
-Anything unfinished goes back to the library overnight. Tomorrow starts clean.
-
-<br clear="all">
+<p align="center"><img src="docs/assets/calendar.webp" alt="Calendar month view" width="100%"></p>
 <br>
 <br>
 
-<p align="center"><img src="docs/assets/arc-divider.svg" alt="" width="480"></p>
+
 
 <br>
 
