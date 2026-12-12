@@ -87,14 +87,14 @@ test.describe('editor', () => {
     await capture(page, '折叠任务E2E');
     const dialog = await openEditor(page, '折叠任务E2E');
     await expect(dialog.getByLabel('任务名称')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /安排在哪天/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /计划日期/ })).toBeVisible();
     await expect(dialog.getByRole('switch', { name: '截止日期' })).toBeVisible();
-    await expect(dialog.getByPlaceholder(/标签，逗号分隔/)).toHaveCount(0);
+    await expect(dialog.getByPlaceholder(/用逗号分隔标签/)).toHaveCount(0);
     await expect(dialog.getByPlaceholder('添加子任务')).toHaveCount(0);
     await expect(dialog.getByPlaceholder(/备注/)).toHaveCount(0);
 
     await dialog.getByRole('button', { name: '更多', exact: true }).click();
-    await expect(dialog.getByPlaceholder(/标签，逗号分隔/)).toBeVisible();
+    await expect(dialog.getByPlaceholder(/用逗号分隔标签/)).toBeVisible();
     await expect(dialog.getByPlaceholder('添加子任务')).toBeVisible();
     await expect(dialog.getByPlaceholder(/备注/)).toBeVisible();
   });

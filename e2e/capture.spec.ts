@@ -45,7 +45,7 @@ test.describe('quick capture', () => {
     // in the collapsed review brief (decision 3).
     await expect(main(page).getByRole('article', { name: '语法任务E2E' })).toHaveCount(0);
     await openReviewBrief(page);
-    const tomorrowSection = page.getByRole('region', { name: '明天预告' }).filter({ visible: true });
+    const tomorrowSection = page.getByRole('region', { name: '明天', exact: true }).filter({ visible: true });
     const row = tomorrowSection.getByRole('button', { name: /语法任务E2E/ });
     await expect(row).toBeVisible();
     await expect(row).toContainText('E2E项目');
@@ -119,7 +119,7 @@ test.describe('recurrence', () => {
     // Due today: it is the next-up card (not duplicated as a row);
     // its title opens the editor.
     await main(page)
-      .getByRole('region', { name: '今日下一个截止' })
+      .getByRole('region', { name: '今天下一件' })
       .getByRole('button', { name: '每日重复E2E', exact: true })
       .click();
     const dialog = page.getByRole('dialog');
@@ -148,7 +148,7 @@ test.describe('recurrence', () => {
     await openReviewBrief(page);
     await expect(
       page
-        .getByRole('region', { name: '明天预告' })
+        .getByRole('region', { name: '明天', exact: true })
         .filter({ visible: true })
         .getByRole('button', { name: /每日重复E2E/ }),
     ).toBeVisible();

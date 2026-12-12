@@ -138,7 +138,7 @@ test.describe('UX chunk P2', () => {
   test('next-up task is not duplicated as a row', async ({ page }) => {
     await gotoApp(page);
     await capture(page, '今天 23:59 下一个E2E');
-    await expect(main(page).getByRole('region', { name: '今日下一个截止' })).toContainText('下一个E2E');
+    await expect(main(page).getByRole('region', { name: '今天下一件' })).toContainText('下一个E2E');
     await expect(taskRow(page, '下一个E2E')).toHaveCount(0);
   });
 });

@@ -41,7 +41,7 @@ test.describe('today planning', () => {
     await expect(taskRow(page, '面板任务E2E')).toBeVisible();
 
     await page.keyboard.press('Control+k');
-    const palette = page.getByPlaceholder(/搜索或输入命令/);
+    const palette = page.getByPlaceholder(/搜索任务或命令/);
     await expect(palette).toBeVisible();
     await palette.fill('面板项目E2E');
     // Task results rank above project results, so click the project
@@ -66,7 +66,7 @@ test.describe('palette core commands', () => {
     await capture(page, '今天 23:59 面板专注E2E');
 
     await page.keyboard.press('Control+k');
-    const palette = page.getByPlaceholder(/搜索或输入命令/);
+    const palette = page.getByPlaceholder(/搜索任务或命令/);
     await palette.fill('为今天挑选');
     await page.getByRole('option', { name: '为今天挑选', exact: true }).click();
     const sheet = page.getByRole('dialog');
@@ -75,7 +75,7 @@ test.describe('palette core commands', () => {
     await expect(sheet).toBeHidden();
 
     await page.keyboard.press('Control+k');
-    await page.getByPlaceholder(/搜索或输入命令/).fill('开始专注');
+    await page.getByPlaceholder(/搜索任务或命令/).fill('开始专注');
     await page.getByRole('option', { name: /开始专注.*面板专注E2E/ }).click();
     await expect(page.getByRole('dialog', { name: '开始专注' })).toBeVisible();
     await expect(page.getByText('面板专注E2E').first()).toBeVisible();
@@ -164,11 +164,11 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
 
     const rail = page.getByRole('complementary', { name: '今日概览' });
     // Rail is brief only: no next-up, no warehouse names.
-    await expect(rail.getByText('今日下一个截止')).toHaveCount(0);
+    await expect(rail.getByText('今天下一件')).toHaveCount(0);
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
     await expect(rail.getByText(/今天已逾期/)).toHaveCount(0);
-    await expect(main(page).getByText('今日下一个截止')).toHaveCount(0);
+    await expect(main(page).getByText('今天下一件')).toHaveCount(0);
 
     // Sidebar: today/library/projects/search/settings only — no
     // overdue presets, no saved-views section, today count only.
@@ -183,7 +183,7 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     // rail still brief only (count, not a second list).
     await capture(page, '昨天 桌面逾期E2E');
     await capture(page, '今天 23:59 桌面截止E2E');
-    const nextUp = main(page).getByRole('region', { name: '今日下一个截止' });
+    const nextUp = main(page).getByRole('region', { name: '今天下一件' });
     await expect(nextUp).toContainText('桌面截止E2E');
     await expect(rail.getByText('桌面截止E2E')).toHaveCount(0);
     await expect(rail.getByText('桌面逾期E2E')).toHaveCount(0);
@@ -202,7 +202,7 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(page.getByRole('button', { name: /明日任务E2E/ }).filter({ visible: true })).toHaveCount(0);
 
     await openReviewBrief(page);
-    const tomorrow = page.getByRole('region', { name: '明天预告' }).filter({ visible: true });
+    const tomorrow = page.getByRole('region', { name: '明天', exact: true }).filter({ visible: true });
     await expect(tomorrow.getByRole('button', { name: /明日任务E2E/ })).toBeVisible();
     await expect(
       page.getByRole('region', { name: '本周完成' }).filter({ visible: true }),
@@ -214,17 +214,17 @@ test.describe('example tasks (decision 7)', () => {
   test('one on the desk, the rest wait in the library', async ({ page }) => {
     await gotoApp(page);
     await page.getByRole('button', { name: '添加示例任务' }).click();
-    await expect(taskRow(page, '示例：这一件在今天的桌面上')).toBeVisible();
+    await expect(taskRow(page, '示例：今天先做这一件')).toBeVisible();
     await expect(
-      main(page).getByRole('article', { name: /示例：我在任务库里等待/ }),
+      main(page).getByRole('article', { name: /示例：这件先放在任务库/ }),
     ).toHaveCount(0);
     await expect(
-      main(page).getByRole('article', { name: /示例：挑选后才会来到今天/ }),
+      main(page).getByRole('article', { name: /示例：挑中后才会出现在今天/ }),
     ).toHaveCount(0);
 
     await goLibrary(page);
-    await expect(taskRow(page, '示例：这一件在今天的桌面上')).toBeVisible();
-    await expect(taskRow(page, '示例：我在任务库里等待')).toBeVisible();
-    await expect(taskRow(page, '示例：挑选后才会来到今天')).toBeVisible();
+    await expect(taskRow(page, '示例：今天先做这一件')).toBeVisible();
+    await expect(taskRow(page, '示例：这件先放在任务库')).toBeVisible();
+    await expect(taskRow(page, '示例：挑中后才会出现在今天')).toBeVisible();
   });
 });

@@ -62,7 +62,7 @@ test.describe('a11y keyboard (audit P3)', () => {
     await capture(page, '面板键盘任务E2E');
     await page.keyboard.press('Control+k');
 
-    const combobox = page.getByRole('combobox', { name: /搜索或输入命令/ });
+    const combobox = page.getByRole('combobox', { name: /搜索任务或命令/ });
     await expect(combobox).toBeVisible();
     await expect(combobox).toBeFocused();
     await expect(combobox).toHaveAttribute('aria-expanded', 'true');
