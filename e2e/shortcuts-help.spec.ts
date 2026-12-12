@@ -49,7 +49,7 @@ test('onboarding: first run once, skippable, replayable from settings', async ({
   await gotoApp(page);
   await page.evaluate(() => localStorage.removeItem('onboarding-done'));
   await page.reload();
-  await expect(page.getByRole('dialog')).toContainText('在今天写下');
+  await expect(page.getByRole('dialog')).toContainText('在「今天」写下的');
   await expect(page.locator('[data-tour-spotlight]')).toBeVisible();
   await page.getByRole('button', { name: '下一步' }).click();
   await expect(page.getByRole('dialog')).toContainText('只把今天要做的');
@@ -64,7 +64,7 @@ test('onboarding: first run once, skippable, replayable from settings', async ({
   await page.keyboard.press('Control+,');
   await page.getByRole('tab', { name: /通用|外观|General|Appearance/ }).click();
   await page.getByRole('button', { name: '重看引导' }).click();
-  await expect(page.getByRole('dialog')).toContainText('在今天写下');
+  await expect(page.getByRole('dialog')).toContainText('在「今天」写下的');
   await expect(page.locator('[data-tour-spotlight]')).toBeVisible();
 });
 

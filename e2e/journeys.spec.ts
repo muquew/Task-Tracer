@@ -117,7 +117,7 @@ test.describe('cross-tab', () => {
     await otherDialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(toast(other, /已保存/)).toBeVisible();
 
-    await expect(dialog.getByText(/已在其他窗口变更/)).toBeVisible({ timeout: 5_000 });
+    await expect(dialog.getByText(/其他窗口已修改/)).toBeVisible({ timeout: 5_000 });
     await dialog.getByRole('button', { name: '载入最新版本' }).click();
     await expect(dialog.getByLabel('任务名称')).toHaveValue('远端新版E2E');
   });

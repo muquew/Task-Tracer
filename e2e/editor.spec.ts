@@ -66,7 +66,7 @@ test.describe('editor', () => {
     // dialog stays, draft intact — and retrying is still refused.
     await page.bringToFront();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
-    await expect(dialog.getByRole('alert')).toContainText('已在其他窗口变更');
+    await expect(dialog.getByRole('alert')).toContainText('其他窗口已修改');
     await expect(dialog.getByLabel('任务名称')).toHaveValue('本窗口旧草稿E2E');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();

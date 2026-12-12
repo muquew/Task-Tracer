@@ -88,7 +88,7 @@ test.describe('settings', () => {
     await expect(page.getByText(/也可以只为单个任务开启/)).toHaveCount(0);
     await page.getByRole('button', { name: '帮助: 重复与提醒' }).click();
     await expect(page.getByRole('heading', { name: '重复与提醒' })).toBeVisible();
-    await expect(page.getByText(/单个任务里开启/)).toBeVisible();
+    await expect(page.getByText(/只为单个任务开启/)).toBeVisible();
     await page.getByRole('tab', { name: '提醒' }).click();
 
     await ring.click();
@@ -107,7 +107,7 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: /帮助/ }).click();
     await expect(page.getByText(/提前 15 分钟提醒/)).toBeVisible();
-    await expect(page.getByText(/推迟提醒同时推迟计划/)).toBeVisible();
+    await expect(page.getByText(/计划也会一起推迟/)).toBeVisible();
     await expect(page.getByText(/今天是桌面/)).toBeVisible();
     await expect(page.getByText(/子任务只是这件任务的清单/)).toBeVisible();
   });
