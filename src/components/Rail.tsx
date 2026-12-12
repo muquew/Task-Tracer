@@ -2,7 +2,10 @@ import { formatNumber, formatTaskCount, useLanguageStore, useStrings } from '../
 import { useTaskStore } from '../store/tasks';
 import { localDateKey } from '../store/selectors';
 import { overduePlannedToday, plannedOn } from '../domain/planning';
+import { buildWeekReviewMarkdown } from '../domain/week-review';
+import type { Task } from '../domain/types';
 import { useUiStore } from '../store/ui';
+import { showToast } from '../store/toast';
 import styles from './Rail.module.css';
 
 export function CompletionRing({ done, total, size = 76 }: { done: number; total: number; size?: number }) {
@@ -68,22 +71,59 @@ export function ReviewBrief() {
   const tomorrowTasks = plannedOn(tasks, localDateKey(tomorrow));
 
   // completions per day, last 7 days ending today
-  const days: { key: string; label: string; count: number; isToday: boolean }[] = [];
+  const days: {
+    key: string;
+    label: string;
+    count: number;
+    isToday: boolean;
+    tasks: Task[];
+  }[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(now);
     d.setDate(d.getDate() - i);
     const key = localDateKey(d);
+    const done = tasks.filter(
+      (t) => t.completedAt !== null && localDateKey(new Date(t.completedAt)) === key,
+    );
     days.push({
       key,
       label: i === 0 ? s.today : (s.weekShort[d.getDay()] ?? ''),
-      count: tasks.filter(
-        (t) => t.completedAt !== null && localDateKey(new Date(t.completedAt)) === key,
-      ).length,
+      count: done.length,
       isToday: i === 0,
+      tasks: done,
     });
   }
   const weekDone = days.reduce((sum, d) => sum + d.count, 0);
   const activeDays = days.filter((d) => d.count > 0).length;
+
+  // Export = this brief as Markdown, for a weekly report elsewhere.
+  // Copy where the clipboard exists; download where it does not
+  // (e.g. the portable zip opened from file://).
+  const copyWeekReview = async () => {
+    const markdown = buildWeekReviewMarkdown({
+      heading: s.reviewBrief,
+      days,
+      tomorrowLabel: s.tomorrowPreview,
+      tomorrowKey: localDateKey(tomorrow),
+      tomorrowTasks,
+    });
+    try {
+      await navigator.clipboard.writeText(markdown);
+      showToast(s.weekReviewCopied);
+    } catch {
+      const url = URL.createObjectURL(
+        new Blob([markdown], { type: 'text/markdown' }),
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `task-tracer-week-${localDateKey(now)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(s.weekReviewDownloaded);
+    }
+  };
   // Cap the scale so one busy day does not flatten the rest.
   const maxBar = Math.max(3, ...days.map((d) => d.count));
 
@@ -140,6 +180,15 @@ export function ReviewBrief() {
           <div className={styles.label}>
             {s.weekRhythm} · {s.weekActiveDays.replace('{days}', formatNumber(language, activeDays))}
           </div>
+          {weekDone > 0 && (
+            <button
+              type="button"
+              className={styles.copyWeek}
+              onClick={() => void copyWeekReview()}
+            >
+              {s.copyWeekReview}
+            </button>
+          )}
         </section>
       </div>
     </details>

@@ -168,8 +168,21 @@
   color: var(--accent);
 }
 
+.copyWeek {
+  margin-top: 14px;
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 560;
+  color: var(--accent);
+  text-align: left;
+}
+.copyWeek:hover {
+  text-decoration: underline;
+}
+
 /* Tap targets >=44px hit area. */
 @media (pointer: coarse) {
   .reviewSummary { min-height: 44px; display: flex; align-items: center; }
   .reviewItem { min-height: 44px; }
+  .copyWeek { min-height: 44px; }
 }
