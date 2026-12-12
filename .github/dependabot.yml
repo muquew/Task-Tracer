@@ -1,21 +1,49 @@
 # Dependency updates as PRs (never auto-merged): npm packages and the
 # GitHub Actions used by checks.yml / release.yml. Actions are pinned
 # to major versions in the workflows; Dependabot proposes the bumps.
+#
+# Monthly and grouped, with a low open-PR limit: minor/patch updates
+# arrive as one grouped PR per ecosystem side, majors stay individual
+# (they need evaluation — peer ranges often only resolve together,
+# e.g. vite + plugin-react + vitest) and the limit keeps the queue
+# from piling up stale.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 3
     groups:
+      production-dependencies:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
       dev-dependencies:
         dependency-type: development
         update-types:
           - minor
           - patch
+    ignore:
+      # Deferred majors (2026-12-12 evaluation): eslint 10 cannot
+      # install while eslint-plugin-jsx-a11y (latest 6.10.2) peers
+      # eslint ^9 at most; @eslint/js 10 pairs with eslint 10.
+      # typescript 7 is outside typescript-eslint's peer range
+      # (>=4.8.4 <6.1.0). Remove these ignores when the blockers
+      # publish compatible releases.
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns:
+          - '*'

@@ -62,8 +62,8 @@ Logo 单一事实源是 `public/fav/task-tracer.svg`。修改后运行 `npm run 
 - 单元测试覆盖 domain 与 data：编解码往返、normalize、repository 事务/revision/恢复点。
 - E2E 使用生产构建与语义定位器，固定 zh-CN / Asia/Tokyo，每例新上下文。
 - a11y 双门禁：`eslint-plugin-jsx-a11y` recommended 静态检查随 lint 跑（覆盖 axe 看不到的未渲染分支；combobox activedescendant、roving tabindex、用户触发对话框的 autoFocus 等既定模式逐行 disable 并注明理由）；axe 套件拦截 serious/critical 实测问题，覆盖主要界面、中英、明暗与移动端。
-- 覆盖率门禁：`npm run test:coverage`；阈值与实测基线只记在 `vite.config.ts` 的 coverage 配置注释里（本文不复述数字，避免漂移），只升不降。
-- CI（`checks.yml`）在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；`release.yml` 以 `workflow_call` 复用同一套 checks 作为发版门禁（外加标签/版本/main 祖先校验）。Dependabot 每周提 npm 与 GitHub Actions 更新 PR（不自动合并）。
+- 覆盖率门禁：`npm run test:coverage`；阈值与实测基线只记在 `vite.config.ts` 的 coverage 配置注释里（本文不复述数字，避免漂移），同一计量方式下只升不降；计量方式变化（如 vitest 大版本更换覆盖率计数）时重定基线并在注释里注明。
+- CI（`checks.yml`）在 push/PR 时运行版本一致性、类型、lint、单元+覆盖率门禁、往返、构建、E2E 与 a11y；`release.yml` 以 `workflow_call` 复用同一套 checks 作为发版门禁（外加标签/版本/main 祖先校验）。Dependabot 每月分组提 npm 与 GitHub Actions 更新 PR（minor/patch 分组、major 单独评估、open PR 上限 3/2，不自动合并）；暂缓的 major（eslint 10 被 eslint-plugin-jsx-a11y 的 peer 范围挡住、typescript 7 超出 typescript-eslint 的 peer 范围）以 ignore 记录在 `.github/dependabot.yml`，阻塞解除后移除。
 - `src/data/fixtures/` 是合成的 5.3.0 夹具，必须零差异往返；不得改夹具来迁就失败。只用一次性 profile 与合成数据，真实个人备份不得进仓库。
 
 ## 工作方式
