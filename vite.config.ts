@@ -43,16 +43,19 @@ export default defineConfig({
       include: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/store/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', 'src/domain/types.ts', 'src/store/task-types.ts'],
       reporter: ['text', 'json-summary'],
-      // Ratchet just below measured level (2026-12-11 post-split: 87.8 lines /
-      // 86.1 branches / 87.3 functions; selectors 100, task-transfer
-      // 88.7). Enforced by `npm run test:coverage` in checks.yml.
+      // Ratchet just below measured level. Re-baselined 2026-12-12 for
+      // vitest 5: same 404 tests, but its v8 coverage counting moved
+      // the numbers (87.5 lines / 86.1 statements / 81.8 branches /
+      // 84.8 functions; selectors 100, task-transfer 81.7 lines) —
+      // a measurement change, not lost tests. Enforced by
+      // `npm run test:coverage` in checks.yml.
       thresholds: {
         lines: 87,
-        statements: 87,
-        branches: 86,
-        functions: 87,
+        statements: 86,
+        branches: 81,
+        functions: 84,
         'src/store/selectors.ts': { lines: 100, branches: 100, functions: 100 },
-        'src/store/task-transfer.ts': { lines: 85, functions: 80 },
+        'src/store/task-transfer.ts': { lines: 81, functions: 80 },
       },
     },
   },
