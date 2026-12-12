@@ -92,9 +92,9 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
   it('rail labels say today, library overdue label stays all-overdue', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
-    expect(zh.nextUp).toContain('今日');
+    expect(zh.nextUp).toContain('今天');
     expect(en.nextUp.toLowerCase()).toContain('today');
-    expect(zh.todayOverdueLabel).toContain('今日');
+    expect(zh.todayOverdueLabel).toContain('今天');
     expect(en.todayOverdueLabel.toLowerCase()).toContain('today');
     expect(zh.needsAttention).toContain('全部');
     expect(en.needsAttention).toContain('All');
@@ -103,8 +103,8 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
   it('review brief + calendar legend exist in both languages', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
-    expect(zh.reviewBrief).toBe('回顾简报');
-    expect(en.reviewBrief).toBe('Review brief');
+    expect(zh.reviewBrief).toBe('回顾');
+    expect(en.reviewBrief).toBe('Review');
     expect(zh.calendarDue).not.toBe(zh.calendarPlanned);
     expect(en.calendarDue).not.toBe(en.calendarPlanned);
     expect(zh.calendarPlanned).toContain('计划');
@@ -116,7 +116,7 @@ describe('desk/warehouse labels (decisions 2/3/7/11)', () => {
     const en = stringsFor('en');
     expect(zh.exampleTask1).toContain('今天');
     expect(zh.exampleTask2).toContain('任务库');
-    expect(zh.exampleTask3).toContain('挑选');
+    expect(zh.exampleTask3).toContain('挑中');
     expect(en.exampleTask1.toLowerCase()).toContain('today');
     expect(en.exampleTask2.toLowerCase()).toContain('library');
     expect(en.exampleTask3.toLowerCase()).toContain('pick');
@@ -135,15 +135,15 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
       expect(label).toMatch(/Snooz/);
       expect(label).not.toContain('reminder & plan');
     }
-    expect(zh.helpReminderClick).toContain('推迟计划');
+    expect(zh.helpReminderClick).toContain('计划也会一起推迟');
     expect(en.helpReminderClick.toLowerCase()).toContain('postpones the plan');
   });
 
   it('one ring label distinguishes all-tasks vs this-task, default off', () => {
     const zh = stringsFor('zh-CN');
     const en = stringsFor('en');
-    expect(zh.ring).toBe('响铃');
-    expect(zh.taskRing).toContain('此任务');
+    expect(zh.ring).toBe('声音与振动');
+    expect(zh.taskRing).toContain('这个任务');
     expect(en.ring).toBe('Ring');
     expect(en.taskRing.toLowerCase()).toContain('this task');
     // Scope (all vs single task, sound & vibration) is Help copy.
@@ -164,10 +164,10 @@ describe('reminder/snooze labels (decisions 5/8)', () => {
     expect(zh.helpReminderDefault).toContain('15 分钟');
     expect(zh.helpReminderDefault).toContain('声音与振动');
     expect(zh.helpReminderClick).toContain('专注');
-    expect(zh.helpModelDeskOnly).toContain('回顾简报');
+    expect(zh.helpModelDeskOnly).toContain('回顾');
     expect(zh.helpModelCalendar).toContain('计划日');
     expect(en.helpReminderDefault).toContain('15 minutes');
-    expect(en.helpReminderDefault.toLowerCase()).toContain('sound & vibration');
+    expect(en.helpReminderDefault.toLowerCase()).toContain('Sound and vibration');
     expect(en.helpReminderClick).toContain('Focus');
     expect(en.helpModelDeskOnly.toLowerCase()).toContain('review brief');
     expect(en.helpModelCalendar.toLowerCase()).toContain('planned day');

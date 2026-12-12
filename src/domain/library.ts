@@ -59,9 +59,9 @@ function matchesStatus(task: Task, value: string, dates: TaskDates, now: Date): 
   if (matchesSearchAlias(value, ['archived', 'archive', '已归档'])) return task.archived;
   if (matchesSearchAlias(value, ['completed', 'complete', 'done', '已完成']))
     return task.completed && !task.archived;
-  if (matchesSearchAlias(value, ['active', 'open', 'todo', '进行中']))
+  if (matchesSearchAlias(value, ['active', 'open', 'todo', '进行中', '未完成']))
     return !task.completed && !task.archived;
-  if (matchesSearchAlias(value, ['overdue', 'expired', '已过期'])) {
+  if (matchesSearchAlias(value, ['overdue', 'expired', '已过期', '已逾期', '逾期'])) {
     const left = minutesLeft(task, dates, now);
     return !task.completed && left !== null && left < 0;
   }
@@ -83,7 +83,7 @@ function matchesDue(task: Task, value: string, dates: TaskDates, now: Date): boo
   const dueKey = dates.getTaskDueDateKey(task);
   if (matchesSearchAlias(value, ['no-deadline', 'none', 'undated', '无截止日期'])) return !dueKey;
   if (!dueKey) return false;
-  if (matchesSearchAlias(value, ['overdue', 'expired', '已过期'])) {
+  if (matchesSearchAlias(value, ['overdue', 'expired', '已过期', '已逾期', '逾期'])) {
     const left = minutesLeft(task, dates, now);
     return left !== null && left < 0;
   }
@@ -99,7 +99,7 @@ function matchesDue(task: Task, value: string, dates: TaskDates, now: Date): boo
 function matchesCompleted(task: Task, value: string, dates: TaskDates, now: Date): boolean {
   if (!task.completed || !task.completedAt) return false;
   const key = dates.formatDateInputValue(new Date(task.completedAt));
-  if (value === 'week')
+  if (value === 'week' || value === '本周')
     return key >= relativeDateKey(dates, now, -6) && key <= relativeDateKey(dates, now, 0);
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && key === value;
 }
@@ -148,7 +148,7 @@ function matchesParsedSearch(
   return (
     query.terms.every((token) => text.includes(token)) &&
     query.projects.every((value) =>
-      matchesSearchAlias(value, ['none', 'unassigned', '未分组'])
+      matchesSearchAlias(value, ['none', 'unassigned', '未分组', '无项目'])
         ? !project
         : project.includes(value),
     ) &&

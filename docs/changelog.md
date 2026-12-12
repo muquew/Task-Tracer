@@ -23,7 +23,7 @@ the latest ZIP remains 6.2.0.
   Focus / return-to-library marks derived from the logo arc (sun on the
   descending arc, plus entering, apex sun, sun set below the horizon),
   honoring `prefers-reduced-motion`.
-- Review brief statistics: tomorrow's planned tasks, last-7-days completions
+- Review statistics: tomorrow's planned tasks, last-7-days completions
   as a bar strip, and a rhythm line (how many of the last 7 days had a
   completion), collapsed by default off Today's main flow.
 - Project color palette: a project's library filter header can rename the

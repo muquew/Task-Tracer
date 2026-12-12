@@ -1,6 +1,7 @@
 import type { SavedView, Task } from '../domain/types';
 import { openTaskRepository, type TaskRepository } from '../data/repository';
 import { stringsFor, useLanguageStore } from '../i18n/ui';
+import { localizedNormalizeOptions } from './task-io';
 
 interface UndoEntry {
   beforeTasks: Task[];
@@ -52,6 +53,7 @@ export function ensureRepository(): Promise<TaskRepository> {
   if (session.repositoryPromise) return session.repositoryPromise;
   const generation = ++session.repositoryGeneration;
   const promise = openTaskRepository({
+    normalizeOptions: localizedNormalizeOptions(),
     onVersionChange: () => {
       if (generation !== session.repositoryGeneration) return;
       session.repository = null;

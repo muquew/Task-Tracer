@@ -5,8 +5,8 @@ test.describe('UX chunk', () => {
   test('mobile + opens capture sheet with grammar, not the editor', async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 1440) > 760, 'bottom bar is mobile-only');
     await gotoApp(page);
-    await page.getByRole('navigation').getByRole('button', { name: '快速捕获' }).click();
-    const sheet = page.getByRole('dialog', { name: '快速捕获' });
+    await page.getByRole('navigation').getByRole('button', { name: '快速记录' }).click();
+    const sheet = page.getByRole('dialog', { name: '快速记录' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('heading', { name: '新建任务' })).toHaveCount(0);
     const input = sheet.getByPlaceholder(/添加任务/);
@@ -35,7 +35,7 @@ test.describe('UX chunk', () => {
     // Capture sits above the bottom bar (~84px incl. safe area).
     expect(box!.y + box!.height).toBeLessThan(viewport!.height - 60);
     // Add-to-today is visible on touch without hover.
-    const add = taskRow(page, '库中任务E2E').getByRole('button', { name: '加入今日计划' });
+    const add = taskRow(page, '库中任务E2E').getByRole('button', { name: '加入今天' });
     await expect(add).toBeVisible();
     expect(await add.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
   });
@@ -64,8 +64,8 @@ test.describe('UX chunk', () => {
     await page.getByRole('button', { name: /为今天挑选/ }).click();
     const sheet = page.getByRole('dialog', { name: '为今天挑选' });
     await expect(sheet).toBeVisible();
-    await sheet.getByRole('button', { name: '加入今日计划' }).click();
-    const undoToast = toast(page, /已加入今日计划/);
+    await sheet.getByRole('button', { name: '加入今天' }).click();
+    const undoToast = toast(page, /已加入今天/);
     await expect(undoToast).toBeVisible();
     const toastBox = await undoToast.boundingBox();
     const sheetBox = await sheet.boundingBox();

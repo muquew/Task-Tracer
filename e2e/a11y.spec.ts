@@ -69,7 +69,7 @@ async function seedZh(page: Page): Promise<void> {
   const sheet = page.getByRole('dialog');
   await sheet
     .getByRole('article', { name: '无障碍任务一', exact: true })
-    .getByRole('button', { name: '加入今日计划' })
+    .getByRole('button', { name: '加入今天' })
     .click();
   await sheet.getByRole('button', { name: '完成', exact: true }).click();
   await expect(sheet).toBeHidden();
@@ -171,10 +171,10 @@ test.describe('axe en', () => {
     await expect(page.getByPlaceholder(/Search tasks/)).toBeVisible();
     await scan(page, 'en dark Library');
 
-    // Desktop sidebar says "Settings & data"; the mobile bottom bar
+    // Desktop sidebar says "Settings"; the mobile bottom bar
     // shortens it to "Settings" (same split goSettings handles in zh).
-    await page.getByRole('button', { name: /Settings & data|^Settings$/ }).click();
-    await expect(page.getByRole('tablist', { name: 'Settings & data' })).toBeVisible();
+    await page.getByRole('button', { name: /Settings|^Settings$/ }).click();
+    await expect(page.getByRole('tablist', { name: 'Settings' })).toBeVisible();
     await scan(page, 'en dark Settings');
   });
 });

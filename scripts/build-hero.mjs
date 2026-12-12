@@ -3,7 +3,7 @@
  * README hero: original composition — warm backdrop, floating card,
  * light/dark diagonal split — shot from the current UI with a rich
  * seed (6 planned today incl. 1 overdue + 1 done, library stocked,
- * a week of completion history so the review-brief bar chart has
+ * a week of completion history so the review bar chart has
  * real variation, review brief expanded so the rail is filled).
  *
  * Usage: npm run build && npx vite preview --port 4179 &
@@ -76,6 +76,7 @@ await page.getByRole('button', { name: /^Today/ }).first().click();
 // the bar chart reads like a real week instead of a flat line.
 // Written straight into IndexedDB by cloning a captured record's
 // shape; the reload in shot() picks them up.
+/** @type {[string, string[]][]} */
 const HISTORY = [
   ['2026-12-05', ['Tidy desk and cables', 'Call the landlord', 'Plan weekend hike']],
   ['2026-12-06', ['Water the balcony plants']],

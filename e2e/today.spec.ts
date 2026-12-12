@@ -27,8 +27,8 @@ test.describe('today planning', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: '为今天挑选' })).toBeVisible();
     const candidate = dialog.getByRole('article', { name: '未计划任务E2E', exact: true });
-    await candidate.getByRole('button', { name: '加入今日计划' }).click();
-    await expect(toast(page, /已加入今日计划/)).toBeVisible();
+    await candidate.getByRole('button', { name: '加入今天' }).click();
+    await expect(toast(page, /已加入今天/)).toBeVisible();
 
     await dialog.getByRole('button', { name: '完成', exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -145,7 +145,7 @@ test.describe('batch add-to-today (decision 10)', () => {
     await page.getByRole('button', { name: '全选当前结果' }).click();
     const toolbar = page.getByRole('toolbar', { name: '选择' });
     await toolbar.getByRole('button', { name: '加入今日', exact: true }).click();
-    await expect(toast(page, /已加入今日计划 · 今天有点满/)).toBeVisible();
+    await expect(toast(page, /已加入今天 · 今天有点满/)).toBeVisible();
 
     await goToday(page);
     await expect(main(page).getByRole('article', { name: /批量任务\dE2E/ })).toHaveCount(9);
@@ -162,12 +162,12 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await capture(page, '明天 23:59 仓库截止E2E');
     await goToday(page);
 
-    const rail = page.getByRole('complementary', { name: '今日简报' });
+    const rail = page.getByRole('complementary', { name: '今日概览' });
     // Rail is brief only: no next-up, no warehouse names.
     await expect(rail.getByText('今日下一个截止')).toHaveCount(0);
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(rail.getByText('仓库截止E2E')).toHaveCount(0);
-    await expect(rail.getByText(/今日计划逾期/)).toHaveCount(0);
+    await expect(rail.getByText(/今天已逾期/)).toHaveCount(0);
     await expect(main(page).getByText('今日下一个截止')).toHaveCount(0);
 
     // Sidebar: today/library/projects/search/settings only — no
@@ -187,7 +187,7 @@ test.describe('rail + sidebar quiet warehouse (decisions 2/3/6)', () => {
     await expect(nextUp).toContainText('桌面截止E2E');
     await expect(rail.getByText('桌面截止E2E')).toHaveCount(0);
     await expect(rail.getByText('桌面逾期E2E')).toHaveCount(0);
-    await expect(rail.getByText(/今日计划逾期/)).toContainText('1 件');
+    await expect(rail.getByText(/今天已逾期/)).toContainText('1 件');
     await expect(rail.getByText('仓库逾期E2E')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^今天\s*2$/ })).toBeVisible();
   });

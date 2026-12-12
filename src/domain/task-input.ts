@@ -528,12 +528,12 @@ export function renameProjectQuery(
     const value = parsed.value.toLowerCase();
     if (
       value === previous.toLowerCase() &&
-      (parsed.exact || !matchesSearchAlias(value, ['none', 'unassigned', '未分组']))
+      (parsed.exact || !matchesSearchAlias(value, ['none', 'unassigned', '未分组', '无项目']))
     ) {
       const unquoted =
         !parsed.exact &&
         !/[\s"\\]/.test(next) &&
-        !matchesSearchAlias(next.toLowerCase(), ['none', 'unassigned', '未分组']);
+        !matchesSearchAlias(next.toLowerCase(), ['none', 'unassigned', '未分组', '无项目']);
       replacements.push({
         start: (spans[index] as { start: number }).start,
         end: (spans[index + parsed.consumed - 1] as { end: number }).end,

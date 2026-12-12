@@ -40,42 +40,42 @@
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer library — all tasks grouped by project (English)"
+      "label": "Task Tracer library (English)"
     },
     {
       "src": "screenshots/add-task-en.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer task editor — planned day, due date, reminder and repeat (English)"
+      "label": "Task Tracer task editor (English)"
     },
     {
       "src": "screenshots/task-list.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer library — all tasks grouped by project (Chinese)"
+      "label": "Task Tracer library (Chinese)"
     },
     {
       "src": "screenshots/add-task.jpg",
       "type": "image/jpeg",
       "sizes": "1440x960",
       "form_factor": "wide",
-      "label": "Task Tracer task editor — planned day, due date, reminder and repeat (Chinese)"
+      "label": "Task Tracer task editor (Chinese)"
     },
     {
       "src": "screenshots/mobile-today.jpg",
       "type": "image/jpeg",
       "sizes": "390x844",
       "form_factor": "narrow",
-      "label": "Task Tracer Today on mobile — next deadline and the day plan (Chinese)"
+      "label": "Task Tracer Today on mobile (Chinese)"
     }
   ],
   "shortcuts": [
     {
       "name": "Today",
       "short_name": "Today",
-      "description": "Open Task Tracer on today.",
+      "description": "Open Task Tracer on Today.",
       "url": "./",
       "icons": [
         {
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "name": "Quick Capture",
-      "short_name": "Capture",
-      "description": "Open Task Tracer focused on quick add.",
+      "name": "Quick add",
+      "short_name": "Add",
+      "description": "Open Task Tracer ready to add a task.",
       "url": "./?capture=1",
       "icons": [
         {

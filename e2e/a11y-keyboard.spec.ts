@@ -24,7 +24,7 @@ test.describe('a11y keyboard (audit P3)', () => {
     await taskRow(page, '专注键盘任务E2E')
       .getByRole('button', { name: '更多操作' })
       .click();
-    await page.getByRole('menuitem', { name: /加入今日计划/ }).click();
+    await page.getByRole('menuitem', { name: /加入今天/ }).click();
     await goToday(page);
     const opener = page.getByRole('button', { name: '开始专注' });
     await expect(opener).toBeVisible();

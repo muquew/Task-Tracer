@@ -12,7 +12,7 @@ export { TASK_BACKUP_MAX_BYTES };
 import { buildDiagnostics } from '../domain/settings';
 import { useLanguageStore } from '../i18n/ui';
 import { showToast } from './toast';
-import { backupNotes, downloadText } from './task-io';
+import { backupNotes, downloadText, localizedNormalizeOptions } from './task-io';
 import { currentStrings as s, ensureRepository, queuedWrite, session } from './task-session';
 import type { ImportApplyResult, ImportPreview, LoadStatus } from './task-types';
 
@@ -45,7 +45,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         // Always snapshot the latest stored tasks/revision, not this tab's
         // possibly stale in-memory copy.
         const snapshot = await repo.readTaskSnapshot();
-        const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
+        const tasks = normalizeLoadedTasks(snapshot.tasks, localizedNormalizeOptions()).tasks;
         const payload = createTaskBackup(tasks, 'backup', {
           versionNotes: backupNotes('backup'),
         });
@@ -83,9 +83,8 @@ export function createTransferActions({ get, set }: TransferHost) {
     },
 
     prepareImport: (fileName: string, text: string): ImportPreview => {
-      const zh = useLanguageStore.getState().language === 'zh-CN';
       const parsed = parseTaskBackupJson(text, {
-        importedTaskName: (i) => (zh ? `导入的任务 ${i + 1}` : `Imported task ${i + 1}`),
+        importedTaskName: localizedNormalizeOptions().importedTaskName,
         // Merge import may carry lineage into tasks already here;
         // keep those references (replace mode re-sanitizes below).
         externalReferenceIds: new Set(get().tasks.map((task) => task.id)),
@@ -131,7 +130,7 @@ export function createTransferActions({ get, set }: TransferHost) {
       try {
         const repo = await ensureRepository();
         const snapshot = await repo.readTaskSnapshot();
-        const tasks = normalizeLoadedTasks(snapshot.tasks).tasks;
+        const tasks = normalizeLoadedTasks(snapshot.tasks, localizedNormalizeOptions()).tasks;
         const payload = createTaskBackup(tasks, 'pre-import-backup', {
           versionNotes: backupNotes('pre-import-backup'),
         });
@@ -173,7 +172,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         session.undoEntry = { beforeTasks, beforeViews, afterRevision: session.observedRevision };
         const snapshot = await repo.readTaskSnapshot();
         set({
-          tasks: normalizeLoadedTasks(snapshot.tasks).tasks,
+          tasks: normalizeLoadedTasks(snapshot.tasks, localizedNormalizeOptions()).tasks,
           revision: session.observedRevision,
           canUndo: true,
           status: 'ready',
@@ -219,7 +218,7 @@ export function createTransferActions({ get, set }: TransferHost) {
         session.observedRevision = receipt.taskRevision;
         session.undoEntry = null;
         set({
-          tasks: normalizeLoadedTasks(receipt.tasks).tasks,
+          tasks: normalizeLoadedTasks(receipt.tasks, localizedNormalizeOptions()).tasks,
           revision: session.observedRevision,
           canUndo: false,
           status: 'ready',
@@ -241,7 +240,7 @@ export function createTransferActions({ get, set }: TransferHost) {
     exportRecoveryPoint: (point: RecoveryCheckpoint) => {
       try {
         const payload = createTaskBackup(
-          normalizeLoadedTasks(Array.isArray(point.tasks) ? point.tasks : []).tasks,
+          normalizeLoadedTasks(Array.isArray(point.tasks) ? point.tasks : [], localizedNormalizeOptions()).tasks,
           'backup',
           { versionNotes: backupNotes('backup') },
         );

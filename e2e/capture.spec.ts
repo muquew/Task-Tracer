@@ -18,8 +18,8 @@ test.describe('quick capture', () => {
   test('info icon deep-links to capture syntax in Help', async ({ page }) => {
     await gotoApp(page);
     await expect(captureInput(page)).toHaveAttribute('placeholder', '添加任务到今天…');
-    await page.getByRole('button', { name: '帮助: 快速捕获语法' }).click();
-    await expect(page.getByRole('heading', { name: '快速捕获语法' })).toBeVisible();
+    await page.getByRole('button', { name: '帮助: 快速记录语法' }).click();
+    await expect(page.getByRole('heading', { name: '快速记录语法' })).toBeVisible();
     await expect(page.getByText(/明天 10:00 开会/)).toBeVisible();
   });
 
@@ -63,14 +63,14 @@ test.describe('quick capture', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoApp(page);
     // On Today the sheet plans for today.
-    await page.getByRole('button', { name: '快速捕获', exact: true }).last().click();
+    await page.getByRole('button', { name: '快速记录', exact: true }).last().click();
     let sheet = page.getByRole('dialog');
     await expect(sheet.getByPlaceholder('添加任务到今天…')).toBeVisible();
     await sheet.getByRole('button', { name: '关闭' }).click();
 
     // On Library the same + waits in the library, off today's desk.
     await page.getByRole('button', { name: '任务库', exact: true }).click();
-    await page.getByRole('button', { name: '快速捕获', exact: true }).last().click();
+    await page.getByRole('button', { name: '快速记录', exact: true }).last().click();
     sheet = page.getByRole('dialog');
     const input = sheet.getByPlaceholder('添加任务…', { exact: true });
     await input.fill('库里等待E2E');

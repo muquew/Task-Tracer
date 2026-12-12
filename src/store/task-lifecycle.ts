@@ -18,7 +18,7 @@ import {
 } from './task-session';
 import { localDateKey } from './selectors';
 import { useProjectColorStore } from './project-colors';
-import { readLocal, usedTaskIds, writeLocal } from './task-io';
+import { localizedNormalizeOptions, readLocal, usedTaskIds, writeLocal } from './task-io';
 import type { TaskState, TaskStoreHost } from './task-state';
 
 /**
@@ -100,7 +100,7 @@ export function createLifecycleActions({
       return;
     }
     session.observedRevision = snapshot.taskRevision;
-    const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks);
+    const { tasks, changed } = normalizeLoadedTasks(snapshot.tasks, localizedNormalizeOptions());
     // localStorage mirror breaks the reload race: setLanguage
     // writes it synchronously, while the IndexedDB write is async
     // and can lose to an immediate reload on slow storage.
@@ -233,7 +233,7 @@ export function createLifecycleActions({
       }
       const snapshot = await repo.readTaskSnapshot();
       session.observedRevision = snapshot.taskRevision;
-      const { tasks: normalized, changed } = normalizeLoadedTasks(snapshot.tasks);
+      const { tasks: normalized, changed } = normalizeLoadedTasks(snapshot.tasks, localizedNormalizeOptions());
       const todayKey = localDateKey(new Date());
       const rollover = returnOverduePlanned(normalized, todayKey);
       // Write normalization/rollover back BEFORE publishing the
@@ -439,7 +439,7 @@ export function createLifecycleActions({
       set({
         // Receipt carries the full post-rename set; never narrow the
         // in-memory set to just the renamed project's tasks.
-        tasks: normalizeLoadedTasks(receipt.afterTasks).tasks,
+        tasks: normalizeLoadedTasks(receipt.afterTasks, localizedNormalizeOptions()).tasks,
         savedViews: receipt.views ?? beforeViews,
         canUndo: true,
       });

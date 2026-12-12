@@ -51,7 +51,7 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
 
 
 /**
- * Review brief (decision 3): tomorrow's preview and the week's
+ * Review (decision 3): tomorrow's preview and the week's
  * completion stats live here, collapsed by default — off Today's
  * main flow, still one tap away. Rendered in the rail on wide
  * screens and as a collapsed disclosure under the desk on narrow

@@ -106,7 +106,7 @@ test.describe('editor', () => {
     await goLibrary(page);
     const dialog = await openEditor(page, '响铃任务E2E');
     await dialog.getByRole('button', { name: '更多', exact: true }).click();
-    const ring = dialog.getByRole('switch', { name: /此任务响铃/ });
+    const ring = dialog.getByRole('switch', { name: /这个任务的声音与振动/ });
     await expect(ring).toHaveAttribute('aria-checked', 'false');
     // No repeat-interval knob anymore.
     await expect(dialog.getByText('重复提醒', { exact: true })).toHaveCount(0);
@@ -118,7 +118,7 @@ test.describe('editor', () => {
     const reopened = await openEditor(page, '响铃任务E2E');
     // Ring is set, so the editor opens expanded.
     await expect(
-      reopened.getByRole('switch', { name: /此任务响铃/ }),
+      reopened.getByRole('switch', { name: /这个任务的声音与振动/ }),
     ).toHaveAttribute('aria-checked', 'true');
   });
 

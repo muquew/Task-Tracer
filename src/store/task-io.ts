@@ -29,6 +29,14 @@ export function downloadText(fileName: string, text: string, type = 'application
   }
 }
 
+export function localizedNormalizeOptions() {
+  const s = stringsFor(useLanguageStore.getState().language);
+  return {
+    importedTaskName: (i: number) => s.importedTaskName.replace('{n}', String(i + 1)),
+    defaultName: (i: number) => s.savedViewName.replace('{n}', String(i + 1)),
+  };
+}
+
 export function backupNotes(
   mode: 'backup' | 'emergency-backup' | 'pre-import-backup',
 ): string[] {

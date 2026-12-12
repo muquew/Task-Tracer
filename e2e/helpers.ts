@@ -95,8 +95,8 @@ export async function goLibrary(page: Page): Promise<void> {
 }
 
 export async function goSettings(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /设置与数据|^设置$/ }).click();
-  await expect(page.getByRole('tablist', { name: '设置与数据' })).toBeVisible();
+  await page.getByRole('button', { name: /设置|^设置$/ }).click();
+  await expect(page.getByRole('tablist', { name: '设置' })).toBeVisible();
 }
 
 /** The single-toast status line, filtered by message text. */
@@ -133,7 +133,7 @@ export async function importFixture(page: Page): Promise<void> {
   await page.getByLabel('导入备份', { exact: true }).setInputFiles(FIXTURE_PATH);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: '导入备份' })).toBeVisible();
-  await expect(dialog.getByText('完整性校验通过')).toBeVisible();
+  await expect(dialog.getByText('文件校验通过')).toBeVisible();
   await dialog
     .getByRole('button', { name: `继续替换 ${fixture.tasks.length}` })
     .click();
@@ -142,5 +142,5 @@ export async function importFixture(page: Page): Promise<void> {
 
 /** Expand the (default-collapsed) review brief, wherever it renders. */
 export async function openReviewBrief(page: Page): Promise<void> {
-  await page.locator('summary:visible', { hasText: '回顾简报' }).click();
+  await page.locator('summary:visible', { hasText: '回顾' }).click();
 }

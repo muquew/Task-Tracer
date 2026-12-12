@@ -81,7 +81,7 @@ test.describe('settings', () => {
     await gotoApp(page);
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
-    const ring = page.getByRole('switch', { name: '响铃', exact: true });
+    const ring = page.getByRole('switch', { name: '声音与振动', exact: true });
     await expect(ring).toHaveAttribute('aria-checked', 'false');
     // Clean page: no per-task hint sentence; the info icon deep-links
     // to the Help chapter that explains ring scope.
@@ -98,7 +98,7 @@ test.describe('settings', () => {
     await goSettings(page);
     await page.getByRole('tab', { name: '提醒' }).click();
     await expect(
-      page.getByRole('switch', { name: '响铃', exact: true }),
+      page.getByRole('switch', { name: '声音与振动', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -139,9 +139,9 @@ test.describe('settings', () => {
   test('Ctrl+, toggles settings', async ({ page }) => {
     await gotoApp(page);
     await page.keyboard.press('Control+,');
-    await expect(page.getByRole('tablist', { name: '设置与数据' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: '设置' })).toBeVisible();
     await page.keyboard.press('Control+,');
-    await expect(page.getByRole('tablist', { name: '设置与数据' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: '设置' })).toHaveCount(0);
   });
 
   // Regression: the diagnostics user-agent (long, unbroken) widened
