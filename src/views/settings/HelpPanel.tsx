@@ -117,6 +117,15 @@ export function HelpPanel({ ctx }: { ctx: SettingsState }) {
           <span>{s.diagnosticsVersion}</span>
           <span className={styles.value}>{diagnostics?.appVersion ?? '—'}</span>
         </div>
+        <a
+          className={styles.actionRow}
+          href="https://github.com/muquew/Task-Tracer"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>{s.sourceCode}</span>
+          <span className={styles.value}>AGPL-3.0-or-later</span>
+        </a>
         <button
           type="button"
           className={styles.actionRow}

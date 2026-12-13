@@ -121,6 +121,10 @@
 .recoveryRow + .recoveryRow {
   border-top: 0.5px solid var(--hair);
 }
+a.actionRow {
+  color: inherit;
+  text-decoration: none;
+}
 .group > .actionRow:first-child,
 .group > .row:first-child {
   border-top: 0;

@@ -4,6 +4,12 @@ All notable changes to Task Tracer are documented here. The format follows [Keep
 
 ## Unreleased
 
+### Changed
+
+- Relicensed from the personal non-commercial license to
+  AGPL-3.0-or-later. Earlier releases remain under their original
+  license. Settings → Help & about now links to the source code.
+
 ## 6.3.0 — 2026-12-12
 
 The today round: core alignment, icons and themes, shortcuts, intro,

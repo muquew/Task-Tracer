@@ -62,4 +62,4 @@
 
 <br>
 
-<p align="center"><sub>无账号 · 离线可用 · <a href="docs/data-format.md">数据</a> · 仅限个人非商业使用，见 <a href="LICENSE">LICENSE</a>。</sub></p>
+<p align="center"><sub>无账号 · 离线可用 · <a href="docs/data-format.md">数据</a> · 以 <a href="LICENSE">AGPL-3.0-or-later</a> 开源。</sub></p>

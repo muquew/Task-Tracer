@@ -62,4 +62,4 @@
 
 <br>
 
-<p align="center"><sub>No account · Works offline · <a href="docs/data-format.md">Your data</a> · Personal, non-commercial use only — see <a href="LICENSE">LICENSE</a>.</sub></p>
+<p align="center"><sub>No account · Works offline · <a href="docs/data-format.md">Your data</a> · Open source under <a href="LICENSE">AGPL-3.0-or-later</a>.</sub></p>

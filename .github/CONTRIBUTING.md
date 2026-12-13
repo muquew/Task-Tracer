@@ -149,4 +149,4 @@ Logo 单一事实源 `public/fav/task-tracer.svg`。改完跑 `npm run build:ico
 
 ## 贡献许可
 
-Task Tracer 为个人非商业软件，见 [LICENSE](../LICENSE)；商业使用须事先取得 muquew 书面许可。提交贡献即同意其可按项目相同许可分发。第三方声明见 [docs/third-party-notices.md](../docs/third-party-notices.md)，并随便携 ZIP 分发。
+Task Tracer 以 [AGPL-3.0-or-later](../LICENSE) 开源。提交贡献即同意其按相同许可分发（inbound = outbound）。Task Tracer 名称与 logo 不在 AGPL 授权范围内：fork 可以改代码，不能用原名与 logo 冒充官方版本。fork 修改后自行部署的，须把设置页的源代码链接改到自己修改版的源码（AGPL 第 13 条）。第三方声明见 [docs/third-party-notices.md](../docs/third-party-notices.md)，并随便携 ZIP 分发。

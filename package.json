@@ -47,7 +47,7 @@
     "typescript",
     "vite"
   ],
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-or-later",
   "name": "task-tracer",
   "private": true,
   "repository": {
