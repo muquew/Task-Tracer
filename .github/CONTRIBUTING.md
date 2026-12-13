@@ -1,6 +1,6 @@
 # Contributing
 
-Task Tracer 6.3.0。React 19 + Vite 8 + TypeScript 的本地优先 PWA，数据只存浏览器 IndexedDB，没有后端、没有账号。
+Task Tracer 6.3.1。React 19 + Vite 8 + TypeScript 的本地优先 PWA，数据只存浏览器 IndexedDB，没有后端、没有账号。
 
 先读两份文档：数据承诺与格式在 [docs/data-format.md](../docs/data-format.md)，版本记录在 [docs/changelog.md](../docs/changelog.md)。本文只讲怎么开发、怎么发版、哪些线不能碰。
 

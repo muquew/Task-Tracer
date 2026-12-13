@@ -4,6 +4,8 @@ All notable changes to Task Tracer are documented here. The format follows [Keep
 
 ## Unreleased
 
+## 6.3.1 — 2026-12-13
+
 ### Changed
 
 - Relicensed from the personal non-commercial license to
