@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MotionStyle } from 'motion/react';
 import { m as motion, useDragControls, useReducedMotion } from 'motion/react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -24,7 +24,8 @@ import {
   RepeatIcon,
   TrashIcon,
 } from './icons';
-import { springSnappy } from '../motion-tokens';
+import { STAGGER_CAP, STAGGER_STEP_S, springPlayful, springSnappy } from '../motion-tokens';
+import { Sparkles } from './motion-bits';
 import { shortcutLabel } from '../shortcuts';
 import styles from './TaskRow.module.css';
 import menuStyles from './Menu.module.css';
@@ -56,6 +57,8 @@ interface Props {
   tabStop?: boolean;
   /** Manual-order lists: Alt+Arrow reorders from the row itself. */
   onKeyboardMove?: ((task: Task, delta: -1 | 1) => void) | undefined;
+  /** Entrance stagger position on view entry (capped); omit = no entrance. */
+  enterIndex?: number | undefined;
 }
 
 function TaskRowInner({
@@ -71,6 +74,7 @@ function TaskRowInner({
   dragHandle,
   tabStop = false,
   onKeyboardMove,
+  enterIndex,
 }: Props) {
   const s = useStrings();
   const language = useLanguageStore((st) => st.language);
@@ -90,6 +94,19 @@ function TaskRowInner({
   const [revealed, setRevealed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Completion payoff: burst once when the task flips to completed
+  // (click, swipe, keyboard, focus view — any path), never on mount
+  // for already-completed rows and never on un-complete.
+  const [burstKey, setBurstKey] = useState(0);
+  // Entrance delay must not leak into later drag/reveal springs.
+  const [entered, setEntered] = useState(false);
+  const wasCompleted = useRef(task.completed);
+  useEffect(() => {
+    if (task.completed && !wasCompleted.current && !reducedMotion) {
+      setBurstKey((k) => k + 1);
+    }
+    wasCompleted.current = task.completed;
+  }, [task.completed, reducedMotion]);
 
   const color = useProjectColor(task.project);
   const doneSubs = task.subtasks.filter((x) => x.completed).length;
@@ -172,6 +189,7 @@ function TaskRowInner({
       // Siblings now snap instantly when a row leaves/joins.
       layoutDependency={task.order}
       data-task-row
+      data-task-id={task.id}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter"
       tabIndex={tabStop ? 0 : -1}
       role="article"
@@ -181,7 +199,12 @@ function TaskRowInner({
       dragControls={dragControls}
       dragConstraints={{ left: -144, right: 110 }}
       dragElastic={0.12}
-      animate={{ x: revealed ? -144 : 0 }}
+      initial={
+        enterIndex !== undefined && enterIndex < STAGGER_CAP && !reducedMotion
+          ? { opacity: 0, y: 16, scale: 0.99 }
+          : false
+      }
+      animate={{ x: revealed ? -144 : 0, opacity: 1, y: 0, scale: 1 }}
       onFocus={(e) => {
         // Roving: the focused row becomes its list's one Tab stop.
         if (e.target !== e.currentTarget) return;
@@ -276,13 +299,16 @@ function TaskRowInner({
           void planToggle(task.id);
         }
       }}
-      className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''} ${planned && !picker && !hidePlanToggle ? styles.rowPlanned : ''}`}
+      className={`${styles.row} ${task.completed ? styles.done : ''} ${selected ? styles.selected : ''} ${planned && !picker && !hidePlanToggle ? styles.rowPlanned : ''} ${dragging ? styles.rowDragging : ''}`}
       style={{ '--c': color } as MotionStyle}
       transition={
         reducedMotion
           ? { duration: 0 }
-          : springSnappy
+          : enterIndex !== undefined && enterIndex < STAGGER_CAP && !entered
+            ? { ...springPlayful, delay: enterIndex * STAGGER_STEP_S }
+            : springSnappy
       }
+      onAnimationComplete={() => setEntered(true)}
     >
       {dragHandle}
       {picker ? (
@@ -309,6 +335,8 @@ function TaskRowInner({
           <ArchiveIcon />
         </span>
       ) : (
+        <span className={styles.checkWrap}>
+          {burstKey > 0 && <Sparkles key={burstKey} count={10} spread={36} />}
         <motion.button
           type="button"
           tabIndex={-1}
@@ -324,6 +352,7 @@ function TaskRowInner({
         >
           <CheckIcon />
         </motion.button>
+        </span>
       )}
       <div className={styles.body}>
         {picker ? (
@@ -601,5 +630,6 @@ export const TaskRow = memo(TaskRowInner, (prev, next) =>
   prev.picker === next.picker &&
   prev.dragHandle === next.dragHandle &&
   prev.tabStop === next.tabStop &&
-  Boolean(prev.onKeyboardMove) === Boolean(next.onKeyboardMove),
+  Boolean(prev.onKeyboardMove) === Boolean(next.onKeyboardMove) &&
+  prev.enterIndex === next.enterIndex,
 );

@@ -218,3 +218,51 @@ button.backup:hover {
 @media (pointer: coarse) {
   .navItem, .proj, .footItem, .backup { min-height: 44px; height: auto; }
 }
+
+/* Motion feel: one active pill slides between nav/projects/
+   settings (layoutId), labels ride above it, press states. */
+.navItem,
+.proj,
+.footItem {
+  position: relative;
+  transition: background var(--motion-micro), color var(--motion-micro), transform var(--motion-micro);
+}
+.navItem > *:not(.navIndicator),
+.proj > *:not(.navIndicator),
+.footItem > *:not(.navIndicator) {
+  position: relative;
+  z-index: 1;
+}
+.navIndicator {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--nav-active-bg);
+  box-shadow: var(--nav-active-shadow);
+}
+.navItem.active,
+.proj.active,
+.footActive {
+  background: transparent;
+  box-shadow: none;
+}
+.navLabel {
+  flex: none;
+}
+.navItem:active,
+.proj:active,
+.footItem:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.proj:hover .dot {
+  transform: scale(1.25);
+}
+.dot {
+  transition: transform var(--motion-micro);
+}
+.logo .mark {
+  transition: transform 0.35s var(--ease-out);
+}
+.logo:hover .mark {
+  transform: rotate(-6deg) scale(1.06);
+}

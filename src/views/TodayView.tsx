@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LayoutGroup } from 'motion/react';
 import {
   formatNumber,
@@ -17,6 +17,7 @@ import { CaptureBar } from '../components/CaptureBar';
 import { Rail, ReviewBrief } from '../components/Rail';
 import { isCarryover, nextDeadlineToday } from '../domain/planning';
 import { CheckIcon, FocusIcon, TodayIcon } from '../components/icons';
+import { AnimatedNumber, Sparkles, useCountPopKey } from '../components/motion-bits';
 import styles from './TodayView.module.css';
 
 function bucket(t: Task, todayKey: string): 'morning' | 'afternoon' | 'evening' | 'anytime' {
@@ -38,6 +39,20 @@ function byTimeThenOrder(a: Task, b: Task): number {
 
 /** Render budget, same as Library: a 300-task day paints 100 rows. */
 const PAGE = 100;
+
+/**
+ * Section count: value updates at capture commit, pop animation
+ * waits for the flight card to land in this section.
+ */
+function SectionCount({ count }: { count: number }) {
+  const language = useLanguageStore((st) => st.language);
+  const popKey = useCountPopKey(count);
+  return (
+    <span key={popKey} className="tt-count-pop">
+      {formatTaskCount(language, count)}
+    </span>
+  );
+}
 
 export function TodayView() {
   const [shown, setShown] = useState(PAGE);
@@ -64,6 +79,20 @@ export function TodayView() {
   const overduePlanned = activePlanned.filter((t) => isOverdue(t, now));
   const carryoverCount = tasks.filter((t) => isCarryover(t, todayKey)).length;
   const allDone = planned.length > 0 && activePlanned.length === 0;
+  const doneCount = planned.length - activePlanned.length;
+  // All-done payoff: celebrate the transition into all-done during
+  // this session only — arriving at an already-finished day is calm.
+  const [celebrating, setCelebrating] = useState(false);
+  const wasAllDone = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (wasAllDone.current === false && allDone) {
+      setCelebrating(true);
+      const timer = window.setTimeout(() => setCelebrating(false), 3200);
+      wasAllDone.current = allDone;
+      return () => window.clearTimeout(timer);
+    }
+    wasAllDone.current = allDone;
+  }, [allDone]);
   // Decision 2: next-deadline speaks only about today's desk.
   const nextUp = nextDeadlineToday(tasks, todayKey, now.getTime());
 
@@ -145,6 +174,7 @@ export function TodayView() {
   );
   // One tab stop for the whole desk list, not one per section:
   // arrows/J/K walk across section boundaries.
+  let staggerIndex = 0;
   const sectionsNode = (
     <LayoutGroup>
       <div data-task-list>
@@ -152,11 +182,12 @@ export function TodayView() {
           <section key={sec.key} className={styles.section} aria-label={sec.label}>
             <div className={styles.secHead}>
               <h2>{sec.label}</h2>
-              <span>{formatTaskCount(language, sec.count)}</span>
+              <SectionCount count={sec.count} />
             </div>
             {sec.visible.map((t) => (
               <TaskRow
                 key={t.id}
+                enterIndex={staggerIndex++}
                 tabStop={t.id === firstVisibleId}
                 task={t}
                 when={rowWhen(t)}
@@ -173,15 +204,15 @@ export function TodayView() {
   return (
     <div className={styles.grid}>
       <main className={styles.scroll} id="mainContent" tabIndex={-1}>
-        <h1 className={styles.title}>{dateTitle}</h1>
+        <h1 className={`${styles.title} tt-rise`}>{dateTitle}</h1>
         {planned.length > 0 && (
-          <p className={styles.brief}>
+          <p className={`${styles.brief} tt-rise`} style={{ '--rise-delay': '60ms' } as CSSProperties}>
             {allDone ? (
               <b>{s.allDoneToday}</b>
             ) : (
               <>
             {s.todayPrefix && <>{s.todayPrefix} </>}
-            <b>{formatThingsToday(language, activePlanned.length)}</b>
+            <b><AnimatedNumber value={activePlanned.length} format={(n) => formatThingsToday(language, n)} /></b>
             {overduePlanned.length > 0 && (
               <>
                 {language === 'zh-CN' ? '，' : ', '}
@@ -213,11 +244,48 @@ export function TodayView() {
           </p>
         )}
 
-        <div className={styles.captureWrap} data-tour="capture">
+        {planned.length > 0 && (
+          <div
+            className={styles.dayProgress}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={planned.length}
+            aria-valuenow={doneCount}
+            aria-label={s.ringCaption}
+          >
+            <span className={styles.dayTrack}>
+              {/* All-done: bar, label, ring and celebration banner
+                  must agree in every frame — snap all of them to
+                  final instead of tweening behind the banner. */}
+              <i
+                className={allDone ? styles.dayTrackFull : undefined}
+                style={{ width: `${(doneCount / planned.length) * 100}%` }}
+              />
+            </span>
+            <span>
+              <AnimatedNumber value={doneCount} snap={allDone} format={(n) => formatNumber(language, n)} />
+              /{formatNumber(language, planned.length)}
+            </span>
+          </div>
+        )}
+
+        {celebrating && (
+          <div className={styles.celebration} role="status">
+            <span className={styles.celebrationMark}>
+              <Sparkles count={16} spread={64} />
+              <CheckIcon />
+            </span>
+            <b>
+              {s.completed} · {formatNumber(language, doneCount)}/{formatNumber(language, planned.length)}
+            </b>
+          </div>
+        )}
+
+        <div className={`${styles.captureWrap} tt-rise`} style={{ '--rise-delay': '120ms' } as CSSProperties} data-tour="capture">
           <CaptureBar focusToday />
         </div>
 
-        <div className={styles.planBar}>
+        <div className={`${styles.planBar} tt-rise`} style={{ '--rise-delay': '180ms' } as CSSProperties}>
           <button
             type="button"
             className={styles.chooseBtn}
@@ -236,7 +304,7 @@ export function TodayView() {
         </div>
 
         {nextUp && (
-          <section className={styles.nextUp} aria-label={s.nextUp}>
+          <section className={`${styles.nextUp} tt-rise`} style={{ '--rise-delay': '220ms' } as CSSProperties} aria-label={s.nextUp}>
             <button
               type="button"
               className={styles.nextCheck}
@@ -289,7 +357,7 @@ export function TodayView() {
         {status === 'loading' && <p className={styles.brief}>{s.loading}</p>}
 
         {status === 'ready' && planned.length === 0 && (
-          <div className={styles.empty}>
+          <div className={`${styles.empty} tt-rise`} style={{ '--rise-delay': '200ms' } as CSSProperties}>
             <div className={styles.emptyMark}>
               <TodayIcon size={24} />
             </div>

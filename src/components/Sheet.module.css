@@ -31,13 +31,13 @@
   -webkit-backdrop-filter: blur(24px) saturate(175%);
   border: 0.5px solid var(--hair2);
   box-shadow: var(--spec), var(--shadow);
-  animation: sheetIn var(--motion-sheet);
+  animation: sheetIn 0.38s cubic-bezier(0.2, 1.22, 0.32, 1);
   outline: none;
 }
 @keyframes sheetIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -47%) scale(0.97);
+    transform: translate(-50%, -45.5%) scale(0.955);
   }
 }
 .head {
@@ -108,11 +108,11 @@
     width: 100vw;
     max-height: 88dvh;
     border-radius: 24px 24px 0 0;
-    animation: sheetUp var(--motion-sheet);
+    animation: sheetUp 0.42s cubic-bezier(0.2, 1.18, 0.32, 1);
   }
   @keyframes sheetUp {
     from {
-      transform: translate(-50%, 40px);
+      transform: translate(-50%, 64px) scale(0.985);
       opacity: 0;
     }
   }
@@ -165,3 +165,11 @@
   .head, .body, .foot { padding-inline: 16px; }
   .btn { padding-inline: 14px; }
 }
+
+/* Motion feel: tactile sheet buttons. */
+.btn, .closeBtn {
+  transition: transform var(--motion-micro), background var(--motion-micro), box-shadow var(--motion-micro);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active, .closeBtn:active { transform: scale(0.95); }
+.closeBtn:hover { transform: rotate(90deg); }

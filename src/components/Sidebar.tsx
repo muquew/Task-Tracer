@@ -1,4 +1,6 @@
 import { useState, type CSSProperties } from 'react';
+import { m as motion } from 'motion/react';
+import { springGentle } from '../motion-tokens';
 import { formatLastBackup, formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { useUiStore } from '../store/ui';
 import { useTaskStore } from '../store/tasks';
@@ -13,6 +15,7 @@ import {
 } from './icons';
 import styles from './Sidebar.module.css';
 import { shortcutLabel } from '../shortcuts';
+import { useCountPopKey } from './motion-bits';
 
 /**
  * Sidebar: today / library / projects / search / settings. Nothing
@@ -36,6 +39,9 @@ export function Sidebar() {
   // Decision 6: the desk shows its count; the warehouse stays quiet
   // (no library total, no overdue tally, no other sidebar badges).
   const todayCount = tasks.filter((t) => isActive(t) && t.focusDate === todayKey).length;
+  // Value updates at capture commit; the pop waits for the flight
+  // to land (see motion-bits useCountPopKey).
+  const todayCountPopKey = useCountPopKey(todayCount);
   const projects = summarizeProjects(tasks);
   // Cap the rendered project list; the palette searches the rest.
   const [shownProjects, setShownProjects] = useState(12);
@@ -55,26 +61,34 @@ export function Sidebar() {
       <nav aria-label={s.today}>
         <button
           type="button"
+          data-nav="today"
           className={`${styles.navItem} ${route.kind === 'today' ? styles.active : ''}`}
           aria-current={route.kind === 'today' ? 'page' : undefined}
           title={`${s.today} (${shortcutLabel('goToday')})`}
           onClick={() => navigate({ kind: 'today' })}
         >
+          {route.kind === 'today' && (
+            <motion.span layoutId="sidebar-active" className={styles.navIndicator} transition={springGentle} />
+          )}
           <TodayIcon />
-          {s.today}
+          <span className={styles.navLabel}>{s.today}</span>
           {todayCount > 0 && (
-            <span className={styles.count}>{formatNumber(language, todayCount)}</span>
+            <span key={todayCountPopKey} className={`${styles.count} tt-count-pop`}>{formatNumber(language, todayCount)}</span>
           )}
         </button>
         <button
           type="button"
+          data-nav="library"
           className={`${styles.navItem} ${route.kind === 'library' && projectFilter.kind === 'all' ? styles.active : ''}`}
           aria-current={route.kind === 'library' && projectFilter.kind === 'all' ? 'page' : undefined}
           title={`${s.library} (${shortcutLabel('goLibrary')})`}
           onClick={() => navigate({ kind: 'library' })}
         >
+          {route.kind === 'library' && projectFilter.kind === 'all' && (
+            <motion.span layoutId="sidebar-active" className={styles.navIndicator} transition={springGentle} />
+          )}
           <InboxIcon />
-          {s.library}
+          <span className={styles.navLabel}>{s.library}</span>
         </button>
       </nav>
 
@@ -101,6 +115,11 @@ export function Sidebar() {
               }
               onClick={() => navigate({ kind: 'project', name: p.name })}
             >
+              {route.kind === 'library' &&
+                projectFilter.kind === 'project' &&
+                projectFilter.name === p.name && (
+                  <motion.span layoutId="sidebar-active" className={styles.navIndicator} transition={springGentle} />
+                )}
               <span
                 className={styles.dot}
                 style={{ '--c': projectColor(p.name, projectColors[p.name]) } as CSSProperties}
@@ -133,7 +152,7 @@ export function Sidebar() {
           onClick={() => setPaletteOpen(true)}
         >
           <SearchIcon />
-          {s.commandPalette}
+          <span className={styles.navLabel}>{s.commandPalette}</span>
         </button>
         <button
           type="button"
@@ -142,8 +161,11 @@ export function Sidebar() {
           title={`${s.settingsShort} (${shortcutLabel('settings')})`}
           onClick={() => openSettings()}
         >
+          {route.kind === 'settings' && (
+            <motion.span layoutId="sidebar-active" className={styles.navIndicator} transition={springGentle} />
+          )}
           <SlidersIcon />
-          {s.settingsShort}
+          <span className={styles.navLabel}>{s.settingsShort}</span>
         </button>
         {freshness.due && tasks.length > 0 && (
         <button

@@ -2,7 +2,9 @@ import { memo, Suspense, useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { importWithRetry, lazyWithRetry } from './lazy';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LazyMotion, MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig, m as motion } from 'motion/react';
+import { FlightLayer } from './components/FlightLayer';
+import { springGentle } from './motion-tokens';
 
 const loadMotionFeatures = () =>
   importWithRetry(() => import('./motion-features')).then((mod) => mod.default);
@@ -155,6 +157,18 @@ export default function App() {
   const inProjectFilter = useUiStore(
     (st) => st.route.kind === 'library' && st.library.projectFilter.kind === 'project',
   );
+  const projectName = useUiStore((st) =>
+    st.library.projectFilter.kind === 'project' ? st.library.projectFilter.name : '',
+  );
+  // Shared-axis direction: Today -> Library -> Settings slides one
+  // way, going back slides the other.
+  const routeOrder = { today: 0, library: 1, settings: 2 } as const;
+  const prevRouteKind = useRef(route.kind);
+  const routeDir =
+    Math.sign(routeOrder[route.kind] - routeOrder[prevRouteKind.current]) || 1;
+  useEffect(() => {
+    prevRouteKind.current = route.kind;
+  }, [route.kind]);
   const focusTaskId = useUiStore((st) => st.focusTaskId);
   const projectSheetOpen = useUiStore((st) => st.projectSheetOpen);
   const setProjectSheetOpen = useUiStore((st) => st.setProjectSheetOpen);
@@ -586,7 +600,13 @@ export default function App() {
               )}
             </main>
           ) : (
-            <>
+            <motion.div
+              key={`${route.kind}:${route.kind === 'library' ? projectName : ''}`}
+              className={styles.routeView}
+              initial={{ opacity: 0, x: routeDir * 26, scale: 0.995 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={springGentle}
+            >
               {route.kind === 'today' && <TodayView />}
               <ErrorBoundary
                 language={language}
@@ -598,25 +618,33 @@ export default function App() {
                   {route.kind === 'settings' && <SettingsView tab={route.tab} />}
                 </Suspense>
               </ErrorBoundary>
-            </>
+            </motion.div>
           )}
         </div>
         <nav className={styles.bottombar} aria-label={s.today}>
           <button
             type="button"
+            data-nav="today"
             className={`${styles.bbItem} ${route.kind === 'today' ? styles.active : ''}`}
             aria-current={route.kind === 'today' ? 'page' : undefined}
             onClick={() => navigate({ kind: 'today' })}
           >
+            {route.kind === 'today' && (
+              <motion.span layoutId="bb-active" className={styles.bbIndicator} transition={springGentle} />
+            )}
             <TodayIcon />
             {s.today}
           </button>
           <button
             type="button"
+            data-nav="library"
             className={`${styles.bbItem} ${route.kind === 'library' && !inProjectFilter ? styles.active : ''}`}
             aria-current={route.kind === 'library' && !inProjectFilter ? 'page' : undefined}
             onClick={() => navigate({ kind: 'library' })}
           >
+            {route.kind === 'library' && !inProjectFilter && (
+              <motion.span layoutId="bb-active" className={styles.bbIndicator} transition={springGentle} />
+            )}
             <InboxIcon />
             {s.library}
           </button>
@@ -646,6 +674,9 @@ export default function App() {
             aria-haspopup="dialog"
             onClick={() => setProjectSheetOpen(true)}
           >
+            {inProjectFilter && (
+              <motion.span layoutId="bb-active" className={styles.bbIndicator} transition={springGentle} />
+            )}
             <FolderIcon />
             {s.projects}
           </button>
@@ -655,6 +686,9 @@ export default function App() {
             aria-current={route.kind === 'settings' ? 'page' : undefined}
             onClick={() => openSettings()}
           >
+            {route.kind === 'settings' && (
+              <motion.span layoutId="bb-active" className={styles.bbIndicator} transition={springGentle} />
+            )}
             <SlidersIcon />
             {s.settingsShort}
           </button>
@@ -678,6 +712,7 @@ export default function App() {
           onOpenChange={setProjectSheetOpen}
         />
         <NotificationStack />
+        <FlightLayer />
       </div>
     </MotionConfig>
     </LazyMotion>

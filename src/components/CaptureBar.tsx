@@ -5,7 +5,10 @@ import { taskInputNames } from '../domain/library';
 import { dates } from '../domain/dates';
 import { capturePlan } from '../domain/planning';
 import { useTaskStore } from '../store/tasks';
-import { localDateKey } from '../store/selectors';
+import { localDateKey, projectColor } from '../store/selectors';
+import { useProjectColorStore } from '../store/project-colors';
+import { launchCaptureFlight } from './FlightLayer';
+import { noteCaptureSettled, noteCaptureStart } from './motion-bits';
 import { useUiStore } from '../store/ui';
 import { formatShortDate, useLanguageStore, useStrings } from '../i18n/ui';
 import { CalendarIcon, FolderIcon, PlusIcon, SlidersIcon } from './icons';
@@ -45,7 +48,13 @@ export function CaptureBar({
   const composing = useRef(false);
   const submitting = useRef(false);
   const [submitBusy, setSubmitBusy] = useState(false);
+  // Anticipation pulse on submit: purely visual, runs alongside
+  // the write/flight and never delays either.
+  const [anticipating, setAnticipating] = useState(false);
+  const anticipationTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(anticipationTimer.current), []);
   const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const valueRef = useRef('');
   useEffect(() => {
     valueRef.current = value;
@@ -163,8 +172,54 @@ export function CaptureBar({
     const submitted = value;
     submitting.current = true;
     setSubmitBusy(true);
+    // Anticipation: bar pulses (~260ms) while the write lands and
+    // the flight card crouches in the bar before takeoff. Visual
+    // only — submit/flight timing is unchanged. noteCaptureStart
+    // must precede the store write so count pops know to wait for
+    // the landing (see motion-bits useCountPopKey).
+    setAnticipating(false);
+    requestAnimationFrame(() => setAnticipating(true));
+    window.clearTimeout(anticipationTimer.current);
+    anticipationTimer.current = window.setTimeout(() => setAnticipating(false), 300);
+    noteCaptureStart();
+    let flightLaunched = false;
+    // Capture-flight source + identity, measured before the write
+    // so the clone lifts out of exactly where the user typed.
+    const sourceRect = formRef.current?.getBoundingClientRect();
+    const beforeIds = new Set(useTaskStore.getState().tasks.map((task) => task.id));
     try {
       const result = await addFromCapture(submitted, focusToday, sharedDescription, defaultProject);
+      if (result && sourceRect) {
+        const created = useTaskStore
+          .getState()
+          .tasks.find((task) => !beforeIds.has(task.id));
+        if (created) {
+          const planAfter = capturePlan(focusToday, result.date || null, localDateKey(new Date()));
+          // The flight settles the capture on landing; if no
+          // flight launches, the finally below settles it here.
+          flightLaunched = true;
+          launchCaptureFlight({
+            label: created.name,
+            meta: planAfter.reroutedToLibrary
+              ? destination || s.library
+              : created.project || undefined,
+            color: created.project
+              ? projectColor(
+                  created.project,
+                  useProjectColorStore.getState().colors[created.project],
+                )
+              : 'var(--accent2)',
+            from: {
+              x: sourceRect.x,
+              y: sourceRect.y,
+              width: sourceRect.width,
+              height: sourceRect.height,
+            },
+            taskId: created.id,
+            destNav: planAfter.reroutedToLibrary || !focusToday ? 'library' : 'today',
+          });
+        }
+      }
       if (result) {
         // Clear only the submitted text: anything typed while the
         // write was in flight is the next capture, not this one.
@@ -186,6 +241,7 @@ export function CaptureBar({
     } finally {
       submitting.current = false;
       setSubmitBusy(false);
+      if (!flightLaunched) noteCaptureSettled();
     }
   };
 
@@ -219,7 +275,8 @@ export function CaptureBar({
   return (
     <div className={styles.wrap}>
       <form
-        className={`${styles.capture} ${status !== 'ready' ? styles.captureDisabled : ''}`}
+        ref={formRef}
+        className={`${styles.capture} ${status !== 'ready' ? styles.captureDisabled : ''} ${submitBusy ? styles.captureBusy : ''} ${anticipating ? styles.captureAnticipate : ''}`}
         aria-label={s.quickCapture}
         onSubmit={(e) => {
           e.preventDefault();
@@ -275,23 +332,23 @@ export function CaptureBar({
         {(destination || hasMeta || tagSuggestions.length > 0) && (
           <motion.div
             className={`${styles.preview} ${previewAbove ? styles.previewAbove : ''}`}
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.12 }}
+            initial={{ opacity: 0, y: previewAbove ? 8 : -8, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: previewAbove ? 5 : -5, scale: 0.99 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
           >
             {destination && (
-              <span className={`${styles.chip} ${styles.destination}`} data-capture-destination>
+              <span className={`${styles.chip} ${styles.destination} ${styles.chipPop}`} data-capture-destination>
                 <CalendarIcon /> {destination}
               </span>
             )}
             {projectLabel && value.trim() && (
-              <span className={styles.chip}>
+              <span className={`${styles.chip} ${styles.chipPop}`} style={{ animationDelay: '45ms' }}>
                 <FolderIcon /> {projectLabel}
               </span>
             )}
-            {parsed?.tags.map((tag) => (
-              <span key={tag} className={styles.chip}>
+            {parsed?.tags.map((tag, i) => (
+              <span key={tag} className={`${styles.chip} ${styles.chipPop}`} style={{ animationDelay: `${90 + i * 45}ms` }}>
                 #{tag}
               </span>
             ))}

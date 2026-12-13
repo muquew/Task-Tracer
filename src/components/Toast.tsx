@@ -2,7 +2,7 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { useToastStore } from '../store/toast';
 import { useLanguageStore, stringsFor } from '../i18n/ui';
 import { AlertIcon, CheckIcon, XIcon } from './icons';
-import { springSnappy } from '../motion-tokens';
+import { springPlayful } from '../motion-tokens';
 import styles from './Toast.module.css';
 
 export function ToastHost() {
@@ -18,10 +18,10 @@ export function ToastHost() {
           <motion.div
             key={toast.id}
             className={`${styles.toast} ${toast.tone === 'error' ? styles.error : ''}`}
-            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            initial={{ opacity: 0, y: 22, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={springSnappy}
+            exit={{ opacity: 0, y: 10, scale: 0.97, transition: { duration: 0.16 } }}
+            transition={springPlayful}
             onMouseEnter={pause}
             onMouseLeave={resume}
             onFocus={pause}
@@ -43,6 +43,11 @@ export function ToastHost() {
                 {toast.actionLabel}
               </button>
             )}
+            <span
+              className={styles.progress}
+              aria-hidden
+              style={{ animationDuration: toast.actionLabel ? '6.5s' : '3s' }}
+            />
             <button
               type="button"
               className={styles.close}

@@ -73,3 +73,40 @@
   .action { min-height: 44px; padding-inline: 10px; }
   .close { width: 44px; height: 44px; margin: -9px -9px -9px 0; }
 }
+
+/* Remaining-time bar: shrinks over the toast's lifetime, pauses
+   with the toast on hover/focus. */
+.toast {
+  position: relative;
+  overflow: hidden;
+}
+.progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #57b98f, var(--accent));
+  animation: toastProgress linear both;
+}
+.error .progress {
+  background: linear-gradient(90deg, #e5484d, #c81e1e);
+}
+.toast:hover .progress,
+.toast:focus-within .progress {
+  animation-play-state: paused;
+}
+@keyframes toastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.mark {
+  animation: tt-count-pop var(--motion-pop) both;
+}
+.action, .close {
+  transition: transform var(--motion-micro), background var(--motion-micro);
+}
+.action:active, .close:active {
+  transform: scale(0.92);
+}
