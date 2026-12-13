@@ -94,6 +94,13 @@
      the global prefers-reduced-motion rule. */
   --motion-micro: 0.16s ease;
   --motion-arc: 0.35s cubic-bezier(0.3, 0.9, 0.3, 1);
+  /* Expressive set: arrivals/payoff only (capture flight landing,
+     completion, celebration). Overshoot curve settles past 1 then
+     back — the CSS twin of springPlayful in motion-tokens.ts. */
+  --motion-pop: 0.42s cubic-bezier(0.2, 1.35, 0.32, 1);
+  --motion-land: 0.9s cubic-bezier(0.22, 0.9, 0.26, 1);
+  --motion-view: 0.34s cubic-bezier(0.22, 0.9, 0.26, 1);
+  --ease-out: cubic-bezier(0.22, 0.9, 0.26, 1);
   /* Icon size scale: meta/buttons, navigation, empty states. */
   --icon-sm: 16px;
   --icon-md: 20px;

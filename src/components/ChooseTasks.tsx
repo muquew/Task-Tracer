@@ -75,6 +75,7 @@ export function ChooseTasks() {
                 {carryover.slice(0, shownCarryover).map((t, index) => (
                   <TaskRow
                     key={t.id}
+                    enterIndex={index}
                     tabStop={index === 0}
                     task={t}
                     when={t.dueLocalDate ? formatShortDate(language, t.dueLocalDate) : undefined}
@@ -104,6 +105,7 @@ export function ChooseTasks() {
               {candidates.slice(0, shown).map((t, index) => (
                 <TaskRow
                   key={t.id}
+                  enterIndex={index}
                   tabStop={index === 0}
                   task={t}
                   when={

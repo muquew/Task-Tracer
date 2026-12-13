@@ -39,9 +39,21 @@ import {
 } from '../components/icons';
 import sheet from '../components/Sheet.module.css';
 import { HelpLink } from '../components/HelpLink';
+import { useCountPopKey } from '../components/motion-bits';
 import styles from './LibraryView.module.css';
 
 const PAGE = 100;
+
+/** Group count: pop waits for the capture flight to land. */
+function GroupCount({ total }: { total: number }) {
+  const language = useLanguageStore((st) => st.language);
+  const popKey = useCountPopKey(total);
+  return (
+    <span key={popKey} className="tt-count-pop">
+      {formatTaskCount(language, total)}
+    </span>
+  );
+}
 
 const FILTERS: { value: SavedViewFilter; key: string }[] = [
   { value: 'active', key: 'filterActive' },
@@ -86,7 +98,20 @@ function DraggableRow({
     gripRef.current?.focus({ preventScroll: true });
   }, [index]);
   return (
-    <Reorder.Item value={task.id} dragListener={false} dragControls={controls} as="div">
+    <Reorder.Item
+      value={task.id}
+      dragListener={false}
+      dragControls={controls}
+      as="div"
+      whileDrag={{
+        scale: 1.02,
+        rotate: -0.4,
+        zIndex: 5,
+        boxShadow: '0 22px 44px rgba(74, 60, 42, 0.24), 0 6px 16px rgba(74, 60, 42, 0.14)',
+        backgroundColor: 'var(--card)',
+        borderRadius: 14,
+      }}
+    >
       <div className={styles.dragWrap}>
         <button
           ref={gripRef}
@@ -222,9 +247,10 @@ export function LibraryView() {
   );
   // One tab stop for the whole list (grouped or not), not one per
   // project section: arrows/J/K walk across group boundaries.
-  const renderRow = (t: Task, tabStop = false) => (
+  const renderRow = (t: Task, tabStop = false, enterIndex?: number) => (
     <TaskRow
       key={t.id}
+      enterIndex={enterIndex}
       tabStop={tabStop}
       onKeyboardMove={manualDragRef.current ? keyboardMove : undefined}
       task={t}
@@ -606,7 +632,7 @@ export function LibraryView() {
                     style={{ background: projectColor(project, projectColors[project]) }}
                   />
                   <h2>{project}</h2>
-                  <span>{formatTaskCount(language, total)}</span>
+                  <GroupCount total={total} />
                 </button>
               ) : (
                 <div className={styles.groupHead}>
@@ -614,7 +640,7 @@ export function LibraryView() {
                   <span>{formatTaskCount(language, total)}</span>
                 </div>
               )}
-              {items.map((t, index) => renderRow(t, groupIndex === 0 && index === 0))}
+              {items.map((t, index) => renderRow(t, groupIndex === 0 && index === 0, groupIndex * 3 + index))}
             </section>
           ))}
           </div>
@@ -635,14 +661,14 @@ export function LibraryView() {
               total={visible.length}
               onMove={moveByKeyboard}
             >
-              {renderRow(t, index === 0)}
+              {renderRow(t, index === 0, index)}
             </DraggableRow>
           ))}
         </Reorder.Group>
         </div>
       ) : (
         <LayoutGroup>
-          <div data-task-list>{visible.map((t, index) => renderRow(t, index === 0))}</div>
+          <div data-task-list>{visible.map((t, index) => renderRow(t, index === 0, index))}</div>
         </LayoutGroup>
       )}
       </div>

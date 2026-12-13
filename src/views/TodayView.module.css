@@ -378,3 +378,115 @@ h1.title {
   .nextUpText { min-width: 0; flex: 1 1 calc(100% - 44px); }
   .nextFocusBtn, .nextPostponeBtn { flex: 1 1 0; justify-content: center; }
 }
+
+/* Motion feel: day progress fills with spring pace, all-done
+   celebration pops once, next-up card lifts on hover, tactile
+   buttons. */
+.dayProgress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  max-width: 420px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink2);
+}
+.dayTrack {
+  flex: 1;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--fill2);
+  box-shadow: inset 0 0.5px 1.5px rgba(84, 70, 50, 0.16);
+  overflow: hidden;
+}
+.dayTrack i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #57b98f, var(--accent));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent);
+  transition: width 0.65s var(--ease-out);
+}
+/* All-done frame: full immediately, never trailing the banner. */
+.dayTrack i.dayTrackFull {
+  transition: none;
+}
+.celebration {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 18px 22px;
+  border-radius: 19px;
+  background: linear-gradient(158deg, color-mix(in srgb, var(--accent2) 14%, transparent), color-mix(in srgb, var(--accent2) 4%, transparent));
+  border: 0.5px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: var(--spec), 0 14px 34px color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: celebrationIn var(--motion-pop) both;
+  font-size: var(--text-lg);
+  color: var(--accent);
+}
+@keyframes celebrationIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.celebrationMark {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--accent-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px color-mix(in srgb, var(--accent) 40%, transparent);
+  animation: tt-count-pop 0.6s cubic-bezier(0.2, 1.4, 0.32, 1) both;
+}
+.celebrationMark svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+.nextUp {
+  transition: translate 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+@media (hover: hover) {
+  .nextUp:hover {
+    translate: 0 -2px;
+    box-shadow: var(--spec), 0 18px 40px color-mix(in srgb, var(--accent) 13%, transparent);
+  }
+}
+.chooseBtn,
+.loadMore,
+.exampleChips button,
+.seedButton {
+  transition: transform var(--motion-micro), background var(--motion-micro), color var(--motion-micro), box-shadow var(--motion-micro);
+}
+.chooseBtn:hover:not(:disabled),
+.loadMore:hover,
+.exampleChips button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(84, 70, 50, 0.1);
+}
+.chooseBtn:active:not(:disabled),
+.loadMore:active,
+.exampleChips button:active {
+  transform: scale(0.96);
+}
+.carryBadge {
+  animation: tt-count-pop var(--motion-pop) both;
+}
+.emptyMark {
+  animation: emptyFloat 3.6s ease-in-out infinite;
+}
+@keyframes emptyFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}

@@ -7,6 +7,7 @@ import type { Task } from '../domain/types';
 import { useUiStore } from '../store/ui';
 import { showToast } from '../store/toast';
 import styles from './Rail.module.css';
+import { AnimatedNumber } from './motion-bits';
 
 export function CompletionRing({ done, total, size = 76 }: { done: number; total: number; size?: number }) {
   const language = useLanguageStore((st) => st.language);
@@ -39,12 +40,15 @@ export function CompletionRing({ done, total, size = 76 }: { done: number; total
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - frac)}
+          // Complete ring snaps full with the celebration banner;
+          // a trailing arc would contradict its final count.
+          className={`${styles.ringArc} ${total > 0 && done === total ? styles.ringArcFull : ''}`}
         />
       </svg>
       <div className={styles.ringVal}>
         <div>
-          <b>
-            {formatNumber(language, done)}/{formatNumber(language, total)}
+          <b key={done} className="tt-count-pop">
+            <AnimatedNumber value={done} snap={total > 0 && done === total} format={(n) => formatNumber(language, n)} />/{formatNumber(language, total)}
           </b>
         </div>
       </div>

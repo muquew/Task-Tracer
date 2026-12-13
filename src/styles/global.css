@@ -150,6 +150,90 @@ button:hover .tt-focus-dot {
     stroke-dashoffset: 0;
   }
 }
+/* Capture flight (FlightLayer): destination anticipation glow,
+   landing highlight, nav pulse. Classes are toggled imperatively
+   on rows/nav items; animations are one-shot and paint-only. */
+.tt-flight-pending {
+  visibility: hidden;
+}
+.tt-flight-target {
+  animation: tt-target-glow 0.7s ease-in-out infinite alternate;
+}
+@keyframes tt-target-glow {
+  from {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+.tt-landed {
+  animation: tt-landed var(--motion-land) both;
+}
+@keyframes tt-landed {
+  0% {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent),
+      0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  55% {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+}
+.tt-nav-pulse {
+  animation: tt-nav-pulse var(--motion-pop) both;
+}
+@keyframes tt-nav-pulse {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.09;
+  }
+  100% {
+    scale: 1;
+  }
+}
+/* Count change pop (sidebar today count, section counts). */
+.tt-count-pop {
+  display: inline-block;
+  animation: tt-count-pop var(--motion-pop) both;
+}
+@keyframes tt-count-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  55% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* Staggered rise for page heads / hero blocks on view entry.
+   Set --rise-delay inline per element. */
+.tt-rise {
+  animation: tt-rise 0.5s var(--ease-out) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+@keyframes tt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

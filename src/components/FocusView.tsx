@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useTaskStore } from '../store/tasks';
 import { useProjectColor } from '../store/project-colors';
 import { useUiStore } from '../store/ui';
 import { formatNumber, useLanguageStore, useStrings } from '../i18n/ui';
 import { CheckIcon, ClockIcon, FocusIcon, XIcon } from './icons';
-import { springGentle } from '../motion-tokens';
+import { springPlayful } from '../motion-tokens';
 import styles from './FocusView.module.css';
 
 /** Single-task calm screen: complete, postpone, or leave. No timer. */
@@ -117,10 +117,10 @@ export function FocusView() {
           </button>
           <motion.div
             className={styles.card}
-            initial={{ opacity: 0, y: 22, scale: 0.98 }}
+            initial={{ opacity: 0, y: 34, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.99 }}
-            transition={springGentle}
+            exit={{ opacity: 0, y: 14, scale: 0.98, transition: { duration: 0.18 } }}
+            transition={springPlayful}
           >
             <div className={`${styles.eyebrow} tt-focus-pulse`}>
               <FocusIcon size={20} />
@@ -134,7 +134,7 @@ export function FocusView() {
                 </>
               )}
             </div>
-            <h2 className={styles.title}>{task.name}</h2>
+            <h2 className={`${styles.title} tt-rise`} style={{ '--rise-delay': '90ms' } as CSSProperties}>{task.name}</h2>
             {(task.dueLocalDate || task.tags.length > 0 || task.subtasks.length > 0) && (
               <div className={styles.meta}>
                 {task.dueLocalDate && (

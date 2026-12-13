@@ -171,3 +171,108 @@
   .capture { gap: 8px; padding-inline: 10px; }
   .preview { gap: 8px 10px; padding-inline: 10px; }
 }
+
+/* Motion feel: focus ring breathes open, submit anticipates the
+   flight (bar dips, plus button pops), parsed chips pop in
+   staggered instead of appearing as a block. */
+.capture {
+  transition: box-shadow 0.28s var(--ease-out), scale 0.18s var(--ease-out);
+}
+.capture:focus-within {
+  scale: 1.004;
+}
+.captureBusy {
+  scale: 0.996;
+}
+/* Submit anticipation: the bar dips and its accent ring blooms
+   for ~260ms while the flight card crouches inside it, then
+   releases as the card takes off. Transform/box-shadow only;
+   killed by the global reduced-motion rule. */
+.captureAnticipate {
+  animation: captureAnticipate 0.28s var(--ease-out) both;
+}
+@keyframes captureAnticipate {
+  0% {
+    scale: 1;
+  }
+  38% {
+    scale: 0.991;
+    box-shadow: var(--spec), 0 6px 18px rgba(84, 70, 50, 0.1),
+      0 0 0 5px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  100% {
+    scale: 1.002;
+    box-shadow: var(--spec), 0 12px 32px rgba(84, 70, 50, 0.12),
+      0 0 0 3.5px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+:root[data-scheme='dark'] .captureAnticipate {
+  animation-name: captureAnticipateDark;
+}
+@keyframes captureAnticipateDark {
+  0% {
+    scale: 1;
+  }
+  38% {
+    scale: 0.991;
+    box-shadow: var(--spec), 0 8px 22px rgba(0, 0, 0, 0.5),
+      0 0 0 5px color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+  100% {
+    scale: 1.002;
+    box-shadow: var(--spec), 0 16px 38px rgba(0, 0, 0, 0.5),
+      0 0 0 3.5px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+.captureAnticipate .capturePlus {
+  animation: capturePlusAnticipate 0.28s var(--ease-out) both;
+}
+@keyframes capturePlusAnticipate {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(0.82);
+  }
+  100% {
+    transform: scale(1.12);
+  }
+}
+.capturePlus {
+  transition: transform var(--motion-micro), box-shadow var(--motion-micro);
+}
+.capturePlus:hover:not(:disabled) {
+  transform: scale(1.1) rotate(90deg);
+}
+.capturePlus:active:not(:disabled),
+.captureBusy .capturePlus {
+  transform: scale(0.88);
+}
+.shelfToggle {
+  transition: transform var(--motion-micro), background var(--motion-micro), color var(--motion-micro);
+}
+.shelfToggle:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.chipPop {
+  animation: chipPop var(--motion-pop) both;
+}
+@keyframes chipPop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.tagSuggest {
+  transition: transform var(--motion-micro), background var(--motion-micro), color var(--motion-micro);
+}
+.tagSuggest:hover {
+  transform: translateY(-1px);
+}
+.tagSuggest:active {
+  transform: scale(0.94);
+}

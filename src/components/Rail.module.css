@@ -186,3 +186,15 @@
   .reviewItem { min-height: 44px; }
   .copyWeek { min-height: 44px; }
 }
+
+/* Motion feel: ring sweeps to its new value, week bars grow. */
+.ringArc {
+  transition: stroke-dashoffset 0.7s var(--ease-out);
+}
+.ringArcFull {
+  transition: none;
+}
+.bar {
+  transition: height 0.6s var(--ease-out);
+  transform-origin: bottom;
+}
